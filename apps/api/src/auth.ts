@@ -61,6 +61,28 @@ export async function destroyAllSessions(userId: string): Promise<number> {
   return tokens.length;
 }
 
+/**
+ * Drawing Compare (a separate app on its own port) signs people in with a
+ * one-time ticket: the sidebar link asks for one, the compare server redeems it
+ * here server-to-server. Single use, 60 s, so a ticket in a URL or a log is
+ * worthless by the time anyone reads it.
+ */
+const COMPARE_TICKET_TTL_SECONDS = 60;
+const compareTicketKey = (ticket: string) => `compare-ticket:${ticket}`;
+
+export async function createCompareTicket(userId: string): Promise<string> {
+  const ticket = randomBytes(32).toString("hex");
+  await redis.set(compareTicketKey(ticket), userId, "EX", COMPARE_TICKET_TTL_SECONDS);
+  return ticket;
+}
+
+/** The user the ticket was issued to, or null; the ticket is spent either way. */
+export async function redeemCompareTicket(ticket: string): Promise<User | null> {
+  if (!/^[a-f0-9]{64}$/.test(ticket)) return null;
+  const userId = await redis.getdel(compareTicketKey(ticket));
+  return userId ? prisma.user.findUnique({ where: { id: userId } }) : null;
+}
+
 export interface AuthedRequest extends Request {
   user: User;
 }

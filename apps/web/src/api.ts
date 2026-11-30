@@ -212,6 +212,9 @@ export const api = {
       body: JSON.stringify({ token, password }),
     }),
   me: () => request<UserDto>("/auth/me"),
+  /** One-time pass that signs this user in to Drawing Compare. */
+  compareTicket: () =>
+    request<{ ticket: string }>("/auth/compare-ticket", { method: "POST", body: JSON.stringify({}) }),
   /** Account page: update the signed-in user's own profile. */
   updateProfile: (body: {
     firstName?: string;

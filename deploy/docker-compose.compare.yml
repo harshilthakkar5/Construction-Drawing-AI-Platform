@@ -16,7 +16,10 @@ services:
     ports:
       - "8100:8000"
     environment:
-      # Empty = no sign-in of its own (step 1; LAN only, like the main app).
+      # One sign-in: people come in through the app's sidebar link, which hands
+      # Drawing Compare a one-time ticket it checks with this API. Set
+      # COMPARE_MAIN_API_URL= (empty) to turn that off and use COMPARE_PASSWORD.
+      DRC_MAIN_API_URL: ${COMPARE_MAIN_API_URL-http://api:4000}
       DRC_PASSWORD: ${COMPARE_PASSWORD:-}
       DRC_DATA_DIR: /data
     volumes:

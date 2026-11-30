@@ -57,6 +57,22 @@ const COMPARE_URL =
  * selectedProjectId is the whole location — so the nav items set `view`
  * directly and mark themselves active off it.
  */
+/**
+ * Open Drawing Compare signed in as this user: the tab opens at once (so no popup
+ * blocker steps in) and is sent on with a one-time ticket. Without one it opens
+ * plain, and Drawing Compare says to come back through this link.
+ */
+function openCompare(event: React.MouseEvent) {
+  event.preventDefault();
+  const tab = window.open("", "_blank");
+  if (!tab) return void window.open(COMPARE_URL, "_blank", "noopener");
+  tab.opener = null;
+  api
+    .compareTicket()
+    .then(({ ticket }) => (tab.location.href = `${COMPARE_URL}/sso?ticket=${ticket}`))
+    .catch(() => (tab.location.href = COMPARE_URL));
+}
+
 const NAV: { group: string; items: { view: View; label: string; icon: React.ElementType }[] }[] = [
   {
     group: "Workspace",
@@ -215,7 +231,7 @@ function AppSidebar({ user, onSignOut }: { user: UserDto; onSignOut: () => void 
                 {group.group === "Workspace" && (
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild tooltip="Drawing Compare">
-                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer">
+                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer" onClick={openCompare}>
                         <GitCompareIcon />
                         <span>Drawing Compare</span>
                       </a>
