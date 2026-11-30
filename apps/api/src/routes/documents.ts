@@ -343,12 +343,11 @@ documentsRouter.post("/:documentId/upload/:uploadId/abort", async (req, res) => 
   const { projectId, documentId, uploadId } = uploadParams.parse(req.params);
   const key = objectKeys.originalPdf(projectId, documentId);
   await abortMultipartUpload(key, uploadId).catch(() => {});
-  await prisma.document.delete({ where: { id: documentId } }).catch(() => {});
+  // Scoped to the project: by id alone, a member of one project could delete another project's document.
+  await prisma.document.deleteMany({ where: { id: documentId, projectId } });
   res.status(204).end();
 });
 
-/** Redirect to a presigned GET of the original PDF (viewer + verification).
- * This is the ONLY media path: everything is presigned-URL access. */
 // "Compare drawings": which sheets two sets share, then a Drawing Compare ticket that opens them.
 const compareSchema = z.object({ oldDocumentId: z.string().uuid(), newDocumentId: z.string().uuid() });
 
@@ -372,8 +371,12 @@ documentsRouter.post("/compare-ticket", async (req, res) => {
   res.json({ ticket, sheets: found.pairs.length });
 });
 
+/** Redirect to a presigned GET of the original PDF (viewer + verification).
+ * This is the ONLY media path: everything is presigned-URL access. */
 documentsRouter.get("/:documentId/file", async (req, res) => {
-  const { documentId } = docParams.parse(req.params);
-  const document = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
+  const { projectId, documentId } = docParams.parse(req.params);
+  // requireProjectMember checked :projectId only, so the document must be looked up inside it.
+  const document = await prisma.document.findFirst({ where: { id: documentId, projectId } });
+  if (!document) return void res.status(404).json({ error: "document not found" });
   res.redirect(302, await presignGetObject(document.spacesKey));
 });
