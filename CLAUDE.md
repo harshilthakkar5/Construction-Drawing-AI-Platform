@@ -3633,6 +3633,12 @@ Inside a project, two panes: the work column (Docs | Categories | RFIs | Setting
 PDF viewer with jump + highlight. Clicking a portion (e.g. "Structural") jumps the viewer to the
 portion's start page and optionally filters chat retrieval to that portion.
 
+**Drawing Compare** (client request, Nov 2026, step 1 of folding it in) is the separate ArcAligned Drawing Compare app
+(repo `arcaligned-drawing-compare`, FastAPI + the desktop engine), run beside this one by the add-on
+`deploy/docker-compose.compare.yml` on port 8100 and opened from the sidebar's "Drawing Compare" link (`COMPARE_URL` in
+`AppShell.tsx`: `VITE_COMPARE_URL`, else port 8100 of the host the app is on). A separate port, not a path, because its
+pages fetch absolute `/api/...` paths that would hit this API. No shared sign-in or files yet.
+
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the
 bottom-left of the work column by default (`data-tour="chat-toggle"`, draggable anywhere; only a DRAGGED position is saved, per browser as `cdip-chat-pos-v2`; the window opens beside it on whichever side has room) opens it like a website chatbot, with a bigger size
 and a close button, on desktop and phone alike; expanded on a phone is full screen, and on a phone it steps aside when a citation jumps the viewer.

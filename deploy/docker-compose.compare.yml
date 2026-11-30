@@ -1,0 +1,28 @@
+# Add-on: runs ArcAligned Drawing Compare (old vs new revision of a drawing) beside
+# the main app, on port 8100 of the same machine. Use it ON TOP of the local file:
+#
+#   docker compose --env-file deploy/.env.local -f deploy/docker-compose.local.yml \
+#     -f deploy/docker-compose.compare.yml up -d --build compare
+#
+# Its source is a separate repository, cloned NEXT TO this one by default
+# (../arcaligned-drawing-compare); set COMPARE_DIR to its path otherwise. The app
+# is unchanged: its own engine, its own data folder (the compare_data volume).
+# The sidebar's "Drawing Compare" link opens http://<this machine>:8100.
+services:
+  compare:
+    build:
+      context: ${COMPARE_DIR:-../../arcaligned-drawing-compare}
+    restart: unless-stopped
+    ports:
+      - "8100:8000"
+    environment:
+      # Empty = no sign-in of its own (step 1; LAN only, like the main app).
+      DRC_PASSWORD: ${COMPARE_PASSWORD:-}
+      DRC_DATA_DIR: /data
+    volumes:
+      - compare_data:/data
+    # It sizes its parallel comparisons from this limit (~1.7 GB per 36x24 sheet).
+    mem_limit: ${COMPARE_MEM_LIMIT:-4g}
+
+volumes:
+  compare_data:

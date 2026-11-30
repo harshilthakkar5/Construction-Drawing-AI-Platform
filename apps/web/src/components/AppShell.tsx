@@ -8,6 +8,7 @@ import {
   LifeBuoyIcon,
   LogOutIcon,
   FolderOpenIcon,
+  GitCompareIcon,
   UserIcon,
 } from "lucide-react";
 import type { UserDto } from "@cdip/shared";
@@ -45,6 +46,10 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useAppStore, type View } from "@/store";
+
+// Drawing Compare is its own app (deploy/docker-compose.compare.yml), on port 8100 of this machine.
+const COMPARE_URL =
+  import.meta.env.VITE_COMPARE_URL || `${window.location.protocol}//${window.location.hostname}:8100`;
 
 /**
  * Signed-in chrome: shadcn's inset sidebar (brand, grouped nav, user menu) and
@@ -207,6 +212,16 @@ function AppSidebar({ user, onSignOut }: { user: UserDto; onSignOut: () => void 
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+                {group.group === "Workspace" && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip="Drawing Compare">
+                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer">
+                        <GitCompareIcon />
+                        <span>Drawing Compare</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

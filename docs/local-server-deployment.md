@@ -277,7 +277,25 @@ The worker log says `OCR: PaddleOCR started on GPU`; `CPU (the GPU version is
 installed but no graphics card is visible …)` means step 1 or 2 is not done.
 Leaving out the second `-f` rebuilds the CPU worker. The image is ~4 GB larger.
 
-## 9. What you are accepting
+## 9. Drawing Compare (optional)
+
+Drawing Compare (old vs new revision of a drawing) is its own app, in its own repository. To run
+it beside this one, clone it NEXT TO this folder, then start it on top of the local file:
+
+```bash
+git clone https://github.com/harshilthakkar5/arcaligned-drawing-compare ../arcaligned-drawing-compare
+docker compose --env-file deploy/.env.local -f deploy/docker-compose.local.yml \
+  -f deploy/docker-compose.compare.yml up -d --build compare
+```
+
+It answers on port 8100 (`http://<server-ip>:8100`), and the sidebar's **Drawing Compare** link
+opens it. A clone elsewhere: set `COMPARE_DIR` in `deploy/.env.local`. Its projects live in the
+`compare_data` volume; `COMPARE_MEM_LIMIT` (default 4g) sizes how many sheets it compares at once
+(~1.7 GB per 36x24 sheet). It has no sign-in of its own unless `COMPARE_PASSWORD` is set.
+Without Docker (development): `uvicorn app:app --port 8100` in its folder. A different address:
+build the web app with `VITE_COMPARE_URL`.
+
+## 10. What you are accepting
 
 - **No TLS.** A LAN address has no certificate anyone can issue, so Caddy
   serves plain HTTP and every session cookie, chat message and presigned URL
