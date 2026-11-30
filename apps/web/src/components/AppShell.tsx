@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { UserDto } from "@cdip/shared";
 import { api } from "@/api";
+import { COMPARE_URL, openCompare } from "@/compare";
 import { LogoMark } from "@/components/Logo";
 import { ModeToggle } from "@/components/theme-provider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -46,32 +47,6 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useAppStore, type View } from "@/store";
-
-// Drawing Compare is its own app (deploy/docker-compose.compare.yml), on port 8100 of this machine.
-const COMPARE_URL =
-  import.meta.env.VITE_COMPARE_URL || `${window.location.protocol}//${window.location.hostname}:8100`;
-
-/**
- * Signed-in chrome: shadcn's inset sidebar (brand, grouped nav, user menu) and
- * a sticky page header. Navigation is store state, not a router — `view` plus
- * selectedProjectId is the whole location — so the nav items set `view`
- * directly and mark themselves active off it.
- */
-/**
- * Open Drawing Compare signed in as this user: the tab opens at once (so no popup
- * blocker steps in) and is sent on with a one-time ticket. Without one it opens
- * plain, and Drawing Compare says to come back through this link.
- */
-function openCompare(event: React.MouseEvent) {
-  event.preventDefault();
-  const tab = window.open("", "_blank");
-  if (!tab) return void window.open(COMPARE_URL, "_blank", "noopener");
-  tab.opener = null;
-  api
-    .compareTicket()
-    .then(({ ticket }) => (tab.location.href = `${COMPARE_URL}/sso?ticket=${ticket}`))
-    .catch(() => (tab.location.href = COMPARE_URL));
-}
 
 const NAV: { group: string; items: { view: View; label: string; icon: React.ElementType }[] }[] = [
   {
@@ -231,7 +206,11 @@ function AppSidebar({ user, onSignOut }: { user: UserDto; onSignOut: () => void 
                 {group.group === "Workspace" && (
                   <SidebarMenuItem>
                     <SidebarMenuButton asChild tooltip="Drawing Compare">
-                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer" onClick={openCompare}>
+                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer" onClick={(e) => {
+                          e.preventDefault();
+                          openCompare(api.compareTicket).catch(() => window.open(COMPARE_URL, "_blank", "noopener"));
+                        }}
+                      >
                         <GitCompareIcon />
                         <span>Drawing Compare</span>
                       </a>

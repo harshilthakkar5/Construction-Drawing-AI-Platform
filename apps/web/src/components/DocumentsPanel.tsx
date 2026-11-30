@@ -9,6 +9,7 @@ import {
 } from "@cdip/shared";
 import { FileTextIcon, UploadIcon } from "lucide-react";
 import { api } from "@/api";
+import { CompareDrawingsButton } from "@/components/CompareDrawings";
 import { useProcessingQueue } from "@/components/Processing";
 import { ConfirmDialog, JobProgress, ProblemNotice, Spinner } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
@@ -110,18 +111,21 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
     <section>
       <div className="flex items-center justify-between gap-3 px-4">
         <h3 className="text-sm font-semibold">Documents</h3>
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs mt-1"
-          onClick={() => {
-            setReplaceTarget(undefined);
-            fileInput.current?.click();
-          }}
-        >
-          <UploadIcon />
-          Upload PDFs
-        </Button>
+        <div className="flex items-center gap-2">
+          <CompareDrawingsButton projectId={projectId} documents={documents.data ?? []} />
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-xs mt-1"
+            onClick={() => {
+              setReplaceTarget(undefined);
+              fileInput.current?.click();
+            }}
+          >
+            <UploadIcon />
+            Upload PDFs
+          </Button>
+        </div>
       </div>
       <div className="px-4 pt-1 pb-3">
         <input

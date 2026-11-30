@@ -24,12 +24,18 @@ describe("Drawing Compare sign-in ticket", () => {
   it("names its user once, then is spent", async () => {
     const ticket = await createCompareTicket("user-1");
     expect(ticket).toMatch(/^[a-f0-9]{64}$/);
-    expect(await redeemCompareTicket(ticket)).toEqual({ id: "user-1" });
+    expect(await redeemCompareTicket(ticket)).toEqual({ user: { id: "user-1" } });
     expect(await redeemCompareTicket(ticket)).toBeNull();
   });
 
+  it("carries what to open", async () => {
+    const compare = { projectId: "p", oldDocumentId: "a", newDocumentId: "b" };
+    const ticket = await createCompareTicket("user-1", compare);
+    expect(await redeemCompareTicket(ticket)).toEqual({ user: { id: "user-1" }, compare });
+  });
+
   it("refuses anything not shaped like a ticket without asking Redis", async () => {
-    store.set("compare-ticket:*", "user-2");
+    store.set("compare-ticket:*", JSON.stringify({ userId: "user-2" }));
     expect(await redeemCompareTicket("*")).toBeNull();
     expect(store.has("compare-ticket:*")).toBe(true);
   });

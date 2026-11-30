@@ -70,17 +70,29 @@ export async function destroyAllSessions(userId: string): Promise<number> {
 const COMPARE_TICKET_TTL_SECONDS = 60;
 const compareTicketKey = (ticket: string) => `compare-ticket:${ticket}`;
 
-export async function createCompareTicket(userId: string): Promise<string> {
+/** What the ticket asks Drawing Compare to open, besides signing in (the Docs tab's "Compare drawings"). */
+export interface CompareRequest {
+  projectId: string;
+  oldDocumentId: string;
+  newDocumentId: string;
+}
+
+export async function createCompareTicket(userId: string, compare?: CompareRequest): Promise<string> {
   const ticket = randomBytes(32).toString("hex");
-  await redis.set(compareTicketKey(ticket), userId, "EX", COMPARE_TICKET_TTL_SECONDS);
+  await redis.set(compareTicketKey(ticket), JSON.stringify({ userId, compare }), "EX", COMPARE_TICKET_TTL_SECONDS);
   return ticket;
 }
 
-/** The user the ticket was issued to, or null; the ticket is spent either way. */
-export async function redeemCompareTicket(ticket: string): Promise<User | null> {
+/** Who the ticket was issued to (and what it asks to open), or null; the ticket is spent either way. */
+export async function redeemCompareTicket(
+  ticket: string,
+): Promise<{ user: User; compare?: CompareRequest } | null> {
   if (!/^[a-f0-9]{64}$/.test(ticket)) return null;
-  const userId = await redis.getdel(compareTicketKey(ticket));
-  return userId ? prisma.user.findUnique({ where: { id: userId } }) : null;
+  const stored = await redis.getdel(compareTicketKey(ticket));
+  if (!stored) return null;
+  const { userId, compare } = JSON.parse(stored) as { userId: string; compare?: CompareRequest };
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  return user ? { user, compare } : null;
 }
 
 export interface AuthedRequest extends Request {

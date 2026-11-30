@@ -3641,7 +3641,12 @@ pages fetch absolute `/api/...` paths that would hit this API. Step 2, ONE SIGN-
 `POST /auth/compare-ticket` (60 s, single use, Redis `compare-ticket:*`, `auth.createCompareTicket`) and sends the tab to
 `<compare>/sso?ticket=…`; the compare server redeems it server-to-server (`POST /auth/compare-ticket/redeem`, auth
 rate tier, GETDEL) and sets its own signed 12 h cookie (its `web/sso.py`, on when `DRC_MAIN_API_URL` is set). Signing
-out here does not end that cookie. No shared files yet.
+out here does not end that cookie. Step 3, COMPARE DRAWINGS (Docs tab, `components/CompareDrawings.tsx`): pick an old
+and a new set; `drawingCompare.pairSheets` pairs their pages by `pages.sheetNumber` (trimmed, case and spaces ignored, first
+page of a repeated number, new set's order); `POST /documents/compare-ticket` puts {projectId, old, new} in the ticket, and
+redeem answers `compare: {name, old/new: {url}, pairs}` with 15-minute SERVER presigns (`presignGetObjectInternal`). Drawing
+Compare (`web/importer.py`) downloads both, writes one-page `<sheet>-old.pdf`/`-new.pdf` per pair into a new project and
+opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions.
 
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the
 bottom-left of the work column by default (`data-tour="chat-toggle"`, draggable anywhere; only a DRAGGED position is saved, per browser as `cdip-chat-pos-v2`; the window opens beside it on whichever side has room) opens it like a website chatbot, with a bigger size

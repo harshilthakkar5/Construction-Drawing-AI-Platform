@@ -13,6 +13,7 @@ import {
   verifyPassword,
 } from "../auth.js";
 import { prisma } from "../db.js";
+import { compareSpec } from "../drawingCompare.js";
 import { env } from "../env.js";
 import { passwordResetMail, sendMail } from "../mailer.js";
 import {
@@ -136,9 +137,11 @@ authRouter.post("/compare-ticket", requireAuth, async (req, res) => {
 // Called by the Drawing Compare SERVER; failures count against the sign-in tier.
 authRouter.post("/compare-ticket/redeem", authLimiter, async (req, res) => {
   const { ticket } = z.object({ ticket: z.string().max(100) }).parse(req.body);
-  const user = await redeemCompareTicket(ticket);
-  if (!user) return void res.status(401).json({ error: "invalid or expired ticket" });
-  res.json({ user: publicUser(user) });
+  const redeemed = await redeemCompareTicket(ticket);
+  if (!redeemed) return void res.status(401).json({ error: "invalid or expired ticket" });
+  const { projectId, oldDocumentId, newDocumentId } = redeemed.compare ?? {};
+  const compare = projectId ? await compareSpec(projectId, oldDocumentId!, newDocumentId!) : null;
+  res.json({ user: publicUser(redeemed.user), ...(compare && { compare }) });
 });
 
 authRouter.get("/me", requireAuth, async (req, res) => {

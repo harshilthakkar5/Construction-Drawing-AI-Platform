@@ -289,6 +289,17 @@ export const api = {
       `/projects/${projectId}/documents/${documentId}/reprocess`,
       { method: "POST", body: JSON.stringify({}) },
     ),
+  /** "Compare drawings": the sheets two sets share, by sheet number. */
+  comparePairs: (projectId: string, oldDocumentId: string, newDocumentId: string) =>
+    request<{ pairs: { sheet: string; oldPage: number; newPage: number }[]; oldOnly: number; newOnly: number }>(
+      `/projects/${projectId}/documents/compare-pairs?${new URLSearchParams({ oldDocumentId, newDocumentId })}`,
+    ),
+  /** A Drawing Compare ticket that signs in and opens those sheets. */
+  compareDrawingsTicket: (projectId: string, oldDocumentId: string, newDocumentId: string) =>
+    request<{ ticket: string; sheets: number }>(`/projects/${projectId}/documents/compare-ticket`, {
+      method: "POST",
+      body: JSON.stringify({ oldDocumentId, newDocumentId }),
+    }),
   /** Delete a document everywhere (DB, storage, vectors). */
   deleteDocument: (projectId: string, documentId: string) =>
     request<void>(`/projects/${projectId}/documents/${documentId}`, { method: "DELETE" }),

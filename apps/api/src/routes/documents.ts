@@ -2,7 +2,9 @@ import { Router } from "express";
 import { objectKeys, type ProblemKind } from "@cdip/shared";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { createCompareTicket, currentUser } from "../auth.js";
 import { prisma } from "../db.js";
+import { comparePairs } from "../drawingCompare.js";
 import { processDocumentQueue } from "../queues.js";
 import { FILENAME_EXCLUSION_REASON, looksLikeRfi } from "../rfiSources.js";
 import { isValidPdfFilename, sanitizeFilename } from "../sanitize.js";
@@ -347,6 +349,29 @@ documentsRouter.post("/:documentId/upload/:uploadId/abort", async (req, res) => 
 
 /** Redirect to a presigned GET of the original PDF (viewer + verification).
  * This is the ONLY media path: everything is presigned-URL access. */
+// "Compare drawings": which sheets two sets share, then a Drawing Compare ticket that opens them.
+const compareSchema = z.object({ oldDocumentId: z.string().uuid(), newDocumentId: z.string().uuid() });
+
+documentsRouter.get("/compare-pairs", async (req, res) => {
+  const { projectId } = projectParam.parse(req.params);
+  const { oldDocumentId, newDocumentId } = compareSchema.parse(req.query);
+  const found = await comparePairs(projectId, oldDocumentId, newDocumentId);
+  if (!found) return void res.status(404).json({ error: "Choose two different drawing sets of this project." });
+  res.json({ pairs: found.pairs, oldOnly: found.oldOnly, newOnly: found.newOnly });
+});
+
+documentsRouter.post("/compare-ticket", async (req, res) => {
+  const { projectId } = projectParam.parse(req.params);
+  const { oldDocumentId, newDocumentId } = compareSchema.parse(req.body);
+  const found = await comparePairs(projectId, oldDocumentId, newDocumentId);
+  if (!found) return void res.status(404).json({ error: "Choose two different drawing sets of this project." });
+  if (found.pairs.length === 0) {
+    return void res.status(409).json({ error: "No sheet number appears in both drawing sets." });
+  }
+  const ticket = await createCompareTicket(currentUser(req).id, { projectId, oldDocumentId, newDocumentId });
+  res.json({ ticket, sheets: found.pairs.length });
+});
+
 documentsRouter.get("/:documentId/file", async (req, res) => {
   const { documentId } = docParams.parse(req.params);
   const document = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
