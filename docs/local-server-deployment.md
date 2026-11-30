@@ -299,8 +299,9 @@ one-time ticket (60 s, single use) that it checks with this app's API, then keep
 not sign them out there until those 12 hours end. To turn it off, set `COMPARE_MAIN_API_URL=`
 (empty) and use `COMPARE_PASSWORD` instead.
 
-Without Docker (development), in its folder:
-`DRC_MAIN_API_URL=http://localhost:4000 DRC_MAIN_APP_URL=http://localhost:3000 uvicorn app:app --port 8100`.
+Without Docker (development), in its folder: copy `.env.example` to `.env` (its values already point at
+`npm run dev:api` on 4000 and `npm run dev:web` on 3000), then `uvicorn app:app --port 8100 --env-file .env`.
+This app needs no new setting for it.
 A different address: build the web app with `VITE_COMPARE_URL`.
 
 ## 10. What you are accepting
