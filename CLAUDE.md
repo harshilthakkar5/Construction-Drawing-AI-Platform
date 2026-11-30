@@ -3646,7 +3646,8 @@ and a new set; `drawingCompare.pairSheets` pairs their pages by `pages.sheetNumb
 page of a repeated number, new set's order); `POST /documents/compare-ticket` puts {projectId, old, new} in the ticket, and
 redeem answers `compare: {name, old/new: {url}, pairs}` with 15-minute SERVER presigns (`presignGetObjectInternal`). Drawing
 Compare (`web/importer.py`) downloads both, writes one-page `<sheet>-old.pdf`/`-new.pdf` per pair into a new project and
-opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions.
+opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
+IBM Plex and the logo mark, and its `app.css` mimics the shadcn controls; a palette change here must be copied there.
 
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the
 bottom-left of the work column by default (`data-tour="chat-toggle"`, draggable anywhere; only a DRAGGED position is saved, per browser as `cdip-chat-pos-v2`; the window opens beside it on whichever side has room) opens it like a website chatbot, with a bigger size
