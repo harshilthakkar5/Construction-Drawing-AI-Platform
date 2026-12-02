@@ -3646,7 +3646,19 @@ and a new set; `drawingCompare.pairSheets` pairs their pages by `pages.sheetNumb
 page of a repeated number, new set's order); `POST /documents/compare-ticket` puts {projectId, old, new} in the ticket, and
 redeem answers `compare: {name, old/new: {url}, pairs}` with 15-minute SERVER presigns (`presignGetObjectInternal`). Drawing
 Compare (`web/importer.py`) downloads both, writes one-page `<sheet>-old.pdf`/`-new.pdf` per pair into a new project and
-opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
+opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions.
+Steps 4-5, SHARED + RESULTS IN THE PROJECT: each imported comparison carries `arcaligned.json` (uid, projectId, the two document ids
+and filenames, each sheet's old/new page); the same two sets REOPEN it (`importer.find`, `/?project=`); a linked comparison is
+visible only to people of its project (`store.MAIN_PROJECTS`, from the `projects` list redeem now returns, saved per user at
+sign-in, so access changes land at the next sign-in; hand-made projects stay shared). This API reads them through
+`compareClient.ts` → Drawing Compare's `/internal/comparisons` (list, changes, delete), each call carrying a one-time ticket for
+ONE project (`createInternalCompareTicket` → redeem answers `{internal}`), so no key is shared; `COMPARE_INTERNAL_URL` (default
+http://localhost:8100, Docker add-on http://compare:8000). `routes/comparisons.ts`: list, changes (each sheet's
+`combinedPageNumber`, each change's box in the new sheet's UNROTATED points via the engine's own `region_boxes` + derotation),
+and `POST …/rfi` (APPROVED changes only, verdict and text re-read from Drawing Compare, a draft RFI `checkType drawing_change`
+pinned at the box, one per change: the `created` event's `changeRef` = uid:sheet:key). Deleting a project or a set deletes its
+comparisons (never blocking). Shown under the Docs tab's documents (`ComparisonsList`). The changes live ONLY in Drawing Compare:
+a backup of this app does not hold them. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
 IBM Plex and the logo mark, and its `app.css` mimics the shadcn controls; a palette change here must be copied there.
 
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  accessibleProjectIds,
   createCompareTicket,
   createSession,
   currentUser,
@@ -139,9 +140,12 @@ authRouter.post("/compare-ticket/redeem", authLimiter, async (req, res) => {
   const { ticket } = z.object({ ticket: z.string().max(100) }).parse(req.body);
   const redeemed = await redeemCompareTicket(ticket);
   if (!redeemed) return void res.status(401).json({ error: "invalid or expired ticket" });
+  if ("internal" in redeemed) return void res.json({ internal: redeemed.internal });
   const { projectId, oldDocumentId, newDocumentId } = redeemed.compare ?? {};
   const compare = projectId ? await compareSpec(projectId, oldDocumentId!, newDocumentId!) : null;
-  res.json({ user: publicUser(redeemed.user), ...(compare && { compare }) });
+  // Drawing Compare shows a comparison only to the people of the project it came from.
+  const projects = await accessibleProjectIds(redeemed.user.id);
+  res.json({ user: publicUser(redeemed.user), projects, ...(compare && { compare }) });
 });
 
 authRouter.get("/me", requireAuth, async (req, res) => {

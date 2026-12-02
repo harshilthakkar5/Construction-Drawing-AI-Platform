@@ -3,6 +3,7 @@ import { objectKeys, type ProblemKind } from "@cdip/shared";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { createCompareTicket, currentUser } from "../auth.js";
+import { deleteComparisons } from "../compareClient.js";
 import { prisma } from "../db.js";
 import { comparePairs } from "../drawingCompare.js";
 import { processDocumentQueue } from "../queues.js";
@@ -336,6 +337,7 @@ documentsRouter.delete("/:documentId", async (req, res) => {
   } catch (err) {
     console.error(`${tag} qdrant cleanup FAILED`, err);
   }
+  void deleteComparisons(projectId, documentId); // comparisons made from this set; never holds up the delete
   res.status(204).end();
 });
 

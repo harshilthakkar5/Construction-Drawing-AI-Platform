@@ -78,21 +78,48 @@ export interface CompareRequest {
 }
 
 export async function createCompareTicket(userId: string, compare?: CompareRequest): Promise<string> {
+  return storeTicket({ userId, compare });
+}
+
+/**
+ * A ticket THIS server sends with its own call to Drawing Compare about one project
+ * (`compareClient.ts`). Drawing Compare redeems it like a sign-in ticket, which is
+ * how it knows the call came from here, so the two apps share no key.
+ */
+export async function createInternalCompareTicket(projectId: string): Promise<string> {
+  return storeTicket({ internal: projectId });
+}
+
+async function storeTicket(value: { userId?: string; compare?: CompareRequest; internal?: string }) {
   const ticket = randomBytes(32).toString("hex");
-  await redis.set(compareTicketKey(ticket), JSON.stringify({ userId, compare }), "EX", COMPARE_TICKET_TTL_SECONDS);
+  await redis.set(compareTicketKey(ticket), JSON.stringify(value), "EX", COMPARE_TICKET_TTL_SECONDS);
   return ticket;
 }
 
-/** Who the ticket was issued to (and what it asks to open), or null; the ticket is spent either way. */
+/** What the ticket was issued for, or null; the ticket is spent either way. */
 export async function redeemCompareTicket(
   ticket: string,
-): Promise<{ user: User; compare?: CompareRequest } | null> {
+): Promise<{ user: User; compare?: CompareRequest } | { internal: string } | null> {
   if (!/^[a-f0-9]{64}$/.test(ticket)) return null;
   const stored = await redis.getdel(compareTicketKey(ticket));
   if (!stored) return null;
-  const { userId, compare } = JSON.parse(stored) as { userId: string; compare?: CompareRequest };
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const { userId, compare, internal } = JSON.parse(stored) as {
+    userId?: string;
+    compare?: CompareRequest;
+    internal?: string;
+  };
+  if (internal) return { internal };
+  const user = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
   return user ? { user, compare } : null;
+}
+
+/** The projects a person may open, by the rule GET /projects lists them with. */
+export async function accessibleProjectIds(userId: string): Promise<string[]> {
+  const rows = await prisma.project.findMany({
+    where: { OR: [{ ownerId: null }, { ownerId: userId }, { members: { some: { userId } } }] },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
 }
 
 export interface AuthedRequest extends Request {

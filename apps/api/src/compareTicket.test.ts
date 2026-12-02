@@ -18,7 +18,7 @@ vi.mock("./db.js", () => ({
   prisma: { user: { findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id }) } },
 }));
 
-const { createCompareTicket, redeemCompareTicket } = await import("./auth.js");
+const { createCompareTicket, createInternalCompareTicket, redeemCompareTicket } = await import("./auth.js");
 
 describe("Drawing Compare sign-in ticket", () => {
   it("names its user once, then is spent", async () => {
@@ -32,6 +32,12 @@ describe("Drawing Compare sign-in ticket", () => {
     const compare = { projectId: "p", oldDocumentId: "a", newDocumentId: "b" };
     const ticket = await createCompareTicket("user-1", compare);
     expect(await redeemCompareTicket(ticket)).toEqual({ user: { id: "user-1" }, compare });
+  });
+
+  it("a server-to-server ticket names only its project, and no person", async () => {
+    const ticket = await createInternalCompareTicket("p-9");
+    expect(await redeemCompareTicket(ticket)).toEqual({ internal: "p-9" });
+    expect(await redeemCompareTicket(ticket)).toBeNull();
   });
 
   it("refuses anything not shaped like a ticket without asking Redis", async () => {

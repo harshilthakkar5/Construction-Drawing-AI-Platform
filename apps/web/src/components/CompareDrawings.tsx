@@ -1,12 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { DocumentDto } from "@cdip/shared";
 import { GitCompareIcon } from "lucide-react";
-import { api } from "@/api";
+import { api, statusOf, type ComparisonDto } from "@/api";
 import { openCompare } from "@/compare";
-import { Modal, Notice } from "@/components/shared";
+import { Modal, Notice, SheetLink } from "@/components/shared";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useAppStore } from "@/store";
 import {
   Select,
   SelectContent,
@@ -165,5 +167,170 @@ function CompareDialog({
         {error && <Notice tone="error">{error}</Notice>}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Docs tab: the comparisons made from this project's sets (read from Drawing Compare), each one
+ * reopened in Drawing Compare or expanded to its changes. A change opens its spot on the drawing
+ * here, and an APPROVED change can become a draft RFI.
+ */
+export function ComparisonsList({ projectId }: { projectId: string }) {
+  const list = useQuery({
+    queryKey: ["comparisons", projectId],
+    queryFn: () => api.comparisons(projectId),
+    retry: false,
+  });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (list.isError) {
+    return statusOf(list.error) === 503 ? (
+      <p className="text-muted-foreground px-4 py-3 text-xs">
+        Drawing Compare isn't running, so this project's comparisons can't be listed.
+      </p>
+    ) : null;
+  }
+  const rows = list.data?.comparisons ?? [];
+  if (rows.length === 0) return null;
+
+  async function reopen(c: ComparisonDto) {
+    setError(null);
+    try {
+      await openCompare(() => api.compareDrawingsTicket(projectId, c.oldDocumentId, c.newDocumentId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  return (
+    <div className="border-t px-4 py-3">
+      <h3 className="mb-2 text-sm font-semibold">Drawing comparisons</h3>
+      {error && <Notice tone="error">{error}</Notice>}
+      <ul className="divide-y rounded-md border">
+        {rows.map((c) => (
+          <li key={c.id} className="px-3 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2">
+              <GitCompareIcon className="text-muted-foreground size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate font-medium" title={c.name}>
+                {c.old ?? "Old set"} → {c.new ?? "New set"}
+              </span>
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => void reopen(c)}>
+                Open
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                aria-expanded={openId === c.id}
+                onClick={() => setOpenId(openId === c.id ? null : c.id)}
+              >
+                {openId === c.id ? "Hide changes" : "Changes"}
+              </Button>
+            </div>
+            <p className="text-muted-foreground mt-1 text-xs">
+              {c.sheets} {c.sheets === 1 ? "sheet" : "sheets"} · {c.compared} compared · {c.changes}{" "}
+              {c.changes === 1 ? "change" : "changes"} ({c.approved} approved, {c.denied} denied)
+            </p>
+            {openId === c.id && <ComparisonChanges projectId={projectId} comparison={c} />}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const VERDICT: Record<string, { label: string; variant: "success" | "destructive" | "outline" }> = {
+  approved: { label: "Approved", variant: "success" },
+  denied: { label: "Denied", variant: "destructive" },
+  review: { label: "To review", variant: "outline" },
+};
+
+function ComparisonChanges({ projectId, comparison }: { projectId: string; comparison: ComparisonDto }) {
+  const queryClient = useQueryClient();
+  const requestJump = useAppStore((s) => s.requestJump);
+  const changes = useQuery({
+    queryKey: ["comparison-changes", projectId, comparison.id],
+    queryFn: () => api.comparisonChanges(projectId, comparison.id),
+    retry: false,
+  });
+  const [made, setMade] = useState<string | null>(null);
+  const makeRfi = useMutation({
+    mutationFn: (v: { sheetKey: string; changeId: string }) =>
+      api.rfiFromChange(projectId, comparison.id, v.sheetKey, v.changeId),
+    onSuccess: (rfi) => {
+      setMade(`RFI ${String(rfi.number).padStart(3, "0")} was made as a draft. Find it in the RFIs tab.`);
+      void queryClient.invalidateQueries({ queryKey: ["comparison-changes", projectId, comparison.id] });
+      void queryClient.invalidateQueries({ queryKey: ["rfis", projectId] });
+    },
+  });
+
+  if (changes.isPending) return <p className="text-muted-foreground mt-2 text-xs">Reading the changes…</p>;
+  if (changes.isError) return <Notice tone="error">{changes.error.message}</Notice>;
+  return (
+    <div className="mt-2 grid gap-2">
+      {made && <Notice tone="ok">{made}</Notice>}
+      {makeRfi.isError && <Notice tone="error">{makeRfi.error.message}</Notice>}
+      {changes.data.sheetChanges.map((s) => (
+        <div key={s.key} className="bg-muted/40 rounded-md p-2">
+          <div className="mb-1 flex items-center gap-2">
+            <SheetLink
+              sheet={s.sheet}
+              page={s.combinedPageNumber}
+              onOpen={() => requestJump(s.combinedPageNumber)}
+            />
+            {!s.compared && (
+              <span className="text-muted-foreground text-xs">Not compared yet. Compare it in Drawing Compare.</span>
+            )}
+            {s.compared && s.changes.length === 0 && (
+              <span className="text-muted-foreground text-xs">No changes found.</span>
+            )}
+          </div>
+          {s.changes.length > 0 && (
+            <ul className="grid gap-1">
+              {s.changes.map((c) => {
+                const verdict = VERDICT[c.verdict ?? "review"]!;
+                return (
+                  <li key={c.id} className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="sheet-reference font-medium">{c.id}</span>
+                    <span className="text-muted-foreground">{c.type || "Change"}</span>
+                    {(c.oldText || c.newText) && (
+                      <span>
+                        {c.oldText || "—"} → {c.newText || "—"}
+                      </span>
+                    )}
+                    <Badge variant={verdict.variant}>{verdict.label}</Badge>
+                    <span className="ml-auto flex items-center gap-1">
+                      <Button
+                        variant="link"
+                        className="h-auto p-0 text-xs"
+                        disabled={s.combinedPageNumber === null}
+                        title="Open this change on the drawing"
+                        onClick={() => requestJump(s.combinedPageNumber, c.bbox)}
+                      >
+                        Show
+                      </Button>
+                      {c.rfiNumber !== null ? (
+                        <span className="text-muted-foreground">RFI {String(c.rfiNumber).padStart(3, "0")}</span>
+                      ) : (
+                        c.verdict === "approved" && (
+                          <Button
+                            variant="link"
+                            className="h-auto p-0 text-xs"
+                            disabled={makeRfi.isPending}
+                            onClick={() => makeRfi.mutate({ sheetKey: s.key, changeId: c.id })}
+                          >
+                            Create RFI
+                          </Button>
+                        )
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

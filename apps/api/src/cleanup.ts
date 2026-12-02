@@ -1,3 +1,4 @@
+import { deleteComparisons } from "./compareClient.js";
 import { deletePrefix } from "./s3.js";
 import { deleteProjectPoints } from "./qdrant.js";
 import {
@@ -71,6 +72,8 @@ export async function purgeProjectData(projectId: string): Promise<void> {
   } catch (err) {
     console.error(`${tag} qdrant cleanup FAILED`, err);
   }
+
+  await deleteComparisons(projectId); // Drawing Compare's copies of this project's drawings; logs its own outcome
 
   try {
     const keys: string[] = [`cache:summaries:${projectId}`];

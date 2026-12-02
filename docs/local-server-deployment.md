@@ -302,7 +302,10 @@ not sign them out there until those 12 hours end. To turn it off, set `COMPARE_M
 Without Docker (development), in its folder: copy `.env.example` to `.env` (its values already point at
 `npm run dev:api` on 4000 and `npm run dev:web` on 3000), then `uvicorn app:app --port 8100 --env-file .env`.
 This app needs no new setting for it.
-A different address: build the web app with `VITE_COMPARE_URL`.
+A different address: build the web app with `VITE_COMPARE_URL`. The API reads each project's comparisons (the
+Docs tab's "Drawing comparisons" list) from Drawing Compare's server at `COMPARE_INTERNAL_URL`, which the add-on sets
+to `http://compare:8000`; without Docker the default `http://localhost:8100` is right. Comparisons are stored in
+Drawing Compare's `compare_data` volume only, so back that up as well.
 
 ## 10. What you are accepting
 

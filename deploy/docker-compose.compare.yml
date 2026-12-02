@@ -9,6 +9,10 @@
 # is unchanged: its own engine, its own data folder (the compare_data volume).
 # The sidebar's "Drawing Compare" link opens http://<this machine>:8100.
 services:
+  # The API reads each project's comparisons from Drawing Compare (Docs tab, apps/api/src/compareClient.ts).
+  api:
+    environment:
+      COMPARE_INTERNAL_URL: http://compare:8000
   compare:
     build:
       context: ${COMPARE_DIR:-../../arcaligned-drawing-compare}

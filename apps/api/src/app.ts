@@ -13,6 +13,7 @@ import { authRouter } from "./routes/auth.js";
 import { chatRouter } from "./routes/chat.js";
 import { chunksRouter } from "./routes/chunks.js";
 import { dashboardRouter } from "./routes/dashboard.js";
+import { comparisonsRouter } from "./routes/comparisons.js";
 import { documentsRouter } from "./routes/documents.js";
 import { pagesRouter } from "./routes/pages.js";
 import { portionsRouter } from "./routes/portions.js";
@@ -113,6 +114,7 @@ export function createApp() {
   app.use("/queues", requireAdmin, queuesRouter);
   app.use("/projects", projectsRouter);
   app.use("/projects/:projectId/documents", documentsRouter);
+  app.use("/projects/:projectId/comparisons", comparisonsRouter);
   app.use("/projects/:projectId/region", requireGeneratedModels, regionRouter);
   // chatLimiter and summaryLimiter are applied to the individual POST routes
   // inside these routers, not here: each also serves GETs (listing portions,

@@ -72,6 +72,9 @@ export async function compareSpec(projectId: string, oldDocumentId: string, newD
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
   const label = (d: { filename: string }) => d.filename.replace(/\.pdf$/i, "");
   return {
+    projectId,
+    oldDocumentId,
+    newDocumentId,
     name: `${project?.name ?? "Project"} - ${label(found.docs.old)} vs ${label(found.docs.new)}`,
     old: { url: await presignGetObjectInternal(found.docs.old.spacesKey, 900), filename: found.docs.old.filename },
     new: { url: await presignGetObjectInternal(found.docs.new.spacesKey, 900), filename: found.docs.new.filename },

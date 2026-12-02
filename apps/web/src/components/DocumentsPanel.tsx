@@ -9,7 +9,7 @@ import {
 } from "@cdip/shared";
 import { FileTextIcon, UploadIcon } from "lucide-react";
 import { api } from "@/api";
-import { CompareDrawingsButton } from "@/components/CompareDrawings";
+import { CompareDrawingsButton, ComparisonsList } from "@/components/CompareDrawings";
 import { useProcessingQueue } from "@/components/Processing";
 import { ConfirmDialog, JobProgress, ProblemNotice, Spinner } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
@@ -270,6 +270,7 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
           <li className="text-muted-foreground px-4 py-3 text-sm">No documents yet.</li>
         )}
       </ul>
+      <ComparisonsList projectId={projectId} />
 
       {retry.isError && (
         <p className="text-destructive px-4 py-2 text-xs">
