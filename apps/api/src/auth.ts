@@ -75,6 +75,8 @@ export interface CompareRequest {
   projectId: string;
   oldDocumentId: string;
   newDocumentId: string;
+  /** Only these sheet numbers; unset = every sheet in both sets. */
+  sheets?: string[];
 }
 
 export async function createCompareTicket(userId: string, compare?: CompareRequest): Promise<string> {

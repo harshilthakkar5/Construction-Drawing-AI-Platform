@@ -187,6 +187,8 @@ export interface ComparisonDto {
   old: string | null;
   new: string | null;
   sheets: number;
+  /** Its sheet numbers: reopening asks for exactly these, so a one-sheet comparison is not rebuilt whole. */
+  sheetNames?: string[];
   compared: number;
   changes: number;
   approved: number;
@@ -328,10 +330,10 @@ export const api = {
       `/projects/${projectId}/documents/compare-pairs?${new URLSearchParams({ oldDocumentId, newDocumentId })}`,
     ),
   /** A Drawing Compare ticket that signs in and opens those sheets. */
-  compareDrawingsTicket: (projectId: string, oldDocumentId: string, newDocumentId: string) =>
+  compareDrawingsTicket: (projectId: string, oldDocumentId: string, newDocumentId: string, sheets?: string[]) =>
     request<{ ticket: string; sheets: number }>(`/projects/${projectId}/documents/compare-ticket`, {
       method: "POST",
-      body: JSON.stringify({ oldDocumentId, newDocumentId }),
+      body: JSON.stringify({ oldDocumentId, newDocumentId, sheets }),
     }),
   /** Drawing comparisons of this project, read from Drawing Compare (503 when it is not running). */
   comparisons: (projectId: string) =>

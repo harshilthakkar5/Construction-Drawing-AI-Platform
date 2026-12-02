@@ -51,6 +51,8 @@ export interface ComparisonSummary {
   old: string | null;
   new: string | null;
   sheets: number;
+  /** The sheet numbers it holds: what reopening it asks for, so a one-sheet comparison is not rebuilt whole. */
+  sheetNames: string[];
   compared: number;
   changes: number;
   approved: number;
