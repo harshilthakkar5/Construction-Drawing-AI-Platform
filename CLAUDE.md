@@ -3633,6 +3633,34 @@ Inside a project, two panes: the work column (Docs | Categories | RFIs | Setting
 PDF viewer with jump + highlight. Clicking a portion (e.g. "Structural") jumps the viewer to the
 portion's start page and optionally filters chat retrieval to that portion.
 
+**Drawing Compare** (client request, Nov 2026, step 1 of folding it in) is the separate ArcAligned Drawing Compare app
+(repo `arcaligned-drawing-compare`, FastAPI + the desktop engine), run beside this one by the add-on
+`deploy/docker-compose.compare.yml` on port 8100 and opened from the sidebar's "Drawing Compare" link (`COMPARE_URL` in
+`AppShell.tsx`: `VITE_COMPARE_URL`, else port 8100 of the host the app is on). A separate port, not a path, because its
+pages fetch absolute `/api/...` paths that would hit this API. Step 2, ONE SIGN-IN: the link opens a blank tab, asks
+`POST /auth/compare-ticket` (60 s, single use, Redis `compare-ticket:*`, `auth.createCompareTicket`) and sends the tab to
+`<compare>/sso?ticket=…`; the compare server redeems it server-to-server (`POST /auth/compare-ticket/redeem`, auth
+rate tier, GETDEL) and sets its own signed 12 h cookie (its `web/sso.py`, on when `DRC_MAIN_API_URL` is set). Signing
+out here does not end that cookie. Step 3, COMPARE DRAWINGS (Docs tab, `components/CompareDrawings.tsx`): pick an old
+and a new set; `drawingCompare.pairSheets` pairs their pages by `pages.sheetNumber` (trimmed, case and spaces ignored, first
+page of a repeated number, new set's order); `POST /documents/compare-ticket` puts {projectId, old, new} in the ticket, and
+redeem answers `compare: {name, old/new: {url}, pairs}` with 15-minute SERVER presigns (`presignGetObjectInternal`). Drawing
+Compare (`web/importer.py`) downloads both, writes one-page `<sheet>-old.pdf`/`-new.pdf` per pair into a new project and
+opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions.
+Steps 4-5, SHARED + RESULTS IN THE PROJECT: each imported comparison carries `arcaligned.json` (uid, projectId, the two document ids
+and filenames, each sheet's old/new page); the same two sets REOPEN it (`importer.find`, `/?project=`); a linked comparison is
+visible only to people of its project (`store.MAIN_PROJECTS`, from the `projects` list redeem now returns, saved per user at
+sign-in, so access changes land at the next sign-in; hand-made projects stay shared). This API reads them through
+`compareClient.ts` → Drawing Compare's `/internal/comparisons` (list, changes, delete), each call carrying a one-time ticket for
+ONE project (`createInternalCompareTicket` → redeem answers `{internal}`), so no key is shared; `COMPARE_INTERNAL_URL` (default
+http://localhost:8100, Docker add-on http://compare:8000). `routes/comparisons.ts`: list, changes (each sheet's
+`combinedPageNumber`, each change's box in the new sheet's UNROTATED points via the engine's own `region_boxes` + derotation),
+and `POST …/rfi` (APPROVED changes only, verdict and text re-read from Drawing Compare, a draft RFI `checkType drawing_change`
+pinned at the box, one per change: the `created` event's `changeRef` = uid:sheet:key). Deleting a project or a set deletes its
+comparisons (never blocking). Shown under the Docs tab's documents (`ComparisonsList`). The changes live ONLY in Drawing Compare:
+a backup of this app does not hold them. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
+IBM Plex and the logo mark, and its `app.css` mimics the shadcn controls; a palette change here must be copied there.
+
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the
 bottom-left of the work column by default (`data-tour="chat-toggle"`, draggable anywhere; only a DRAGGED position is saved, per browser as `cdip-chat-pos-v2`; the window opens beside it on whichever side has room) opens it like a website chatbot, with a bigger size
 and a close button, on desktop and phone alike; expanded on a phone is full screen, and on a phone it steps aside when a citation jumps the viewer.

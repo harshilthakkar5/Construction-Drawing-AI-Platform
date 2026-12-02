@@ -2,7 +2,10 @@ import { Router } from "express";
 import { objectKeys, type ProblemKind } from "@cdip/shared";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { createCompareTicket, currentUser } from "../auth.js";
+import { deleteComparisons } from "../compareClient.js";
 import { prisma } from "../db.js";
+import { comparePairs } from "../drawingCompare.js";
 import { processDocumentQueue } from "../queues.js";
 import { FILENAME_EXCLUSION_REASON, looksLikeRfi } from "../rfiSources.js";
 import { isValidPdfFilename, sanitizeFilename } from "../sanitize.js";
@@ -334,6 +337,7 @@ documentsRouter.delete("/:documentId", async (req, res) => {
   } catch (err) {
     console.error(`${tag} qdrant cleanup FAILED`, err);
   }
+  void deleteComparisons(projectId, documentId); // comparisons made from this set; never holds up the delete
   res.status(204).end();
 });
 
@@ -341,14 +345,40 @@ documentsRouter.post("/:documentId/upload/:uploadId/abort", async (req, res) => 
   const { projectId, documentId, uploadId } = uploadParams.parse(req.params);
   const key = objectKeys.originalPdf(projectId, documentId);
   await abortMultipartUpload(key, uploadId).catch(() => {});
-  await prisma.document.delete({ where: { id: documentId } }).catch(() => {});
+  // Scoped to the project: by id alone, a member of one project could delete another project's document.
+  await prisma.document.deleteMany({ where: { id: documentId, projectId } });
   res.status(204).end();
+});
+
+// "Compare drawings": which sheets two sets share, then a Drawing Compare ticket that opens them.
+const compareSchema = z.object({ oldDocumentId: z.string().uuid(), newDocumentId: z.string().uuid() });
+
+documentsRouter.get("/compare-pairs", async (req, res) => {
+  const { projectId } = projectParam.parse(req.params);
+  const { oldDocumentId, newDocumentId } = compareSchema.parse(req.query);
+  const found = await comparePairs(projectId, oldDocumentId, newDocumentId);
+  if (!found) return void res.status(404).json({ error: "Choose two different drawing sets of this project." });
+  res.json({ pairs: found.pairs, oldOnly: found.oldOnly, newOnly: found.newOnly });
+});
+
+documentsRouter.post("/compare-ticket", async (req, res) => {
+  const { projectId } = projectParam.parse(req.params);
+  const { oldDocumentId, newDocumentId } = compareSchema.parse(req.body);
+  const found = await comparePairs(projectId, oldDocumentId, newDocumentId);
+  if (!found) return void res.status(404).json({ error: "Choose two different drawing sets of this project." });
+  if (found.pairs.length === 0) {
+    return void res.status(409).json({ error: "No sheet number appears in both drawing sets." });
+  }
+  const ticket = await createCompareTicket(currentUser(req).id, { projectId, oldDocumentId, newDocumentId });
+  res.json({ ticket, sheets: found.pairs.length });
 });
 
 /** Redirect to a presigned GET of the original PDF (viewer + verification).
  * This is the ONLY media path: everything is presigned-URL access. */
 documentsRouter.get("/:documentId/file", async (req, res) => {
-  const { documentId } = docParams.parse(req.params);
-  const document = await prisma.document.findUniqueOrThrow({ where: { id: documentId } });
+  const { projectId, documentId } = docParams.parse(req.params);
+  // requireProjectMember checked :projectId only, so the document must be looked up inside it.
+  const document = await prisma.document.findFirst({ where: { id: documentId, projectId } });
+  if (!document) return void res.status(404).json({ error: "document not found" });
   res.redirect(302, await presignGetObject(document.spacesKey));
 });

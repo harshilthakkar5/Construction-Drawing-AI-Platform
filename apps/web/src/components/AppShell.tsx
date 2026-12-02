@@ -8,10 +8,12 @@ import {
   LifeBuoyIcon,
   LogOutIcon,
   FolderOpenIcon,
+  GitCompareIcon,
   UserIcon,
 } from "lucide-react";
 import type { UserDto } from "@cdip/shared";
 import { api } from "@/api";
+import { COMPARE_URL, openCompare } from "@/compare";
 import { LogoMark } from "@/components/Logo";
 import { ModeToggle } from "@/components/theme-provider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -46,12 +48,6 @@ import {
 import { cn } from "@/lib/utils";
 import { useAppStore, type View } from "@/store";
 
-/**
- * Signed-in chrome: shadcn's inset sidebar (brand, grouped nav, user menu) and
- * a sticky page header. Navigation is store state, not a router — `view` plus
- * selectedProjectId is the whole location — so the nav items set `view`
- * directly and mark themselves active off it.
- */
 const NAV: { group: string; items: { view: View; label: string; icon: React.ElementType }[] }[] = [
   {
     group: "Workspace",
@@ -207,6 +203,20 @@ function AppSidebar({ user, onSignOut }: { user: UserDto; onSignOut: () => void 
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
+                {group.group === "Workspace" && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip="Drawing Compare">
+                      <a href={COMPARE_URL} target="_blank" rel="noopener noreferrer" onClick={(e) => {
+                          e.preventDefault();
+                          openCompare(api.compareTicket).catch(() => window.open(COMPARE_URL, "_blank", "noopener"));
+                        }}
+                      >
+                        <GitCompareIcon />
+                        <span>Drawing Compare</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>

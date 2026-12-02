@@ -77,4 +77,23 @@ describe.skipIf(!url)("starting a document upload", () => {
     expect(deleteObject).toHaveBeenCalledWith(`projects/${projectId}/pdfs/${documentId}/original.pdf`);
     expect(await prisma.document.count({ where: { id: documentId } })).toBe(0);
   });
+
+  it("never reaches a document of another project through this project's address", async () => {
+    // requireProjectMember checks :projectId only; a member of this project must not read or delete another's PDF.
+    const otherProject = randomUUID();
+    const otherDoc = randomUUID();
+    await prisma.$executeRawUnsafe(`INSERT INTO projects (id, name) VALUES ($1, 'other')`, otherProject);
+    try {
+      await prisma.document.create({ data: { id: otherDoc, projectId: otherProject, filename: "theirs.pdf", spacesKey: "theirs", pages: 1 } });
+      const file = await fetch(`${base}/${otherDoc}/file`, { redirect: "manual" });
+      expect(file.status).toBe(404);
+      const own = await fetch(`${base}/${previousId}/file`, { redirect: "manual" });
+      expect(own.status).toBe(302);
+      const abort = await fetch(`${base}/${otherDoc}/upload/u-1/abort`, { method: "POST" });
+      expect(abort.status).toBe(204);
+      expect(await prisma.document.count({ where: { id: otherDoc } })).toBe(1);
+    } finally {
+      await prisma.project.deleteMany({ where: { id: otherProject } });
+    }
+  });
 });

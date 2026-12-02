@@ -1,4 +1,5 @@
 import type {
+  BBox,
   DismissChoice,
   DismissalRuleDto,
   AuthResponseDto,
@@ -178,6 +179,38 @@ const withToken = (url: string) => {
   return token ? `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : url;
 };
 
+export interface ComparisonDto {
+  id: string;
+  name: string;
+  oldDocumentId: string;
+  newDocumentId: string;
+  old: string | null;
+  new: string | null;
+  sheets: number;
+  compared: number;
+  changes: number;
+  approved: number;
+  denied: number;
+}
+
+export interface ComparisonChangeDto {
+  id: string;
+  type: string;
+  oldText: string;
+  newText: string;
+  verdict: "approved" | "denied" | null;
+  bbox: BBox | null;
+  rfiNumber: number | null;
+}
+
+export interface ComparisonSheetDto {
+  key: string;
+  sheet: string;
+  compared: boolean;
+  combinedPageNumber: number | null;
+  changes: ComparisonChangeDto[];
+}
+
 export const api = {
   register: (body: {
     email: string;
@@ -212,6 +245,9 @@ export const api = {
       body: JSON.stringify({ token, password }),
     }),
   me: () => request<UserDto>("/auth/me"),
+  /** One-time pass that signs this user in to Drawing Compare. */
+  compareTicket: () =>
+    request<{ ticket: string }>("/auth/compare-ticket", { method: "POST", body: JSON.stringify({}) }),
   /** Account page: update the signed-in user's own profile. */
   updateProfile: (body: {
     firstName?: string;
@@ -286,6 +322,30 @@ export const api = {
       `/projects/${projectId}/documents/${documentId}/reprocess`,
       { method: "POST", body: JSON.stringify({}) },
     ),
+  /** "Compare drawings": the sheets two sets share, by sheet number. */
+  comparePairs: (projectId: string, oldDocumentId: string, newDocumentId: string) =>
+    request<{ pairs: { sheet: string; oldPage: number; newPage: number }[]; oldOnly: number; newOnly: number }>(
+      `/projects/${projectId}/documents/compare-pairs?${new URLSearchParams({ oldDocumentId, newDocumentId })}`,
+    ),
+  /** A Drawing Compare ticket that signs in and opens those sheets. */
+  compareDrawingsTicket: (projectId: string, oldDocumentId: string, newDocumentId: string) =>
+    request<{ ticket: string; sheets: number }>(`/projects/${projectId}/documents/compare-ticket`, {
+      method: "POST",
+      body: JSON.stringify({ oldDocumentId, newDocumentId }),
+    }),
+  /** Drawing comparisons of this project, read from Drawing Compare (503 when it is not running). */
+  comparisons: (projectId: string) =>
+    request<{ comparisons: ComparisonDto[] }>(`/projects/${projectId}/comparisons`),
+  comparisonChanges: (projectId: string, comparisonId: string) =>
+    request<ComparisonDto & { sheetChanges: ComparisonSheetDto[] }>(
+      `/projects/${projectId}/comparisons/${encodeURIComponent(comparisonId)}/changes`,
+    ),
+  /** A draft RFI from an APPROVED change. */
+  rfiFromChange: (projectId: string, comparisonId: string, sheetKey: string, changeId: string) =>
+    request<RfiDto>(`/projects/${projectId}/comparisons/${encodeURIComponent(comparisonId)}/rfi`, {
+      method: "POST",
+      body: JSON.stringify({ sheetKey, changeId }),
+    }),
   /** Delete a document everywhere (DB, storage, vectors). */
   deleteDocument: (projectId: string, documentId: string) =>
     request<void>(`/projects/${projectId}/documents/${documentId}`, { method: "DELETE" }),

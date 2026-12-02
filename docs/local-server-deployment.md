@@ -277,7 +277,37 @@ The worker log says `OCR: PaddleOCR started on GPU`; `CPU (the GPU version is
 installed but no graphics card is visible …)` means step 1 or 2 is not done.
 Leaving out the second `-f` rebuilds the CPU worker. The image is ~4 GB larger.
 
-## 9. What you are accepting
+## 9. Drawing Compare (optional)
+
+Drawing Compare (old vs new revision of a drawing) is its own app, in its own repository. To run
+it beside this one, clone it NEXT TO this folder, then start it on top of the local file:
+
+```bash
+git clone https://github.com/harshilthakkar5/arcaligned-drawing-compare ../arcaligned-drawing-compare
+docker compose --env-file deploy/.env.local -f deploy/docker-compose.local.yml \
+  -f deploy/docker-compose.compare.yml up -d --build compare
+```
+
+It answers on port 8100 (`http://<server-ip>:8100`), and the sidebar's **Drawing Compare** link
+opens it. A clone elsewhere: set `COMPARE_DIR` in `deploy/.env.local`. Its projects live in the
+`compare_data` volume; `COMPARE_MEM_LIMIT` (default 4g) sizes how many sheets it compares at once
+(~1.7 GB per 36x24 sheet).
+
+**One sign-in.** Only people signed in to this app get in: the sidebar link hands Drawing Compare a
+one-time ticket (60 s, single use) that it checks with this app's API, then keeps them signed in for
+12 hours. Opened any other way, it shows a page sending them back to the link. Signing out here does
+not sign them out there until those 12 hours end. To turn it off, set `COMPARE_MAIN_API_URL=`
+(empty) and use `COMPARE_PASSWORD` instead.
+
+Without Docker (development), in its folder: copy `.env.example` to `.env` (its values already point at
+`npm run dev:api` on 4000 and `npm run dev:web` on 3000), then `uvicorn app:app --port 8100 --env-file .env`.
+This app needs no new setting for it.
+A different address: build the web app with `VITE_COMPARE_URL`. The API reads each project's comparisons (the
+Docs tab's "Drawing comparisons" list) from Drawing Compare's server at `COMPARE_INTERNAL_URL`, which the add-on sets
+to `http://compare:8000`; without Docker the default `http://localhost:8100` is right. Comparisons are stored in
+Drawing Compare's `compare_data` volume only, so back that up as well.
+
+## 10. What you are accepting
 
 - **No TLS.** A LAN address has no certificate anyone can issue, so Caddy
   serves plain HTTP and every session cookie, chat message and presigned URL
