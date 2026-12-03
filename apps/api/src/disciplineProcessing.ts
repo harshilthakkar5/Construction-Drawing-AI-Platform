@@ -63,17 +63,23 @@ export async function chooseDisciplines(projectId: string, asked: string[], all:
 }
 
 /** Queue every live document with a page whose discipline is chosen and not yet
- * processed. A document already waiting is not queued twice; one already
- * running re-checks its pages before it finishes (processing._page_modes). */
+ * processed, and every sorted revision whose previous version is still live (the
+ * worker retires that only once the new pages are sorted — processing.py stage 3).
+ * A document already waiting is not queued twice; one already running re-checks
+ * its pages before it finishes (processing._page_modes). */
 export async function queueDueProcessing(projectId: string): Promise<number> {
   const documents = await prisma.$queryRaw<{ id: string; spacesKey: string }[]>`
-    SELECT DISTINCT d.id, d."spacesKey"
+    SELECT d.id, d."spacesKey"
       FROM documents d
-      JOIN pages p ON p."documentId" = d.id
       JOIN projects pr ON pr.id = d."projectId"
      WHERE d."projectId" = ${projectId} AND d."supersededAt" IS NULL
-       AND NOT p."fullyProcessed"
-       AND (pr."processAll" OR COALESCE(p.discipline, ${UNSORTED}) = ANY(pr."processDisciplines"))`;
+       AND (EXISTS (SELECT 1 FROM pages p
+                     WHERE p."documentId" = d.id AND NOT p."fullyProcessed"
+                       AND (pr."processAll" OR COALESCE(p.discipline, ${UNSORTED}) = ANY(pr."processDisciplines")))
+         OR (EXISTS (SELECT 1 FROM documents prev
+                      WHERE prev.id = d."previousVersionId" AND prev."supersededAt" IS NULL)
+             AND NOT EXISTS (SELECT 1 FROM pages p
+                              WHERE p."documentId" = d.id AND p."regionVersion" IS NULL AND NOT p."fullyProcessed")))`;
   for (const document of documents) {
     await processDocumentQueue.add(
       "process",

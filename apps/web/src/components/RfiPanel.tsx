@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ManifestEntryDto, RfiDto, RfiPriority, RfiStatus } from "@cdip/shared";
-import { RFI_PRIORITIES, RFI_STATUSES } from "@cdip/shared";
+import { RFI_PRIORITIES, RFI_STATUSES, livePin } from "@cdip/shared";
 import { MarkedUpPdfButton } from "@/components/MarkedUpPdf";
 import { api } from "@/api";
 import { FileSpreadsheetIcon, PlusIcon, SparklesIcon, Undo2Icon } from "lucide-react";
@@ -513,14 +513,16 @@ function RfiDetail({
               </p>
             )}
             <ul className="flex flex-col gap-1">
-              {data.locations.map((loc) => (
+              {data.locations.map((loc) => {
+                const live = livePin(pages, loc);
+                return (
                 <li key={loc.id} className="flex items-center gap-2 text-sm">
                   <SheetLink
                     sheet={loc.sheetNumber ?? loc.filename}
-                    page={loc.combinedPageNumber}
-                    onOpen={() => requestJump(loc.combinedPageNumber, loc.bbox ?? undefined)}
+                    page={live.page}
+                    onOpen={() => requestJump(live.page, live.revised ? undefined : (loc.bbox ?? undefined))}
                   />
-                  {loc.drawingRevised && (
+                  {(loc.drawingRevised || live.revised) && (
                     <Badge variant="warning" title="A newer revision of this sheet exists">
                       revised
                     </Badge>
@@ -535,7 +537,8 @@ function RfiDetail({
                     Remove
                   </Button>
                 </li>
-              ))}
+                );
+              })}
             </ul>
             {/* Always shows its placeholder: picking a sheet pins it, and the list resets. */}
             <Select value="" onValueChange={(v) => addLocation.mutate(v)}>

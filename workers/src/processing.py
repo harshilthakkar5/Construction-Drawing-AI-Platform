@@ -622,7 +622,20 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
     # for job retries.
     revision = db.document_revision_info(document_id)
     previous_id = revision["previous_version_id"]
-    if previous_id is not None:
+    # Discipline-first: a quick-pass upload is not searchable yet. Retiring the old
+    # revision now would empty chat and search for those sheets (and delete the
+    # vectors reuse copies from) until the title-block read sorts the new pages.
+    # The run queued after that read retires it (disciplineProcessing.queueDueProcessing).
+    waiting = previous_id is not None and db.waiting_for_sort(project_id, document_id)
+    if waiting:
+        log.info(
+            "[doc %s] stage 3/6 revisions: keeping previous revision %s live until this one's "
+            "title blocks are read and its chosen disciplines processed",
+            doc_tag,
+            previous_id[:8],
+        )
+    retired = None if waiting else previous_id
+    if retired is not None:
         progress.stage("revisions")
         log.info(
             "[doc %s] stage 3/6 revisions: superseding previous revision %s (rev %d → %d)",
@@ -635,7 +648,7 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
         db.delete_document_page_summaries(project_id, previous_id)
         # NOTE: the old revision's Qdrant points are deleted AFTER embedding,
         # below — vector reuse copies from them first.
-    else:
+    elif previous_id is None:
         log.info("[doc %s] stage 3/6 revisions: first revision, nothing to supersede", doc_tag)
 
     # Numbering only. Discipline detection belongs to the scrape-region job,
@@ -690,8 +703,8 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
                     embedded_ids += embeddings.embed_document_chunks(
                         chunks, previous_document_id=previous_id
                     )
-            if previous_id is not None:
-                embeddings.delete_document_points(previous_id)
+            if retired is not None:
+                embeddings.delete_document_points(retired)
             if embedded_ids:
                 db.set_embedding_ids(embedded_ids)
                 others = [
@@ -727,7 +740,7 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
         "processed": processed,
         "resumedSkip": skipped,
         "ocrPages": ocr_count,
-        "supersededPrevious": previous_id is not None,
+        "supersededPrevious": retired is not None,
         "embeddingsEnabled": config.EMBEDDINGS_ENABLED,
         **spend.summary(),
     }
