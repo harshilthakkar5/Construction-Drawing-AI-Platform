@@ -9,22 +9,29 @@
 
 FROM node:22-slim AS build
 
+# openssl here too: Prisma picks its engines by the OpenSSL it finds AT BUILD TIME, and without it
+# picks 1.1.x, which the runtime's OpenSSL 3 cannot load (the api then fails to start).
+RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Manifests first, so a change to source code does not re-run npm ci.
 COPY package.json package-lock.json ./
-COPY packages/shared/package.json packages/shared/
+# npm ci runs @cdip/shared's "prepare" (tsc + codegen), so the shared sources must be here already,
+# and workers/src too: codegen writes workers/src/generated.py.
+COPY packages/shared packages/shared
+COPY workers/src workers/src
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 
-COPY packages/shared packages/shared
 COPY apps/api apps/api
 
-# Builds packages/shared FIRST, then the api — the workspace order matters and
-# the api's own build script depends on it.
-RUN npm run build --workspace @cdip/shared --workspace @cdip/api \
- && npx prisma generate --schema apps/api/prisma/schema.prisma
+# Builds packages/shared FIRST, then the Prisma client the api's types come from, then the api.
+RUN npm run build --workspace @cdip/shared \
+ && npx prisma generate --schema apps/api/prisma/schema.prisma \
+ && npm run build --workspace @cdip/api
 
 
 FROM node:22-slim AS runtime

@@ -141,8 +141,8 @@ authRouter.post("/compare-ticket/redeem", authLimiter, async (req, res) => {
   const redeemed = await redeemCompareTicket(ticket);
   if (!redeemed) return void res.status(401).json({ error: "invalid or expired ticket" });
   if ("internal" in redeemed) return void res.json({ internal: redeemed.internal });
-  const { projectId, oldDocumentId, newDocumentId } = redeemed.compare ?? {};
-  const compare = projectId ? await compareSpec(projectId, oldDocumentId!, newDocumentId!) : null;
+  const { projectId, oldDocumentId, newDocumentId, sheets } = redeemed.compare ?? {};
+  const compare = projectId ? await compareSpec(projectId, oldDocumentId!, newDocumentId!, sheets) : null;
   // Drawing Compare shows a comparison only to the people of the project it came from.
   const projects = await accessibleProjectIds(redeemed.user.id);
   res.json({ user: publicUser(redeemed.user), projects, ...(compare && { compare }) });

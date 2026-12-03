@@ -11,12 +11,14 @@ FROM node:22-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-COPY packages/shared/package.json packages/shared/
+# npm ci runs @cdip/shared's "prepare" (tsc + codegen), so the shared sources must be here already,
+# and workers/src too: codegen writes workers/src/generated.py.
+COPY packages/shared packages/shared
+COPY workers/src workers/src
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci
 
-COPY packages/shared packages/shared
 COPY apps/web apps/web
 
 # Vite inlines VITE_* AT BUILD TIME. Passing it at run time produces a bundle

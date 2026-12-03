@@ -293,6 +293,20 @@ opens it. A clone elsewhere: set `COMPARE_DIR` in `deploy/.env.local`. Its proje
 `compare_data` volume; `COMPARE_MEM_LIMIT` (default 4g) sizes how many sheets it compares at once
 (~1.7 GB per 36x24 sheet).
 
+**Measured (Dec 2026, Docker, 4 CPU cores):** the UT Law structural set, 152 pages of 36x24 (216 MB), against a
+copy with four drawn changes. 143 sheets paired by number and imported in ~5 s. The four changes, and only those,
+were reported, boxed on the right spot of each sheet, rotated ones included. `compare_data` grew by ~410 MB (both
+sets, one page per file): plan disk for about twice the size of every pair of sets compared.
+"Compare all" runs as many sheets at once as CPUs AND the memory limit allow, and a 36x24 sheet needs ~1.7-2 GB:
+
+| `COMPARE_MEM_LIMIT` | Sheets at once | 16 sheets | Whole 143-sheet set | Peak memory |
+|---|---|---|---|---|
+| 4g (default) | 1 | 231 s | ~36 min (38 min measured) | 3.3 GB |
+| 8g | 3 | 111 s | ~17 min (estimated) | 5.1 GB |
+
+So on a PC with 16 GB or more, set `COMPARE_MEM_LIMIT=8g` in `deploy/.env.local`; past one sheet per CPU core more
+memory buys nothing. Choosing only some sheets in **Compare drawings** ("Choose sheets") is the other way to wait less.
+
 **One sign-in.** Only people signed in to this app get in: the sidebar link hands Drawing Compare a
 one-time ticket (60 s, single use) that it checks with this app's API, then keeps them signed in for
 12 hours. Opened any other way, it shows a page sending them back to the link. Signing out here does

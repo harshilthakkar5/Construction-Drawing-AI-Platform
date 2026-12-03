@@ -3646,7 +3646,7 @@ and a new set; `drawingCompare.pairSheets` pairs their pages by `pages.sheetNumb
 page of a repeated number, new set's order); `POST /documents/compare-ticket` puts {projectId, old, new} in the ticket, and
 redeem answers `compare: {name, old/new: {url}, pairs}` with 15-minute SERVER presigns (`presignGetObjectInternal`). Drawing
 Compare (`web/importer.py`) downloads both, writes one-page `<sheet>-old.pdf`/`-new.pdf` per pair into a new project and
-opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions.
+opens it (`/?import=<job>`). The "New revision" button stays hidden, so any two sets can be compared, not only revisions. "Choose sheets" sends only the ticked sheet numbers (`sheets` on the ticket; one sheet = its old and new page): such a comparison is its own (named "(S2.115)" / "(3 sheets)"), reopened only by the same choice (`importer.find` matches the sheet keys; the list's `sheetNames` is what Open sends back), and asking again while it builds joins that build (`jobs.busy`).
 Steps 4-5, SHARED + RESULTS IN THE PROJECT: each imported comparison carries `arcaligned.json` (uid, projectId, the two document ids
 and filenames, each sheet's old/new page); the same two sets REOPEN it (`importer.find`, `/?project=`); a linked comparison is
 visible only to people of its project (`store.MAIN_PROJECTS`, from the `projects` list redeem now returns, saved per user at

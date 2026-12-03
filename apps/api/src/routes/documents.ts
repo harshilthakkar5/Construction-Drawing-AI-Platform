@@ -361,15 +361,21 @@ documentsRouter.get("/compare-pairs", async (req, res) => {
   res.json({ pairs: found.pairs, oldOnly: found.oldOnly, newOnly: found.newOnly });
 });
 
+const compareTicketSchema = compareSchema.extend({
+  sheets: z.array(z.string().min(1).max(100)).min(1).max(5000).optional(),
+});
+
 documentsRouter.post("/compare-ticket", async (req, res) => {
   const { projectId } = projectParam.parse(req.params);
-  const { oldDocumentId, newDocumentId } = compareSchema.parse(req.body);
-  const found = await comparePairs(projectId, oldDocumentId, newDocumentId);
+  const { oldDocumentId, newDocumentId, sheets } = compareTicketSchema.parse(req.body);
+  const found = await comparePairs(projectId, oldDocumentId, newDocumentId, sheets);
   if (!found) return void res.status(404).json({ error: "Choose two different drawing sets of this project." });
   if (found.pairs.length === 0) {
-    return void res.status(409).json({ error: "No sheet number appears in both drawing sets." });
+    return void res
+      .status(409)
+      .json({ error: sheets ? "None of the chosen sheets is in both drawing sets." : "No sheet number appears in both drawing sets." });
   }
-  const ticket = await createCompareTicket(currentUser(req).id, { projectId, oldDocumentId, newDocumentId });
+  const ticket = await createCompareTicket(currentUser(req).id, { projectId, oldDocumentId, newDocumentId, sheets });
   res.json({ ticket, sheets: found.pairs.length });
 });
 

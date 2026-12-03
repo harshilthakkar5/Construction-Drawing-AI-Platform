@@ -7,7 +7,10 @@ import { openCompare } from "@/compare";
 import { Modal, Notice, SheetLink } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useAppStore } from "@/store";
 import {
   Select,
@@ -84,14 +87,21 @@ function CompareDialog({
     queryFn: () => api.comparePairs(projectId, oldId, newId),
     enabled: !same,
   });
-  const count = pairs.data?.pairs.length ?? 0;
+  const all = pairs.data?.pairs ?? [];
+  // Every sheet in both sets, or only the ones ticked (one sheet = its old and new page).
+  const [choose, setChoose] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const chosen = picked.filter((s) => all.some((p) => p.sheet === s)); // drop ticks the new pair of sets lacks
+  const count = choose ? chosen.length : all.length;
+  const shown = all.filter((p) => p.sheet.toLowerCase().includes(search.trim().toLowerCase()));
 
   async function start() {
     setError(null);
     setOpening(true);
     try {
       await openCompare(() =>
-        api.compareDrawingsTicket(projectId, oldId, newId),
+        api.compareDrawingsTicket(projectId, oldId, newId, choose ? chosen : undefined),
       );
       onClose();
     } catch (err) {
@@ -138,7 +148,9 @@ function CompareDialog({
             disabled={same || count === 0 || opening}
             onClick={() => void start()}
           >
-            Open in Drawing Compare
+            {choose
+              ? `Open ${count} ${count === 1 ? "sheet" : "sheets"} in Drawing Compare`
+              : "Open in Drawing Compare"}
           </Button>
         </>
       }
@@ -153,9 +165,9 @@ function CompareDialog({
               ? "Matching sheet numbers..."
               : pairs.isError
                 ? "The sheets could not be matched."
-                : count === 0
+                : all.length === 0
                   ? "No sheet number appears in both sets. Check that the title block was read for both."
-                  : `${count} ${count === 1 ? "sheet is" : "sheets are"} in both sets` +
+                  : `${all.length} ${all.length === 1 ? "sheet is" : "sheets are"} in both sets` +
                     (pairs.data!.newOnly
                       ? `, ${pairs.data!.newOnly} only in the new set`
                       : "") +
@@ -164,6 +176,59 @@ function CompareDialog({
                       : "") +
                     "."}
         </p>
+        {!same && all.length > 0 && (
+          <div className="grid gap-2">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              value={choose ? "choose" : "all"}
+              onValueChange={(v) => v && setChoose(v === "choose")}
+            >
+              <ToggleGroupItem value="all" className="flex-1 text-xs">
+                All {all.length} {all.length === 1 ? "sheet" : "sheets"}
+              </ToggleGroupItem>
+              <ToggleGroupItem value="choose" className="flex-1 text-xs">
+                Choose sheets
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {choose && (
+              <>
+                <Input
+                  placeholder="Search sheet number, e.g. S101"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  aria-label="Search sheets"
+                />
+                <ul className="max-h-60 divide-y overflow-y-auto rounded-md border">
+                  {shown.map((p) => (
+                    <li key={p.sheet}>
+                      <label className="hover:bg-muted/50 flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm">
+                        <Checkbox
+                          checked={picked.includes(p.sheet)}
+                          onCheckedChange={(v) =>
+                            setPicked((now) => (v === true ? [...now, p.sheet] : now.filter((s) => s !== p.sheet)))
+                          }
+                        />
+                        <span className="sheet-reference">{p.sheet}</span>
+                        <span className="text-muted-foreground ml-auto text-xs">
+                          page {p.oldPage} → page {p.newPage}
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                  {shown.length === 0 && <li className="text-muted-foreground px-3 py-2 text-xs">No sheet matches.</li>}
+                </ul>
+                <p className="text-muted-foreground text-xs">
+                  {chosen.length === 0
+                    ? "Tick the sheets to compare. One sheet compares its page in each set."
+                    : `${chosen.length} chosen.`}
+                </p>
+              </>
+            )}
+          </div>
+        )}
         {error && <Notice tone="error">{error}</Notice>}
       </div>
     </Modal>
@@ -196,7 +261,7 @@ export function ComparisonsList({ projectId }: { projectId: string }) {
   async function reopen(c: ComparisonDto) {
     setError(null);
     try {
-      await openCompare(() => api.compareDrawingsTicket(projectId, c.oldDocumentId, c.newDocumentId));
+      await openCompare(() => api.compareDrawingsTicket(projectId, c.oldDocumentId, c.newDocumentId, c.sheetNames));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -228,7 +293,9 @@ export function ComparisonsList({ projectId }: { projectId: string }) {
               </Button>
             </div>
             <p className="text-muted-foreground mt-1 text-xs">
-              {c.sheets} {c.sheets === 1 ? "sheet" : "sheets"} · {c.compared} compared · {c.changes}{" "}
+              {c.sheets} {c.sheets === 1 ? "sheet" : "sheets"}
+              {/* A comparison of a few chosen sheets names them; rows of one pair of sets otherwise read alike. */}
+              {c.sheetNames && c.sheets <= 3 && <span className="sheet-reference"> ({c.sheetNames.join(", ")})</span>} · {c.compared} compared · {c.changes}{" "}
               {c.changes === 1 ? "change" : "changes"} ({c.approved} approved, {c.denied} denied)
             </p>
             {openId === c.id && <ComparisonChanges projectId={projectId} comparison={c} />}
