@@ -86,7 +86,10 @@ documentsRouter.post("/", async (req, res) => {
     const previous = await prisma.document.findUniqueOrThrow({
       where: { id: replacesDocumentId, projectId },
     });
-    if (previous.supersededAt) {
+    // A revision still waiting for its sheets to be sorted has not superseded this one
+    // yet, but it already replaces it: a second one would fail the unique link.
+    const newer = await prisma.document.findFirst({ where: { previousVersionId: previous.id }, select: { id: true } });
+    if (previous.supersededAt || newer) {
       return void res.status(409).json({ error: "this document has a newer revision. Replace the latest one." });
     }
     revision = previous.revision + 1;

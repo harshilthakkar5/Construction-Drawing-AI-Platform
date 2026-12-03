@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DOCUMENT_STAGES,
   documentPercent,
@@ -77,10 +77,21 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
     refetchInterval: (query) =>
       query.state.data?.some(
         (d) => d.status === "uploaded" || d.status === "processing",
-      )
+      ) || waitingRevisions(query.state.data).length
         ? 2000
         : false,
   });
+  const docs = documents.data ?? [];
+  const live = new Set(docs.filter((d) => !d.supersededAt).map((d) => d.id));
+  const replacedBy = new Set(docs.map((d) => d.previousVersionId).filter(Boolean));
+  // The viewer swaps sets when a waiting revision retires the older one.
+  const waitingKey = waitingRevisions(docs).join();
+  const lastWaiting = useRef(waitingKey);
+  useEffect(() => {
+    if (lastWaiting.current && lastWaiting.current !== waitingKey) refreshProject();
+    lastWaiting.current = waitingKey;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingKey]);
 
   async function onFiles(files: FileList | null, replacesDocumentId?: string) {
     if (!files) return;
@@ -155,7 +166,11 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
       </div>
 
       <ul className="divide-y border-t">
-        {documents.data?.map((doc) => (
+        {documents.data?.map((doc) => {
+          // A revision waits for its sheets to be sorted before it replaces the older
+          // version; until then the older one stays in the viewer, chat and search.
+          const replacing = !!doc.previousVersionId && live.has(doc.previousVersionId);
+          return (
           <li
             key={doc.id}
             className={`px-4 py-3 text-sm ${doc.supersededAt ? "opacity-50" : ""}`}
@@ -197,7 +212,15 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
                       {doc.pages} pages
                     </span>
                   )}
-                  {doc.status === "completed" && (
+                  {replacing && (
+                    <span
+                      className="text-xs text-muted-foreground"
+                      title="The older version stays in the viewer, chat and search until this one's sheets are sorted and processed."
+                    >
+                      replacing the older version
+                    </span>
+                  )}
+                  {doc.status === "completed" && !replacedBy.has(doc.id) && (
                     <Button
                       variant="link"
                       className="ml-auto h-auto p-0 text-xs"
@@ -265,7 +288,8 @@ export function DocumentsPanel({ projectId }: { projectId: string }) {
               </p>
             )}
           </li>
-        ))}
+          );
+        })}
         {documents.data?.length === 0 && (
           <li className="text-muted-foreground px-4 py-3 text-sm">No documents yet.</li>
         )}
@@ -369,4 +393,10 @@ function ProcessingStatus({ doc }: { doc: DocumentDto }) {
       )}
     </div>
   );
+}
+
+/** Revisions whose older version is still live (they wait for their sheets to be sorted). */
+function waitingRevisions(docs: DocumentDto[] | undefined): string[] {
+  const live = new Set((docs ?? []).filter((d) => !d.supersededAt).map((d) => d.id));
+  return (docs ?? []).filter((d) => d.previousVersionId && live.has(d.previousVersionId)).map((d) => d.id);
 }

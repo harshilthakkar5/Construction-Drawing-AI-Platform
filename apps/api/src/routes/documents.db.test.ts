@@ -63,6 +63,16 @@ describe.skipIf(!url)("starting a document upload", () => {
     expect(await prisma.document.count({ where: { previousVersionId: previousId } })).toBe(1);
   });
 
+  it("refuses a second revision of a set whose first is still waiting to replace it", async () => {
+    // The first test left a revision of set.pdf that has not superseded it yet.
+    const res = await fetch(base, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ filename: "set rev 2b.pdf", size: 1000, replacesDocumentId: previousId }),
+    });
+    expect(res.status).toBe(409);
+    expect(await prisma.document.count({ where: { previousVersionId: previousId } })).toBe(1);
+  });
+
   it("refuses a finished upload larger than the limit, whatever size it declared", async () => {
     // Part URLs carry no size: a file declared as 1 KB can arrive as 50 GB.
     createMultipartUpload.mockResolvedValueOnce("upload-big");
