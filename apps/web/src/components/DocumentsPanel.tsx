@@ -396,7 +396,7 @@ function ProcessingStatus({ doc }: { doc: DocumentDto }) {
 }
 
 /** Revisions whose older version is still live (they wait for their sheets to be sorted). */
-function waitingRevisions(docs: DocumentDto[] | undefined): string[] {
+export function waitingRevisions(docs: DocumentDto[] | undefined): string[] {
   const live = new Set((docs ?? []).filter((d) => !d.supersededAt).map((d) => d.id));
   return (docs ?? []).filter((d) => d.previousVersionId && live.has(d.previousVersionId)).map((d) => d.id);
 }
