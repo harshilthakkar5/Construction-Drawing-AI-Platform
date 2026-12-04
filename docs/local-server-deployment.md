@@ -318,8 +318,15 @@ Without Docker (development), in its folder: copy `.env.example` to `.env` (its 
 This app needs no new setting for it.
 A different address: build the web app with `VITE_COMPARE_URL`. The API reads each project's comparisons (the
 Docs tab's "Drawing comparisons" list) from Drawing Compare's server at `COMPARE_INTERNAL_URL`, which the add-on sets
-to `http://compare:8000`; without Docker the default `http://localhost:8100` is right. Comparisons are stored in
-Drawing Compare's `compare_data` volume only, so back that up as well.
+to `http://compare:8000`; without Docker the default `http://localhost:8100` is right.
+
+**Where comparisons are stored.** The `compare_data` volume is Drawing Compare's working folder, and the add-on
+mirrors it into this app's bucket under `compare/` (MinIO's `STORAGE_DATA_DIR`, so the drawings' backup holds the
+comparisons too). It copies changes up within ~30 s of a save or a finished comparison, and once more when the
+container stops; a new or emptied volume downloads everything back before it serves. Not copied: quick compares
+(deleted after a day) and QTY workbooks (made again on export). On Spaces, set `COMPARE_S3_ENDPOINT`,
+`COMPARE_S3_KEY`, `COMPARE_S3_SECRET` and `COMPARE_S3_BUCKET` to the `SPACES_*` values; `COMPARE_S3_BUCKET=`
+(empty) keeps them in the volume alone. Run ONE Drawing Compare per bucket: two would delete each other's new files.
 
 ## 10. What you are accepting
 

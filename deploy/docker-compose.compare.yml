@@ -6,7 +6,9 @@
 #
 # Its source is a separate repository, cloned NEXT TO this one by default
 # (../arcaligned-drawing-compare); set COMPARE_DIR to its path otherwise. The app
-# is unchanged: its own engine, its own data folder (the compare_data volume).
+# is unchanged: its own engine, its own working folder (the compare_data volume),
+# mirrored into THIS app's bucket under compare/ so it is backed up with the drawings
+# and a rebuilt container gets every comparison back.
 # The sidebar's "Drawing Compare" link opens http://<this machine>:8100.
 services:
   # The API reads each project's comparisons from Drawing Compare (Docs tab, apps/api/src/compareClient.ts).
@@ -26,6 +28,16 @@ services:
       DRC_MAIN_API_URL: ${COMPARE_MAIN_API_URL-http://api:4000}
       DRC_PASSWORD: ${COMPARE_PASSWORD:-}
       DRC_DATA_DIR: /data
+      # The shared bucket: MinIO here. On Spaces set the four COMPARE_S3_* values to the
+      # SPACES_* ones; COMPARE_S3_BUCKET= (empty) keeps comparisons in the volume alone.
+      DRC_S3_BUCKET: ${COMPARE_S3_BUCKET-${LOCAL_S3_BUCKET:-cdip-local}}
+      DRC_S3_ENDPOINT: ${COMPARE_S3_ENDPOINT:-http://minio:9000}
+      DRC_S3_KEY: ${COMPARE_S3_KEY:-${LOCAL_S3_KEY}}
+      DRC_S3_SECRET: ${COMPARE_S3_SECRET:-${LOCAL_S3_SECRET}}
+      DRC_S3_PREFIX: compare/
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     volumes:
       - compare_data:/data
     # It sizes its parallel comparisons from this limit (~1.7 GB per 36x24 sheet).

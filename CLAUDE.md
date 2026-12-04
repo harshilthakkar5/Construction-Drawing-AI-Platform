@@ -3662,8 +3662,7 @@ http://localhost:8100, Docker add-on http://compare:8000). `routes/comparisons.t
 `combinedPageNumber`, each change's box in the new sheet's UNROTATED points via the engine's own `region_boxes` + derotation),
 and `POST …/rfi` (APPROVED changes only, verdict and text re-read from Drawing Compare, a draft RFI `checkType drawing_change`
 pinned at the box, one per change: the `created` event's `changeRef` = uid:sheet:key). Deleting a project or a set deletes its
-comparisons (never blocking). Shown under the Docs tab's documents (`ComparisonsList`). The changes live ONLY in Drawing Compare:
-a backup of this app does not hold them. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
+comparisons (never blocking). Shown under the Docs tab's documents (`ComparisonsList`). The changes live ONLY in Drawing Compare, whose working folder (`compare_data`) is mirrored into this app's bucket under `compare/` (its `web/bucket.py`, `DRC_S3_*`, set by the add-on from `LOCAL_S3_*` or `COMPARE_S3_*`): uploads ~30 s after a change, downloads everything into an empty volume before serving, deletes a remote file only when it was synced and is gone locally; quick compares and QTY workbooks are not copied; one Drawing Compare per bucket prefix. Drawing Compare LOOKS like this app: its `static/css/theme.css` is a COPY of the blueprint palette (light + dark),
 IBM Plex and the logo mark, and its `app.css` mimics the shadcn controls; a palette change here must be copied there.
 
 Chat is a FLOATING window (`components/ChatDock.tsx`, client request Nov 2026): a round button at the
