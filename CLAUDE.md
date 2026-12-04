@@ -2705,7 +2705,7 @@ false one is a question someone has to answer:
     and a marked set and a clean one must give the same answer (they now do: both sheets,
     identical fingerprints). Stripping is on the in-memory copy of a temp download only; it
     bumped `GRID_CACHE_VERSION` to 2. The same leak affects `get_text` at ingest (a FreeText
-    markup note lands in the chunks) and is now fixed there too: `processing._process_page` strips every annotation on its in-memory copy (a stamp's words come back from `get_text`, and every note is drawn into the render OCR and the vision pass read); the stored PDF keeps them. `grid.bubbles` could not have
+    markup note lands in the chunks) and is now fixed there too: `processing._process_page` strips every annotation on its in-memory copy (a stamp's words come back from `get_text`, and every note is drawn into the render OCR and the vision pass read); the stored PDF keeps them. `grid.without_markup` deletes `page.first_annot` until none is left, never a list taken up front: deleting a note also deletes its replies (a Bluebeam/Acrobat comment thread), so the list then holds a reply already gone and PyMuPDF raises "Annot is not bound to a page" — every page of such a PDF failed, on every retry (Dec 2026, a 74-page upload; `test_markup_with_a_reply_thread_is_removed_too`). `grid.bubbles` could not have
     been reused — its 30-45pt window was set on one ARCH E1 sheet and saw NO grid on this 36x24
     set, and it refuses secondary labels like `F.7`, which is exactly where one naming put a line
     the other called `G`. Sizes are clustered, not bucketed: 26.9 beside 27.0 is one drafter's
