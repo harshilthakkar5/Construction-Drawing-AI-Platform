@@ -465,28 +465,69 @@ def test_rapid_without_its_english_model_is_refused_not_run(tmp_path, monkeypatc
     assert "download the model" in caplog.text and "pip install" not in caplog.text
 
 
-def test_real_rapidocr_keeps_the_spaces_between_words():
-    """Runs where RapidOCR and its English model are installed (the worker
-    image); skipped elsewhere. CAD text sizes, read at page_ocr's 200 DPI."""
+# Drawing text as it is printed: tags, sheet pointers, sizes, notes. Read at
+# page_ocr's 200 DPI, the way a scan reads a page.
+CAD_LINES = ["FOOTING SCHEDULE F6.0", "RTU-3 80 MBH SEE 5/S-501", "TYP. AT ALL COLUMNS SEE 3/S-301",
+             "W14X90 T.O.S. EL. 112'-6\"", "PROVIDE #5 @ 12\" O.C. EACH WAY", "CF-2 2 HP 1200 CFM"]
+
+
+def _real_engine_or_skip(kind):
+    """Runs where the engine and its models are installed (the worker image);
+    skipped elsewhere, and never downloads a model from a test."""
     import os
 
-    pytest.importorskip("rapidocr_onnxruntime")
-    if not os.path.isfile(ocr.config.OCR_RAPID_REC_MODEL):
-        pytest.skip("RapidOCR's English model is not downloaded")
+    if kind == "rapid":
+        pytest.importorskip("rapidocr_onnxruntime")
+        if not os.path.isfile(ocr.config.OCR_RAPID_REC_MODEL):
+            pytest.skip("RapidOCR's English model is not downloaded")
+    else:
+        pytest.importorskip("paddleocr")
+        if not (Path.home() / ".paddleocr" / "whl" / "rec" / "en").is_dir():
+            pytest.skip("PaddleOCR's English models are not downloaded")
+
+
+def _exact_lines(kind, sizes=(6, 8, 10)):
+    """{text size: how many CAD_LINES the real engine read exactly}."""
     import fitz
 
-    page = fitz.open().new_page(width=400, height=160)
-    page.insert_text((30, 50), "FOOTING SCHEDULE F6.0", fontsize=8)
-    page.insert_text((30, 100), "RTU-3 80 MBH SEE 5/S-501", fontsize=8)
-    pix = page.get_pixmap(dpi=200, alpha=False)
-    engine = ocr._ProcessEngine(1600, False, "rapid")
+    engine = ocr._ProcessEngine(1600, False, kind)
     try:
-        img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)[:, :, ::-1].copy()
-        [lines] = engine.ocr(img)
+        out = {}
+        for size in sizes:
+            page = fitz.open().new_page(width=520, height=40 + 40 * len(CAD_LINES))
+            for i, text in enumerate(CAD_LINES):
+                page.insert_text((30, 40 + 40 * i), text, fontsize=size)
+            pix = page.get_pixmap(dpi=200, alpha=False)
+            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)[:, :, ::-1].copy()
+            [lines] = engine.ocr(img)
+            read = {text for _, (text, _) in (lines or [])}
+            out[size] = sum(text in read for text in CAD_LINES)
+        return out
     finally:
         engine.close()
-    read = {text for _, (text, _) in lines}
-    assert {"FOOTING SCHEDULE F6.0", "RTU-3 80 MBH SEE 5/S-501"} <= read
+
+
+def test_real_rapidocr_keeps_the_spaces_between_words():
+    """"RTU-3 80 MBH" read as "RTU-380MBH" is unit RTU-380 to the tag check."""
+    _real_engine_or_skip("rapid")
+    exact = _exact_lines("rapid", sizes=(8, 10))
+    assert exact == {8: len(CAD_LINES), 10: len(CAD_LINES)}
+
+
+def test_real_paddleocr_reads_ordinary_text():
+    """Paddle stays an option (it is the one that uses a graphics card)."""
+    _real_engine_or_skip("paddle")
+    assert _exact_lines("paddle", sizes=(10,)) == {10: len(CAD_LINES)}
+
+
+def test_rapidocr_is_the_default_because_it_reads_small_text_better():
+    """Why config.OCR_ENGINE defaults to rapid. Measured Dec 2026: RapidOCR
+    5/6/6 of 6 lines at 6/8/10pt, Paddle 1/3/6. If an upgrade lets Paddle
+    catch up this fails: look at the default again."""
+    _real_engine_or_skip("rapid")
+    _real_engine_or_skip("paddle")
+    rapid, paddle = _exact_lines("rapid"), _exact_lines("paddle")
+    assert rapid[6] > paddle[6] and rapid[8] > paddle[8], (rapid, paddle)
 
 
 @pytest.mark.parametrize("cuda, device, expected", [

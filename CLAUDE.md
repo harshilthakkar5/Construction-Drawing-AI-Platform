@@ -2520,7 +2520,12 @@ process so an upload and a scan never rebuild each other's. `rapid` is RapidOCR 
 PP-OCR models on ONNX Runtime, replies reshaped by `_rapid_as_paddle`) and runs ONLY with its English model
 (`OCR_RAPID_REC_MODEL`, downloaded by the Dockerfile by hash): the bundled Chinese+English model read
 "RTU-3 80 MBH" as "RTU-380MBH" at 6-12pt, which the tag check would read as unit RTU-380. Measured here:
-~1.1 s a 1600px tile on 4 cores, 146 lines off one stroke-text sheet; not yet compared with Paddle on one machine.
+~1.1 s a 1600px tile on 4 cores, 146 lines off one stroke-text sheet.
+`rapid` is the DEFAULT (`OCR_ENGINE`, Dec 2026): the same six CAD-style lines rendered at 200 DPI read exactly
+5/6, 6/6, 6/6 at 6/8/10pt on RapidOCR and 1/6, 3/6, 6/6 on Paddle (its PP-OCRv3 text model: 0/6, 3/6, 6/6) —
+Paddle's English models run words together at small sizes too ("RTU-380 MBHSEE5/S-501"), so switching its model is
+no fix. `test_ocr_engine.py` reads those lines through both real engines (skipped where either or its models are
+missing). Without its model RapidOCR is not used and the worker logs it; a GPU worker sets `paddle` by hand.
 RapidOCR's "max" mode picks its OWN detection size (2000px for a 1600px tile) and ignored `OCR_DET_LIMIT`, so on
 a laptop at `OCR_DET_LIMIT=960` it did ~2.8x the detection work Paddle did and ran ~5.3 s an image against Paddle's
 ~2.7 s. `_child_main` now replaces its `get_preprocess` so both find text at `OCR_DET_LIMIT` (detection only; lines

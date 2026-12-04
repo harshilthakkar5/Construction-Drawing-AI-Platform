@@ -54,8 +54,9 @@ python src/worker.py       # consumes process-document, scrape-region,
                            # summarize-portion and summarize-project
 ```
 
-RapidOCR (`OCR_ENGINE_UPLOAD` / `OCR_ENGINE_RFI` = `rapid`) also needs its English
-model in `workers/models` (the worker image downloads it itself), once:
+RapidOCR, the default OCR engine, needs its English model in `workers/models`
+(the worker image downloads it itself; without it the worker reads no scanned
+pages and logs a warning saying so), once:
 
 ```bash
 mkdir -p models && curl -L -o models/en_PP-OCRv3_rec_infer.onnx \
