@@ -439,7 +439,8 @@ def test_a_review_saves_verified_candidates_and_reports_into_its_row(database, m
     discovery = model.calls[0]
     # Two visual pages: an overview and one crop each, every image labelled.
     assert len(discovery["images"]) == 4 and len(discovery["image_labels"]) == 4
-    assert discovery["image_labels"][0].endswith("S2.105, whole sheet")
+    # Whole sheets come first, in page order, so the prompt cache can reuse them.
+    assert discovery["image_labels"][0] == "Whole sheet 1 of 2: S2.105"
     assert discovery["thinking"] == "low" and discovery["claude_model"] == rfi_review.REVIEW_MODEL
     assert model.calls[1]["images"] is None  # reasoning is text only
 
@@ -457,8 +458,9 @@ def test_a_review_saves_verified_candidates_and_reports_into_its_row(database, m
         tagged = conn.execute(
             'SELECT stage, attempt FROM usage_events WHERE "reviewRunId" = %s ORDER BY "createdAt"', (seeded["run"],)
         ).fetchall()
-    # Every one of the 16 questions has an outcome; the unselected say so.
-    assert len(results) == 16 and results["C01"]["outcome"] == "candidate_found"
+    # Every question in the catalogue has an outcome; the unselected say so.
+    from generated import RFI_REVIEW_CHECKS
+    assert set(results) == {c["id"] for c in RFI_REVIEW_CHECKS} and results["C01"]["outcome"] == "candidate_found"
     assert results["G01"]["outcome"] == "candidate_found" and results["F04"]["outcome"] == "not_selected"
     # Every id the server issued is in the manifest, and each picture was kept.
     assert {m["evidenceId"] for m in manifest} >= set(re.findall(r'id="(ev\d+)"', discovery["user"]))
