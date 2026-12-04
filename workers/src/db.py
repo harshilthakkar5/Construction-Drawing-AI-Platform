@@ -249,6 +249,22 @@ def document_revision_info(document_id: str) -> dict:
         return {"previous_version_id": row[0], "revision": row[1]}
 
 
+def waiting_for_sort(project_id: str, document_id: str) -> bool:
+    """Does this document have a page the title-block read has never sorted
+    that has not had the full pass? Such a page may yet belong to a chosen
+    discipline, so the revision it replaces must stay searchable until then."""
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT EXISTS (
+              SELECT 1 FROM pages p JOIN sheet_regions r ON r."projectId" = %s
+               WHERE p."documentId" = %s AND p."regionVersion" IS NULL AND NOT p."fullyProcessed")
+            """,
+            (project_id, document_id),
+        ).fetchone()
+    return bool(row and row[0])
+
+
 def supersede_document(document_id: str) -> None:
     """Mark an old revision replaced: it disappears from the manifest,
     combined numbering, and (via Qdrant point deletion) retrieval, but the

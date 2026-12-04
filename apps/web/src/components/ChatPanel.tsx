@@ -3,7 +3,7 @@ import { LogoMark } from "@/components/Logo";
 import { NotProcessedNotice } from "@/components/Processing";
 import { Fragment, useEffect, useRef, useState } from "react";
 import type { ChatHistoryWindow, ChatMessageDto, ChatSourceDto } from "@cdip/shared";
-import { gridLabelKind } from "@cdip/shared";
+import { gridLabelKind, livePin } from "@cdip/shared";
 import {
   FlagIcon,
   HistoryIcon,
@@ -143,6 +143,15 @@ export function ChatPanel({
   const sessionRef = useRef<string | undefined>(undefined);
   const scrollRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
+
+  const manifest = useQuery({ queryKey: ["manifest", projectId], queryFn: () => api.manifest(projectId) });
+  // A source's page number is a snapshot from when the answer was written: a revision
+  // since then renumbers the pages or replaces the sheet, so links follow the live set.
+  const live = (s: ChatSourceDto) => livePin(manifest.data, { ...s, sheetNumber: s.sheetNumber ?? null });
+  const open = (s: ChatSourceDto) => {
+    const p = live(s);
+    if (p.page != null) requestJump(p.page, p.revised ? undefined : s.bbox);
+  };
 
   const portions = useQuery({
     queryKey: ["portions", projectId],
@@ -360,20 +369,27 @@ export function ChatPanel({
                   </p>
                 ) : (
                   <p className="text-sm leading-relaxed">
-                    <AnswerText text={turn.text} sources={turn.sources ?? []} />
+                    <AnswerText text={turn.text} sources={turn.sources ?? []} open={open} />
                   </p>
                 )}
 
                 {turn.sources && turn.sources.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-muted-foreground">Source:</span>
-                    {turn.sources.map((s) => (
+                    {turn.sources.map((s) => {
+                      const now = live(s);
+                      return (
                       <button
                         key={s.index}
-                        className="group inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground transition hover:bg-accent hover:text-accent-foreground"
-                        onClick={() => requestJump(s.combinedPageNumber, s.bbox)}
+                        disabled={now.page == null}
+                        className="group inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground transition hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+                        onClick={() => open(s)}
                         title={
-                          s.kind === "description"
+                          now.page == null
+                            ? `${s.label}: this sheet is no longer in the project`
+                            : now.revised
+                              ? `${s.label}: this sheet has been revised since the answer; opens the current version`
+                              : s.kind === "description"
                             ? `${s.label}: a description of what this drawing shows, not text from it`
                             : s.kind === "gridmarks"
                               ? gridLabelKind(s.discipline) === "tags"
@@ -405,10 +421,16 @@ export function ChatPanel({
                           </span>
                         )}
                         <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground group-hover:bg-card">
-                          p.{s.combinedPageNumber}
+                          {now.page == null ? "removed" : `p.${now.page}`}
                         </span>
+                        {now.revised && now.page != null && (
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground group-hover:bg-card">
+                            revised
+                          </span>
+                        )}
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -567,8 +589,7 @@ function TypingDots() {
 }
 
 /** Renders answer text with [n] markers as clickable citation chips (FR-18). */
-function AnswerText({ text, sources }: { text: string; sources: ChatSourceDto[] }) {
-  const requestJump = useAppStore((s) => s.requestJump);
+function AnswerText({ text, sources, open }: { text: string; sources: ChatSourceDto[]; open: (s: ChatSourceDto) => void }) {
   const byIndex = new Map(sources.map((s) => [s.index, s]));
   const parts = text.split(/(\[\d+\])/g);
   return (
@@ -580,7 +601,7 @@ function AnswerText({ text, sources }: { text: string; sources: ChatSourceDto[] 
           <button
             key={i}
             className="mx-0.5 rounded bg-accent text-accent-foreground px-1 text-xs font-semibold transition hover:bg-accent/70"
-            onClick={() => requestJump(source.combinedPageNumber, source.bbox)}
+            onClick={() => open(source)}
             title={source.label}
           >
             {source.index}

@@ -82,7 +82,10 @@ def _ocr_engine(name: str, default: str) -> str:
 # reading its title blocks; RFI = the RFI scan, reviews and grid labels drawn as
 # lines. A page skipped at upload (off) is left unread, so the next RFI scan
 # reads it. Each falls back to OCR_ENGINE; OCR_ENABLED=false still turns all off.
-OCR_ENGINE = _ocr_engine("OCR_ENGINE", "paddle")
+# rapid by default: at 6-8pt PaddleOCR's English models run words together
+# ("RTU-3 80 MBH" -> "RTU-380MBH"), RapidOCR with its English model does not
+# (tests/test_ocr_engine.py reads the same lines through both).
+OCR_ENGINE = _ocr_engine("OCR_ENGINE", "rapid")
 OCR_ENGINE_UPLOAD = _ocr_engine("OCR_ENGINE_UPLOAD", OCR_ENGINE)
 OCR_ENGINE_RFI = _ocr_engine("OCR_ENGINE_RFI", OCR_ENGINE)
 # RapidOCR's English recognition model. The model bundled with RapidOCR is the

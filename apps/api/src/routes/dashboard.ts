@@ -72,20 +72,22 @@ dashboardRouter.get("/", async (req, res) => {
   });
   const projectIds = projects.map((p) => p.id);
   const scope = { projectId: { in: projectIds } };
+  // Live sets only: not superseded, and not a revision still waiting to replace its set (the viewer hides it too).
+  const live = { ...scope, supersededAt: null, NOT: { previousVersion: { is: { supersededAt: null } } } };
 
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
   const [documents, pageCount, chunkCount, portionRows, messageCount, usageRows, summaryCount] =
     await Promise.all([
       prisma.document.findMany({
-        where: { ...scope, supersededAt: null },
+        where: live,
         select: { id: true, projectId: true, status: true, pages: true, createdAt: true },
       }),
-      prisma.page.count({ where: { document: { ...scope, supersededAt: null } } }),
-      prisma.chunk.count({ where: { page: { document: { ...scope, supersededAt: null } } } }),
+      prisma.page.count({ where: { document: live } }),
+      prisma.chunk.count({ where: { page: { document: live } } }),
       prisma.page.groupBy({
         by: ["discipline"],
-        where: { document: { ...scope, supersededAt: null } },
+        where: { document: live },
         _count: true,
       }),
       prisma.message.count({ where: { session: scope } }),

@@ -280,7 +280,10 @@ def without_markup(page: fitz.Page) -> fitz.Page:
     Only for a document opened from a temporary download: this mutates the
     in-memory document, and saving it would strip the file.
     """
-    for annot in list(page.annots()):
+    # Re-read the first annotation each time: deleting a note also deletes its
+    # replies (Bluebeam/Acrobat comment threads), so a list made up front holds
+    # replies that are already gone ("Annot is not bound to a page").
+    while (annot := page.first_annot) is not None:
         page.delete_annot(annot)
     return page
 

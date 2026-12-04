@@ -780,3 +780,48 @@ def test_processing_spend_is_tagged_with_its_discipline(processing, pdf_path, mo
     assert sorted(t["stage"] for t in seen) == ["process:mechanical", "process:unsorted"]
     assert all(t["reviewRunId"] is None for t in seen)
     assert usage.current_tag() is None  # nothing leaks out of the pass
+
+
+@pytest.mark.parametrize("waiting", [True, False])
+def test_a_revision_retires_the_old_one_only_once_its_pages_are_sorted(monkeypatch, waiting):
+    """Discipline-first: the quick pass makes nothing searchable, so retiring the old
+    revision on that run left chat and search with neither until the full pass."""
+    import contextlib
+
+    import processing as proc
+
+    events: list[str] = []
+    fake = {
+        "document_exists": lambda _id: True,
+        "set_document_status": lambda *a: None,
+        "set_document_progress": lambda *a: None,
+        "set_document_problem": lambda *a: None,
+        "document_page_count": lambda *a: 1,
+        "page_states": lambda *a: {1: (None, False)},
+        "processing_choice": lambda *a: (False, {"structural"}),
+        "document_revision_info": lambda _id: {"previous_version_id": "old-doc-0123", "revision": 2},
+        "waiting_for_sort": lambda *a: waiting,
+        "supersede_document": lambda doc: events.append(f"supersede {doc}"),
+        "delete_document_page_summaries": lambda *a: events.append("summaries"),
+        "project_lock": lambda _id: contextlib.nullcontext(),
+        "recompute_combined_numbering": lambda _id: None,
+        "chunks_to_embed": lambda _id: [{"chunk_id": "c1", "page_discipline": None}],
+        "set_embedding_ids": lambda *a: None,
+        "embedded_chunk_payloads": lambda *a: [],
+        "connect": lambda: contextlib.nullcontext(None),
+    }
+    for name, fn in fake.items():
+        monkeypatch.setattr(proc.db, name, fn)
+    monkeypatch.setattr(proc.config, "EMBEDDINGS_ENABLED", True)
+    monkeypatch.setattr(proc.cache, "invalidate_summaries", lambda *a: None)
+    monkeypatch.setattr(proc.embeddings, "embed_document_chunks",
+                        lambda chunks, previous_document_id=None: events.append(f"reuse {previous_document_id}") or ["c1"])
+    monkeypatch.setattr(proc.embeddings, "delete_document_points", lambda doc: events.append(f"delete {doc}"))
+    monkeypatch.setattr(proc.embeddings, "refresh_payloads", lambda *a: None)
+
+    result = proc._process_document("proj", "new-doc-0123456789", "key")
+
+    assert "reuse old-doc-0123" in events  # vectors are copied from the old revision either way
+    retired = ["supersede old-doc-0123", "summaries", "delete old-doc-0123"]
+    assert [e for e in events if e in retired] == ([] if waiting else retired)
+    assert result["supersededPrevious"] is (not waiting)

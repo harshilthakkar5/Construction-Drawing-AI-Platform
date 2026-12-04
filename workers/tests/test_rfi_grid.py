@@ -445,6 +445,18 @@ def test_markup_is_not_read_as_part_of_the_drawing():
     assert [s["style"] for s in grid.styled_systems(cleaned)] == ["blue 27pt"]
 
 
+def test_markup_with_a_reply_thread_is_removed_too():
+    """Deleting a note also deletes its replies, so a list taken up front held
+    replies already gone and every page failed "Annot is not bound to a page"."""
+    pg = fitz.open().new_page()
+    parent = pg.add_text_annot((50, 50), "check this")
+    reply = pg.add_text_annot((80, 80), "agreed")
+    reply.set_irt_xref(parent.xref)
+    reply.update()
+    pg.add_freetext_annot(fitz.Rect(100, 100, 300, 140), "note")
+    assert grid.without_markup(pg).first_annot is None
+
+
 # --- bubbles on kinked leaders, and lines with two names -------------------------------
 
 import os  # noqa: E402

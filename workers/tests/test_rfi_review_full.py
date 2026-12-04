@@ -402,7 +402,7 @@ def test_needs_evidence_searches_the_project_and_shows_verification_what_it_foun
     monkeypatch.setattr(llm, "complete", with_search)
     rfi_review.run(seeded["run"])
     verification = [c for c in model.calls if c["stage"] == "verification"][0]["user"]
-    assert "COLUMN SCHEDULE: MARK C-6" in verification and '"searched": ["ev' in verification
+    assert "column schedule: mark c-6" in verification.lower() and '"searched": ["ev' in verification
     with database.connect() as conn:
         coverage = conn.execute("SELECT coverage FROM rfi_review_runs WHERE id = %s", (seeded["run"],)).fetchone()[0]
     assert {"query": "C01: column schedule C-6", "found": 1, "stage": "verification"} in coverage["searchLog"]
@@ -648,9 +648,9 @@ def test_an_unproven_elsewhere_rejection_is_searched_rechecked_and_kept(database
     with database.connect() as conn:
         confidence = conn.execute("SELECT confidence::text FROM rfi_candidates WHERE \"projectId\" = %s AND \"checkType\" = 'C01'",
                                   (seeded["project"],)).fetchone()[0]
-    assert confidence == "medium"  # the stub said high; a pushed-back keep is never more than medium
+    assert confidence == "low"  # the stub said high; a keep the code overruled a rejection for is saved Low
     recheck = model.verification_users[1]
-    assert "<recheck>" in recheck and "COLUMN SCHEDULE: MARK C-6" in recheck
+    assert "<recheck>" in recheck and "column schedule: mark c-6" in recheck.lower()
     saved = [r for r in _candidates(database, seeded["project"]) if r[0] == "C01"]
     assert len(saved) == 1
     _, _, _, *_rest = _row(database, seeded["run"])
@@ -731,7 +731,7 @@ def test_the_recheck_loads_the_sheet_a_rejection_names(database, monkeypatch):
     monkeypatch.setattr(llm, "complete", naming_s601)
     rfi_review.run(seeded["run"])
     recheck = model.verification_users[1]
-    assert "COLUMN SCHEDULE: MARK C-6" in recheck  # S6.01's own text, loaded by name
+    assert "column schedule: mark c-6" in recheck.lower()  # S6.01's own text, loaded by name (words sent in lower case)
     with database.connect() as conn:
         log_ = conn.execute("SELECT coverage FROM rfi_review_runs WHERE id = %s", (seeded["run"],)).fetchone()[0]["searchLog"]
     assert any(q["query"] == "C01 recheck: sheet S6.01" and q["found"] == 1 for q in log_)

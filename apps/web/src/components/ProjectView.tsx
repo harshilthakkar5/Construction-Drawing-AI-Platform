@@ -17,7 +17,7 @@ import { api } from "@/api";
 import { useHeaderSlot } from "@/components/AppShell";
 import { ChatDock, useChatReady } from "@/components/ChatDock";
 import { CombinedViewer } from "@/components/CombinedViewer";
-import { DocumentsPanel } from "@/components/DocumentsPanel";
+import { DocumentsPanel, waitingRevisions } from "@/components/DocumentsPanel";
 import { DragDivider } from "@/components/DragDivider";
 import {
   ProjectSetup,
@@ -260,7 +260,9 @@ export function ProjectView({ projectId }: { projectId: string }) {
     return <ProjectSetup projectId={projectId} onFinish={leave} onSkip={leave} />;
   }
 
-  const live = (documents.data ?? []).filter((d) => !d.supersededAt);
+  // A revision waiting to replace its set is not shown yet (manifest hides it), so it is not counted either.
+  const waiting = new Set(waitingRevisions(documents.data));
+  const live = (documents.data ?? []).filter((d) => !d.supersededAt && !waiting.has(d.id));
   const pages = live.reduce((total, d) => total + d.pages, 0);
 
   return (

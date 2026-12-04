@@ -2,7 +2,7 @@ import { Router } from "express";
 import { PROJECT_ROLE_VALUES, UNSORTED, objectKeys } from "@cdip/shared";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { buildPageManifest, findManifestEntry, type ManifestDocument } from "../manifest.js";
+import { buildPageManifest, findManifestEntry } from "../manifest.js";
 import { presignGetObject } from "../s3.js";
 import { chooseDisciplines, processingState, queueDueProcessing } from "../disciplineProcessing.js";
 import { scrapeRegionQueue } from "../queues.js";
@@ -21,11 +21,22 @@ export const pagesRouter = Router({ mergeParams: true });
 const projectParam = z.object({ projectId: z.string().uuid() });
 const pageParams = projectParam.extend({ combined: z.coerce.number().int().min(1) });
 
-async function manifestDocs(projectId: string): Promise<ManifestDocument[]> {
+async function manifestDocs(projectId: string) {
   return prisma.document.findMany({
     where: { projectId, supersededAt: null },
-    select: { id: true, filename: true, pages: true, createdAt: true },
+    select: { id: true, filename: true, pages: true, createdAt: true, previousVersionId: true },
   });
+}
+
+/**
+ * A revision whose earlier set is still live: the worker keeps that set until the
+ * revision's pages are sorted and processed (processing.py stage 3). The viewer shows
+ * the earlier set alone until then, or every sheet appears twice. Numbering still
+ * counts the revision, so the stored combined numbers keep matching.
+ */
+export function replacingRevisions(docs: { id: string; previousVersionId: string | null }[]): Set<string> {
+  const live = new Set(docs.map((d) => d.id));
+  return new Set(docs.filter((d) => d.previousVersionId && live.has(d.previousVersionId)).map((d) => d.id));
 }
 
 pagesRouter.get("/manifest", async (req, res) => {
@@ -33,7 +44,8 @@ pagesRouter.get("/manifest", async (req, res) => {
   await prisma.project.findUniqueOrThrow({ where: { id: projectId } });
 
   const docs = await manifestDocs(projectId);
-  const entries = buildPageManifest(docs);
+  const waiting = replacingRevisions(docs);
+  const entries = buildPageManifest(docs).filter((e) => !waiting.has(e.documentId));
 
   // Every stored page, not just the rendered ones: a page can carry a
   // discipline before its image lands, and the viewer's category filter reads

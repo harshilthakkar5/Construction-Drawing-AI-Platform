@@ -571,6 +571,24 @@ const ENLARGED_TITLE = /\b(?:ENLARGED|PARTIAL)\b/i;
  * overall plan, and which sheet points at which. Nothing here is a model's
  * judgement — levels and references are what the sheets print.
  */
+/**
+ * Where a stored pin (an RFI location, a finding's evidence) is NOW. Its combined page
+ * number is a snapshot: replacing an earlier set renumbers every page after it, and a
+ * replaced set leaves the viewer. Its own page while that document is live; else the
+ * live page with the same sheet number (the revision), marked `revised`; else nothing.
+ * With no manifest loaded yet the snapshot stands.
+ */
+export function livePin(
+  entries: ManifestEntryDto[] | undefined,
+  pin: { documentId: string | null; pageNumber: number; sheetNumber: string | null; combinedPageNumber: number | null },
+): { page: number | null; revised: boolean } {
+  if (!entries?.length) return { page: pin.combinedPageNumber, revised: false };
+  const own = entries.find((e) => e.documentId === pin.documentId && e.pageNumber === pin.pageNumber);
+  if (own) return { page: own.combinedPageNumber, revised: false };
+  const sheet = pin.sheetNumber ? entries.filter((e) => e.sheetNumber === pin.sheetNumber).at(-1) : undefined;
+  return { page: sheet?.combinedPageNumber ?? null, revised: true };
+}
+
 export function buildSheetMap(entries: ManifestEntryDto[]): SheetMap {
   const link = (e: ManifestEntryDto): SheetLink => ({
     combinedPageNumber: e.combinedPageNumber,

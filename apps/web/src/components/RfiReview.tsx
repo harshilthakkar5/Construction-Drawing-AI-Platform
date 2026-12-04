@@ -22,6 +22,8 @@ import { userMessage,
   type DismissReason,
   fullScope,
   isNarrowScope,
+  livePin,
+  type ManifestEntryDto,
   RFI_CHECK_LABELS,
   RFI_REVIEW_CHECKS,
   suggestWiderScan,
@@ -835,6 +837,7 @@ export function CandidateCard({
   onDismiss: (choice: DismissChoice) => void;
 }) {
   const requestJump = useAppStore((s) => s.requestJump);
+  const manifest = useQuery({ queryKey: ["manifest", projectId], queryFn: () => api.manifest(projectId) });
   const confidence = CONFIDENCE[candidate.confidence];
   const found = candidate.evidence.filter((e) => e.role !== "context");
   const context = candidate.evidence.filter((e) => e.role === "context");
@@ -901,10 +904,10 @@ export function CandidateCard({
           )}
           <ul className="mt-2 flex flex-col gap-1">
             {found.map((e, i) => (
-              <EvidenceLine key={`f${i}`} evidence={e} onOpen={requestJump} />
+              <EvidenceLine key={`f${i}`} evidence={e} pages={manifest.data} onOpen={requestJump} />
             ))}
             {context.map((e, i) => (
-              <EvidenceLine key={`c${i}`} evidence={e} onOpen={requestJump} context />
+              <EvidenceLine key={`c${i}`} evidence={e} pages={manifest.data} onOpen={requestJump} context />
             ))}
           </ul>
         </>
@@ -1034,22 +1037,25 @@ function DismissPanel({
  * a reviewer actually checks the finding against. */
 function EvidenceLine({
   evidence,
+  pages,
   onOpen,
   context = false,
 }: {
   evidence: RfiEvidenceDto;
+  pages: ManifestEntryDto[] | undefined;
   onOpen: (page: number | null, bbox?: RfiEvidenceDto["bbox"]) => void;
   context?: boolean;
 }) {
-  const page = evidence.combinedPageNumber;
+  const live = livePin(pages, evidence);
   return (
     <li className="text-xs">
       {evidence.verification === "not_verified" ? "Not verified, check: " : context ? "Checked against " : ""}
       <SheetLink
         sheet={evidence.sheetNumber}
-        page={page ?? evidence.pageNumber}
-        onOpen={() => onOpen(page, evidence.bbox ?? undefined)}
+        page={live.page ?? evidence.pageNumber}
+        onOpen={() => onOpen(live.page, live.revised ? undefined : (evidence.bbox ?? undefined))}
       />
+      {live.revised && <span className="text-muted-foreground"> (sheet since revised)</span>}
       {evidence.kind === "page" || evidence.kind === "crop" ? (
         <span className="text-muted-foreground">
           {" "}
