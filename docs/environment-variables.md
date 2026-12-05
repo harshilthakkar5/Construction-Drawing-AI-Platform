@@ -202,7 +202,7 @@ Web = browser bundle (`apps/web`), Deploy = docker compose files only.
 | `RFI_REVIEW_OVERVIEW_EDGE` | `1600` | Worker | Long edge (px) of the whole-sheet image a review sends. |
 | `RFI_REVIEW_CROP_EDGE` | `1400` | Worker | Long edge (px) of each close-up a review sends. |
 | `RFI_REVIEW_CONCURRENCY` | `2` | Worker | Targeted reviews at once. |
-| `RFI_SET_PICTURE_CACHE` | `true` | worker | A named RFI's elements read one after another so the 2nd, 3rd… element reads the whole-sheet pictures the first sent from the AI's prompt cache (~10% of their price; 1-hour cache in batch mode). `false` = each review in its own job. |
+| `RFI_SET_PICTURE_CACHE` | `false` | worker | `true` gives every element of a named RFI every sheet the others read and marks them for the AI's prompt cache. Off: the first paid run (19 elements, batch) reused none of it — each element splits its sheets across its own calls, so no two calls start alike — and it was $4.00 of $7.81. Off, each element sends only its own sheets; the elements still read side by side in one job. |
 | `RFI_SET_READ_PARALLEL` | `4` | worker | How many of a set's later readings are sent at once. |
 | `RFI_SHARED_SET_READING` | `false` | worker + API | `true` = a named RFI's element reviews read the sheets once together (off by default: the paid test short-changed one element each run, and the re-read cost more than reading alone). The API prices the set to match. |
 | `RFI_PACKAGE_CONCURRENCY` | `2` | Worker | Marked-up RFI packages (cover form + clouded sheets) rendered at once. |

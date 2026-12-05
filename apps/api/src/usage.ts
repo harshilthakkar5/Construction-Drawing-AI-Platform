@@ -219,6 +219,16 @@ export function rateFor(model: string): { input: number; output: number } {
   return family ? family[1] : DEFAULT_RATE;
 }
 
+/** What a cache READ costs as a share of the input price: 0.1x on most models, but
+ *  0.05x on Sonnet 5.5 / Opus 5.5 and 0.025x on Fable 5.1 / 5.2 (Anthropic's caching
+ *  economics), so a flat 0.1 overstated every cache read on those models. */
+export function cacheReadShare(model: string): number {
+  const name = model.toLowerCase();
+  if (/(fable|mythos)-5-[12]\b/.test(name)) return 0.025;
+  if (/(sonnet|opus)-5-5\b/.test(name)) return 0.05;
+  return 0.1;
+}
+
 export function estimateCostUsd(row: {
   model: string;
   inputTokens: number;
@@ -229,7 +239,7 @@ export function estimateCostUsd(row: {
   const rate = rateFor(row.model);
   return (
     (row.inputTokens * rate.input +
-      row.cacheReadTokens * rate.input * 0.1 +
+      row.cacheReadTokens * rate.input * cacheReadShare(row.model) +
       row.cacheWriteTokens * rate.input * 1.25 +
       row.outputTokens * rate.output) /
     1_000_000

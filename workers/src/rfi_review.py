@@ -4415,7 +4415,7 @@ def run(run_id: str) -> dict:
     # A named RFI's review claims every waiting review of the RFI, ITSELF
     # included, in one statement: two workers starting two of its elements at
     # once then agree on one reader instead of each reading alone.
-    group = _claim_set(loaded) if (SHARED_SET_READING or SET_PICTURE_CACHE) and loaded.get("setId") else []
+    group = _claim_set(loaded) if loaded.get("setId") else []
     if not any(r["id"] == run_id for r in group):
         if _claim(run_id):
             group = [loaded] + group
@@ -4504,14 +4504,16 @@ def shared_reading_on(value: str | None) -> bool:
 
 SHARED_SET_READING = shared_reading_on(os.environ.get("RFI_SHARED_SET_READING"))
 
-# Reading alone, a named RFI's elements still send the SAME whole-sheet pictures
-# to the AI, one review after another. With this on (the default) one worker
-# takes the set's waiting reviews together, reads the first element, and once
-# its call has landed sends the others' readings, which open with the same
-# pictures (`sheets_first`) and read them from the prompt cache at a tenth of
-# the price. Each element still gets its own reading. false = every review
-# reads in its own job, as before.
-SET_PICTURE_CACHE = (os.environ.get("RFI_SET_PICTURE_CACHE") or "true").strip().lower() != "false"
+# Reading alone, a named RFI's elements send overlapping whole-sheet pictures. With
+# this on, every element is given every sheet any of them reads (`share_whole_sheets`)
+# and the first reading marks them for the prompt cache, for the rest to read back at a
+# tenth of the price. OFF by default since the first paid run (19 elements, batch mode,
+# Dec 2026) read back 0 of 19 x 103k written tokens: discovery packs each element's
+# pages into its own 2-3 calls (`discovery_batches`), so no two calls opened with the
+# same pictures, and the shared sheets were extra pictures stored at 2x and never
+# reused — $4.00 of a $7.81 run. Off, each element sends only its own sheets, uncached,
+# and the set's elements still read and finish side by side in one job.
+SET_PICTURE_CACHE = (os.environ.get("RFI_SET_PICTURE_CACHE") or "false").strip().lower() == "true"
 SET_READ_PARALLEL = max(1, int(os.environ.get("RFI_SET_READ_PARALLEL", "4")))
 CLAIM_STALE_SECONDS = 120  # a "running" row this long without a heartbeat is a dead worker's
 MAX_SHARED_OUTPUT_SCALE = 4  # a shared reply's room: TOKENS["discovery"] x min(elements, this)
@@ -4804,11 +4806,13 @@ def _run_group_with_pictures(group: list[dict], results: dict[str, dict]) -> dic
             shares = [None] * len(preps)
         elif SHARED_SET_READING:
             shares = _discover_together(preps)
-        else:
+        elif SET_PICTURE_CACHE:
             added = share_whole_sheets(preps)
             if added:
                 log.info("rfi review set: %d whole-sheet picture(s) added so every element opens the same way", added)
             shares = _discover_in_turn(preps)
+        else:
+            shares = _discover_in_turn(preps, cache=False)
         jobs = []
         for p, share in zip(preps, shares):
             discover = (lambda p=p: _discover_alone(p)) if share is None else (lambda share=share: _take(share))
@@ -5026,12 +5030,14 @@ def sheet_count(p) -> int:
     return sum(1 for b in p.batches for ev in b if ev.kind == "page" and not ev.caption)
 
 
-def _discover_in_turn(preps) -> list:
+def _discover_in_turn(preps, cache: bool = True) -> list:
     """Each review's OWN reading, ordered so the prompt cache pays: the review
     with the most whole-sheet pictures reads first (its call writes them to the
     cache), and once it has landed the others are sent together and read the
     pictures they share with it at a tenth of the price. A reading that fails
-    is that review's failure only. Returns, per prep, a share or the exception."""
+    is that review's failure only. Returns, per prep, a share or the exception.
+    `cache=False`: no cache marks and no first reading to wait for — every
+    element reads its own sheets at once (SET_READ_PARALLEL at a time)."""
     order = sorted(range(len(preps)), key=lambda i: -sheet_count(preps[i]))
     out: list = [None] * len(preps)
     lead = preps[order[0]]
@@ -5039,17 +5045,23 @@ def _discover_in_turn(preps) -> list:
 
     def read(i: int):
         try:
-            got = _discover_alone(preps[i], cache=True)
+            got = _discover_alone(preps[i], cache=cache)
         except (Cancelled, AccessRevoked, BudgetStop, StageFailed) as exc:
             return exc
         except Exception as exc:  # a refused request fails THIS review, never the set's job
             log.exception("rfi review %s: the reading failed", preps[i].run_id[:8])
             return StageFailed("discovery", f"the reading call failed: {doc_errors.scrub(str(exc))}")
-        if i != order[0]:
+        if cache and i != order[0]:
             got["notes"] = [f"Read after {lead_name}, reusing the whole-sheet pictures it sent to the AI "
                             "where they are the same."] + got["notes"]
         return got
 
+    if not cache:
+        with ThreadPoolExecutor(max_workers=min(len(preps), SET_READ_PARALLEL)) as pool:
+            futures = {i: pool.submit(contextvars.copy_context().run, read, i) for i in order}
+            for i, f in futures.items():
+                out[i] = f.result()
+        return out
     out[order[0]] = read(order[0])
     rest = order[1:]
     log.info("rfi review set: %d element review(s) read one by one; the first wrote %d whole-sheet picture(s) "

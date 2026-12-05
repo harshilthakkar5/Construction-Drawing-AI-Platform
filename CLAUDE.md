@@ -3314,7 +3314,14 @@ files a medium candidate (`origin = chat`, `chatMessageId`, fingerprint `chat:<m
 to the answer's own cited sources in documents still in RFI analysis.
 
 **Named RFIs ("Create RFI", `components/RfiSets.tsx`, `rfi_sets`).** A project holds any number of
-named RFIs, each = a name, the sheets to read, and `items: [{elementId, questionIds}]`. The dialog
+named RFIs, each = a name, the sheets to read, and `items: [{elementId, questionIds}]`. Create RFI is a
+STEPPER (client request, Dec 2026): the library's stages in order along the top, each SKIPPED or taken through
+three steps (the stage; levels, sheets and name; its elements and questions, all ticked) into a named RFI OF ITS
+OWN, named after the stage (`stageRfiName`: the stage name, the picked levels added only when that name is taken,
+then "(2)"). After Create it moves to the next undecided stage; Finish/Done closes it, and a single RFI made opens
+its price-and-Start window as before. An RFI's page has a "Back to RFIs" button (the breadcrumb was missed), the
+sheets it reads as `SheetLink` chips that jump the viewer, and "See the price and start" (before, the Start window
+opened only right after creating). The search on step 1 ticks a hit by moving to its stage. The dialog
 shows the library's 12 packages as cards; choosing one selects every element and question under
 it and opens a second dialog to untick, add questions/follow-ups (the existing `QuestionTree`) or
 add an element of the project's own (`rfi_custom_elements`, `POST /rfis/library/elements`; it gets
@@ -3347,7 +3354,7 @@ thin share. Two jobs of one RFI starting at the same instant could each claim pa
 took used to step aside, leaving the siblings IT had claimed "running" with no reader (the re-test lost Elevator pits so). It now
 reviews what it claimed. And the claim is serialised per RFI (`pg_advisory_xact_lock` on `rfi-set:<id>` inside `_claim_set`), so the first job takes
 every waiting review and the second none — unserialised, the re-test after that fix still read two elements together and one alone.
-Read alone (the default), the elements still send the SAME whole-sheet pictures, so `RFI_SET_PICTURE_CACHE` (default on) keeps
+**Measured, it did not pay: `RFI_SET_PICTURE_CACHE` is now default OFF** (Dec 2026, 19-element batch run: 0 of 19 x 103k written tokens read back, $4.00 of $7.81). `discovery_batches` packs each element's pages into its own 2-3 calls, so after `share_whole_sheets` every element held the same 41 sheets SPLIT DIFFERENTLY — no two calls opened alike, and the shared sheets were extra pictures stored at 2x. Off, a set's reviews are still claimed together and read side by side (`_discover_in_turn(cache=False)`), each sending only its own sheets. Cache reads are priced per model (`usage.cacheReadShare`: 0.05x Sonnet/Opus 5.5, 0.025x Fable 5.1/5.2). What follows describes the switch when set to true. Read alone (the default), the elements still send the SAME whole-sheet pictures, so `RFI_SET_PICTURE_CACHE` (default on) keeps
 the group claim and `_discover_in_turn` reads them IN TURN: the review with the most whole sheets first, then the rest together
 (`RFI_SET_READ_PARALLEL`), each its own reading, and every set reading marks its whole sheets for the prompt cache
 (`llm.complete(cache_images=n, cache_ttl=…)`: 1h in batch mode, since a batch can wait minutes). A cache is a PREFIX match, so the
