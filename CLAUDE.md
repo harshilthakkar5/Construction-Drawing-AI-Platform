@@ -2459,7 +2459,11 @@ sheet at 27 DPI. `page_ocr.plan` picks pages (no text; ≤ `OCR_SHAPE_TEXT_MAX_W
 `OCR_SHAPE_TEXT_MIN_DRAWINGS` drawings — checked FIRST, because M0.02 has pictures too and read for
 its pictures alone missed its schedules; or a picture ≥ 2in), `read` renders 1600px tiles at 200
 DPI with 25% overlap and keeps a line only from the tile whose CORE holds its centre (lines up to
-the overlap long are whole there), maps boxes to UNROTATED space, drops lines the text layer has,
+the overlap long are whole there). Pictures that TOUCH are one region (`page_ocr.merge_touching`,
+`OCR_VERSION` 4): UT Law's structural sheets are 88 tiles of 216x236pt, read tile by tile every word
+across a seam came back in pieces ("BOUN" + "DARY"); merged, sheets 129–131 went from 82–89% of words
+found in the set's own text to 92–97% (Google Vision on the whole sheet: 95–97%) at ~35 s a sheet
+instead of 79–136 s. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
 below `MIN_CONFIDENCE` 0.85, and inside an illegible picture. Lines are stored as `kind="text"`
 chunks with `sourceModel = "ocr:paddleocr"` (so retrieval and the checks read them) and the full
 reading in `pages.ocr` / `pages.ocrVersion` (examined once; a worker WITHOUT an engine leaves the

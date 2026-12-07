@@ -49,7 +49,7 @@ log = logutil.get("page_ocr")
 
 # Bump when what is read changes; pages read under an older version are read
 # again by the next scan.
-OCR_VERSION = 3  # 2: a picture is illegible only when 1-bit (see Picture.illegible); 3: O read for 0 is repaired (ocr.zeros_for_os)
+OCR_VERSION = 4  # 2: a picture is illegible only when 1-bit (see Picture.illegible); 3: O read for 0 is repaired (ocr.zeros_for_os); 4: touching pictures are read as one region (merge_touching)
 SOURCE_MODEL = "ocr:paddleocr"
 
 OCR_DPI = 200          # 8pt CAD text is ~22px tall: PaddleOCR's comfortable range
@@ -57,6 +57,7 @@ TILE_PX = 1600         # also the detector's side limit (ocr._get_engine)
 OVERLAP = 0.25         # of a tile: a line up to ~144pt long is whole in one tile
 MIN_CONFIDENCE = 0.85  # below this, a line is more often a misread than a reading
 PICTURE_MIN_PT = 144   # a picture under 2in on a side is a logo or a stamp
+TOUCH_PT = 2           # pictures this close are one image cut into tiles (merge_touching)
 ILLEGIBLE_DPI = 100    # a 1-bit picture placed coarser than this loses letter strokes
 ILLEGIBLE_MIN_LINES = 10  # it must visibly hold text: a coarse PHOTO is not a schedule
 ILLEGIBLE_READ_SHARE = 0.5  # ...most of which OCR could not read
@@ -167,6 +168,28 @@ def tiles(display: fitz.Rect, zoom: float) -> list[tuple[fitz.Rect, fitz.Rect]]:
             )
             out.append((clip, core))
     return out
+
+
+def merge_touching(rects: list[fitz.Rect], gap: float = TOUCH_PT) -> list[fitz.Rect]:
+    """One region per group of pictures that touch (within `gap`). A sheet
+    exported as tiles (UT Law's structural set: 88 pictures of 216x236pt) was
+    read tile by tile, so every word crossing a seam came back in two pieces
+    ("BOUN" + "DARY"); read as one region, the tiler's overlap keeps it whole."""
+    groups = [fitz.Rect(r) for r in rects]
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                a, b = groups[i], groups[j]
+                if a.x0 - gap <= b.x1 and b.x0 - gap <= a.x1 and a.y0 - gap <= b.y1 and b.y0 - gap <= a.y1:
+                    groups[i] = a | b
+                    del groups[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return groups
 
 
 def _starts(lo: float, hi: float, size: float, step: float) -> list[float]:
@@ -284,7 +307,7 @@ def read_page(page, stage: str = "upload") -> PageOcr:
             r = fitz.Rect(p.rect) * to_display
             r.normalize()
             clips.append(r & page.rect)
-        result = read(page, clips, stage)
+        result = read(page, merge_touching(clips), stage)
     else:
         result = read(page, stage=stage)
     result.reason = reason

@@ -189,3 +189,29 @@ def test_ocr_chunks_carry_their_source(engine):
     assert c.source_model == page_ocr.SOURCE_MODEL and c.kind == "text"
     assert c.source_settings["ocrVersion"] == page_ocr.OCR_VERSION
     assert c.bbox["x"] == pytest.approx(100, abs=1)
+
+
+def test_touching_pictures_merge_into_one_region_and_separate_ones_do_not():
+    R = fitz.Rect
+    tiles = [R(0, 0, 216, 236), R(216, 0, 432, 236), R(0, 236, 216, 472), R(217, 237, 432, 472)]  # a 2x2 sheet, one seam 1pt off
+    assert page_ocr.merge_touching(tiles) == [R(0, 0, 432, 472)]
+    apart = [R(0, 0, 200, 200), R(300, 0, 500, 200)]
+    assert page_ocr.merge_touching(apart) == apart
+    # a chain merges through its middle, whatever the order
+    chain = [R(0, 0, 100, 100), R(200, 0, 300, 100), R(100, 0, 200, 100)]
+    assert page_ocr.merge_touching(chain) == [R(0, 0, 300, 100)]
+
+
+def test_a_word_across_the_seam_of_two_tiled_pictures_is_read_whole(engine):
+    doc = fitz.open()
+    page = doc.new_page(width=1200, height=800)
+    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    pm.clear_with(255)
+    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=pm)
+    page.insert_image(fitz.Rect(400, 100, 700, 300), pixmap=pm)
+    page.draw_rect(fitz.Rect(380, 190, 420, 202), color=(0, 0, 0), fill=(0, 0, 0))  # one "word" over the seam
+    page.insert_text((50, 780), "NOTE")  # a text layer, so the plan is the pictures
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet"
+    [line] = result.lines  # picture by picture this came back as two halves
+    assert line.rect[0] == pytest.approx(380, abs=1) and line.rect[2] == pytest.approx(420, abs=1)
