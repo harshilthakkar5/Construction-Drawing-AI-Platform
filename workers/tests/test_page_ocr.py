@@ -205,13 +205,48 @@ def test_touching_pictures_merge_into_one_region_and_separate_ones_do_not():
 def test_a_word_across_the_seam_of_two_tiled_pictures_is_read_whole(engine):
     doc = fitz.open()
     page = doc.new_page(width=1200, height=800)
-    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
-    pm.clear_with(255)
-    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=pm)
-    page.insert_image(fitz.Rect(400, 100, 700, 300), pixmap=pm)
-    page.draw_rect(fitz.Rect(380, 190, 420, 202), color=(0, 0, 0), fill=(0, 0, 0))  # one "word" over the seam
+    # one "word" printed IN the pictures, across their seam (380-420 x 190-202)
+    left = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    left.clear_with(255)
+    left.set_rect(fitz.IRect(280, 90, 300, 102), (0, 0, 0))
+    right = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    right.clear_with(255)
+    right.set_rect(fitz.IRect(0, 90, 20, 102), (0, 0, 0))
+    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=left)
+    page.insert_image(fitz.Rect(400, 100, 700, 300), pixmap=right)
     page.insert_text((50, 780), "NOTE")  # a text layer, so the plan is the pictures
     result = page_ocr.read_page(page)
     assert result.reason == "pictures on the sheet"
     [line] = result.lines  # picture by picture this came back as two halves
     assert line.rect[0] == pytest.approx(380, abs=1) and line.rect[2] == pytest.approx(420, abs=1)
+
+
+def _picture_page(printed: bool):
+    """A sheet with a text layer and one picture; a black box is drawn over
+    the picture as VECTOR linework, and printed inside its image if `printed`."""
+    doc = fitz.open()
+    page = doc.new_page(width=1200, height=800)
+    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    pm.clear_with(255)
+    if printed:
+        pm.set_rect(fitz.IRect(50, 50, 110, 62), (0, 0, 0))
+    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=pm)
+    page.draw_rect(fitz.Rect(250, 250, 300, 262), color=(0, 0, 0), fill=(0, 0, 0))
+    page.insert_text((50, 780), "NOTE")
+    return doc, page
+
+
+def test_a_blank_picture_is_not_read_for_the_lines_drawn_over_it(engine):
+    _, page = _picture_page(printed=False)
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == []
+    _, page = _picture_page(printed=True)
+    assert len(page_ocr.read_page(page).lines) == 2  # a printed picture is read, all of it
+
+
+def test_a_picture_the_text_layer_covers_is_linework_and_not_read(engine):
+    _, page = _picture_page(printed=True)
+    for y in (130, 170, 210):  # the drawing's own words, exported as text, over the picture
+        page.insert_text((120, y), "BEAM COLUMN")  # 6 words, 0.5 per sq in
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == []

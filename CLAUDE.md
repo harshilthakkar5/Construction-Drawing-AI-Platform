@@ -2463,7 +2463,13 @@ the overlap long are whole there). Pictures that TOUCH are one region (`page_ocr
 `OCR_VERSION` 4): UT Law's structural sheets are 88 tiles of 216x236pt, read tile by tile every word
 across a seam came back in pieces ("BOUN" + "DARY"); merged, sheets 129–131 went from 82–89% of words
 found in the set's own text to 92–97% (Google Vision on the whole sheet: 95–97%) at ~35 s a sheet
-instead of 79–136 s. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
+instead of 79–136 s. A picture is read only if OCR can find something in it the text layer lacks
+(`page_ocr.worth_reading`): not when its own image is BLANK (under 50 dark pixels — most of those 88
+tiles are empty, and reading them OCR'd the vector lines drawn on top), nor when text-layer words
+COVER it (≥3, ≥0.5 a square inch: the drawing's text was exported as text, the raster is linework).
+Measured on UT Law S sheets 1/9/41 (text all in the text layer): 40/46/34 s → 3/11/6 s, losing only
+the firm logo and the engineer's stamp; on 129–131 (text in the pictures) every line is still read
+(120/210/269) at 26/36/39 s instead of 35/41/74. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
 below `MIN_CONFIDENCE` 0.85, and inside an illegible picture. Lines are stored as `kind="text"`
 chunks with `sourceModel = "ocr:paddleocr"` (so retrieval and the checks read them) and the full
 reading in `pages.ocr` / `pages.ocrVersion` (examined once; a worker WITHOUT an engine leaves the

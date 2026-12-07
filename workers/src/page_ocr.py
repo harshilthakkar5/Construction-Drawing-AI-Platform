@@ -39,6 +39,7 @@ import math
 from dataclasses import asdict, dataclass, field
 
 import fitz
+import numpy as np
 
 import chunker
 import config
@@ -58,6 +59,9 @@ OVERLAP = 0.25         # of a tile: a line up to ~144pt long is whole in one til
 MIN_CONFIDENCE = 0.85  # below this, a line is more often a misread than a reading
 PICTURE_MIN_PT = 144   # a picture under 2in on a side is a logo or a stamp
 TOUCH_PT = 2           # pictures this close are one image cut into tiles (merge_touching)
+EMPTY_DARK_PIXELS = 50  # fewer dark pixels than this in a picture's own image: nothing printed in it (worth_reading)
+COVERED_WORDS = 3       # this many text-layer words over a picture...
+COVERED_PER_SQIN = 0.5  # ...at this density: its words were exported as text, it is linework (worth_reading)
 ILLEGIBLE_DPI = 100    # a 1-bit picture placed coarser than this loses letter strokes
 ILLEGIBLE_MIN_LINES = 10  # it must visibly hold text: a coarse PHOTO is not a schedule
 ILLEGIBLE_READ_SHARE = 0.5  # ...most of which OCR could not read
@@ -129,6 +133,29 @@ def pictures(page) -> list[Picture]:
         dpi = min(px[0] / pt[0], px[1] / pt[1]) * 72
         out.append(Picture(tuple(r), dpi, bits=int(info.get("bpc") or 8)))
     return out
+
+
+def worth_reading(page, info: dict, words: list[fitz.Rect]) -> bool:
+    """Whether OCR can find anything in this picture the text layer lacks.
+    Not when its own image is blank (UT Law's structural sheets are tiled with
+    88 rasters, most of them empty — reading them OCR'd the VECTOR lines drawn
+    on top), nor when text-layer words already cover it (the drawing's text was
+    exported as text; only linework is in the raster). A picture that cannot be
+    decoded, or is a mask, is read."""
+    r = fitz.Rect(info["bbox"])
+    inside = sum(1 for w in words if r.contains((w.tl + w.br) / 2))
+    if inside >= COVERED_WORDS and inside / (r.width * r.height / 5184) >= COVERED_PER_SQIN:
+        return False
+    try:
+        pix = fitz.Pixmap(page.parent, info["xref"])
+        if pix.colorspace is None:
+            return True
+        if pix.n - pix.alpha > 1 or pix.alpha:
+            pix = fitz.Pixmap(fitz.csGRAY, pix)
+        dark = int((np.frombuffer(pix.samples, np.uint8) < 128).sum())
+    except Exception:
+        return True
+    return dark >= EMPTY_DARK_PIXELS
 
 
 def plan(page) -> str | None:
@@ -302,9 +329,15 @@ def read_page(page, stage: str = "upload") -> PageOcr:
         return PageOcr(reason=None)
     if reason == "pictures on the sheet":
         to_display = page.rotation_matrix  # unrotated -> display
+        words = [fitz.Rect(w[:4]) for w in page.get_text("words")]
         clips = []
-        for p in pictures(page):
-            r = fitz.Rect(p.rect) * to_display
+        for info in page.get_image_info(xrefs=True):
+            r = fitz.Rect(info["bbox"])
+            if min(r.width, r.height) < PICTURE_MIN_PT or not info.get("width"):
+                continue
+            if info.get("xref") and not worth_reading(page, info, words):
+                continue
+            r = r * to_display
             r.normalize()
             clips.append(r & page.rect)
         result = read(page, merge_touching(clips), stage)
