@@ -490,7 +490,7 @@ def test_a_named_rfis_elements_finish_side_by_side_and_one_failure_keeps_the_oth
     preps = [rfi_review.SimpleNamespace(run_id=r["id"], run=r) for r in group]
     monkeypatch.setattr(rfi_review, "_prepare", lambda r: preps[group.index(r)])
     monkeypatch.setattr(rfi_review, "share_whole_sheets", lambda ps: 0)
-    monkeypatch.setattr(rfi_review, "_discover_in_turn", lambda ps: [{"observations": []}] * len(ps))
+    monkeypatch.setattr(rfi_review, "_discover_in_turn", lambda ps, cache=True: [{"observations": []}] * len(ps))
     monkeypatch.setattr(rfi_review, "_heartbeat", lambda *ids: contextlib.nullcontext())
     monkeypatch.setattr(rfi_review, "SHARED_SET_READING", False)
     monkeypatch.setattr(rfi_review, "_set", lambda *a, **k: None)
@@ -529,3 +529,17 @@ def test_the_see_plan_dimensions_are_read_once_per_sheet(monkeypatch):
     first = page_memo.memo(name, a, lambda: review_aids.deferred_dimensions(a, "S4.10"))
     second = page_memo.memo(name, b, lambda: review_aids.deferred_dimensions(b, "S4.10"))
     assert first == second == "S4.10: 1 dimension" and calls == ["S4.10"]
+
+
+def test_by_default_a_set_marks_nothing_for_the_cache_and_reads_every_element_at_once(monkeypatch):
+    # The first paid 19-element run read back none of what it stored: off by default.
+    assert rfi_review.SET_PICTURE_CACHE is False
+    a, b = _prep("a", "A", ["Q"], []), _prep("b", "B", ["Q"], [])
+    seen = []
+    def alone(p, cache=False):
+        seen.append((p.run_id, cache))
+        return {**_found(), "notes": [], "calls": 1}
+    monkeypatch.setattr(rfi_review, "_discover_alone", alone)
+    out = rfi_review._discover_in_turn([a, b], cache=False)
+    assert sorted(seen) == [("a", False), ("b", False)]
+    assert all(s["notes"] == [] for s in out)  # no "read after …" note when nothing is reused

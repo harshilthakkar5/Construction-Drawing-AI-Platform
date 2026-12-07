@@ -2665,6 +2665,15 @@ export interface RfiSetItem {
 }
 /** The most elements one RFI may review — each is its own review and its own price. */
 export const RFI_SET_MAX_ELEMENTS = 30;
+
+/** Create RFI's default name for a stage: the stage's own name, with the picked levels
+ * added only when the project already has an RFI of that name, then "(2)", "(3)"… */
+export function stageRfiName(stage: string, levels: string, existing: string[]): string {
+  const taken = new Set(existing.map((n) => n.trim().toLowerCase()));
+  if (!taken.has(stage.toLowerCase())) return stage;
+  if (levels && !taken.has(`${stage}, ${levels}`.toLowerCase())) return `${stage}, ${levels}`;
+  for (let i = 2; ; i++) if (!taken.has(`${stage} (${i})`.toLowerCase())) return `${stage} (${i})`;
+}
 export const RFI_SET_NAME_CHARS = 120;
 export interface RfiSetDto {
   id: string;

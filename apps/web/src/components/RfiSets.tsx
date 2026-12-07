@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { userMessage,
   RFI_REVIEW_STAGE_LABELS,
   RFI_SET_MAX_ELEMENTS,
   RFI_SET_NAME_CHARS,
+  stageRfiName,
   suggestForElement,
   missingSheetKinds,
   typicalFloors,
@@ -24,7 +25,7 @@ import { api } from "@/api";
 import { AllBox, flat, QuestionTree, SheetPicker, useLibrarySheets } from "@/components/LibraryPicker";
 import { CandidateCard } from "@/components/RfiReview";
 import { useRfiSettings } from "@/components/ProjectSettings";
-import { ConfirmDialog, JobProgress, Notice, ProblemNotice, Spinner } from "@/components/shared";
+import { ConfirmDialog, JobProgress, Notice, ProblemNotice, SheetLink, Spinner } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -160,48 +161,41 @@ export function RfiSetsSection({ projectId, onFinished }: { projectId: string; o
 
   return (
     <section className="flex flex-col gap-3">
-      {/* Breadcrumb routing: "RFIs" is the list, "RFIs / <name>" one RFI. */}
-      <div className="flex items-center justify-between gap-2">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-base font-semibold">
-          {current ? (
-            <button
-              type="button"
-              onClick={() => setOpenId(null)}
-              className="text-muted-foreground hover:text-foreground flex shrink-0 items-center gap-1.5 transition-colors"
-              title="Back to all RFIs"
-            >
-              <ClipboardListIcon className="size-4" />
-              RFIs
-            </button>
-          ) : (
-            <span className="flex items-center gap-1.5">
-              <ClipboardListIcon className="text-muted-foreground size-4" />
-              RFIs {!!sets.data?.length && <span className="text-muted-foreground font-normal">({sets.data.length})</span>}
-            </span>
-          )}
-          {current && (
-            <>
-              <ChevronRightIcon className="text-muted-foreground size-4 shrink-0" />
-              <span className="flex min-w-0 items-center gap-1.5" aria-current="page">
-                <FileQuestionIcon className="text-primary size-4 shrink-0" />
-                <span className="truncate">{current.name}</span>
-              </span>
-            </>
-          )}
-        </nav>
-        {current ? (
-          <Button size="sm" variant="ghost" onClick={() => setDeleting(current)} title="Delete this RFI">
-            <Trash2Icon /> Delete
-          </Button>
-        ) : (
+      {current ? (
+        // One RFI's own page: a plain Back button first, so the way out is never in doubt.
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <Button variant="outline" size="sm" onClick={() => setOpenId(null)}>
+              <ArrowLeftIcon /> Back to RFIs
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setDeleting(current)} title="Delete this RFI">
+              <Trash2Icon /> Delete
+            </Button>
+          </div>
+          <h3 className="flex min-w-0 items-center gap-1.5 text-base font-semibold">
+            <FileQuestionIcon className="text-primary size-4 shrink-0" />
+            <span className="truncate">{current.name}</span>
+          </h3>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-base font-semibold">
+            <ClipboardListIcon className="text-muted-foreground size-4" />
+            RFIs {!!sets.data?.length && <span className="text-muted-foreground font-normal">({sets.data.length})</span>}
+          </h3>
           <Button size="sm" onClick={() => setCreating(true)}>
             <PlusIcon /> Create RFI
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {current ? (
         <div className="flex flex-col gap-3">
           <SetSummary set={current} />
+          <SetSheets projectId={projectId} sheets={current.sheets} />
+          <Button size="sm" variant="outline" className="self-start"
+            onClick={() => setOpen({ id: current.id, errors: [] })}>
+            {current.runs.planned ? <><PlayIcon /> See the price and start</> : <>Elements and progress</>}
+          </Button>
           <SetFindings projectId={projectId} setId={current.id} onFinished={onFinished} />
         </div>
       ) : sets.isLoading ? (
@@ -244,10 +238,14 @@ export function RfiSetsSection({ projectId, onFinished }: { projectId: string; o
       {creating && (
         <CreateRfiDialog
           projectId={projectId}
-          onClose={() => setCreating(false)}
-          onCreated={(detail) => {
+          existingNames={(sets.data ?? []).map((s) => s.name)}
+          onClose={(made) => {
             setCreating(false);
-            setOpen({ id: detail.id, errors: detail.planErrors });
+            // One RFI made: open its price and Start at once, as before. Several: they are in the list.
+            if (made.length === 1) {
+              const d = queryClient.getQueryData<RfiSetDetailDto>(["rfi-set", projectId, made[0]!]);
+              setOpen({ id: made[0]!, errors: d?.planErrors ?? [] });
+            }
           }}
         />
       )}
@@ -312,14 +310,40 @@ function SetSummary({ set: s, title }: { set: RfiSetDto; title?: boolean }) {
   );
 }
 
+type StageOutcome = { kind: "created"; id: string; name: string; cost: string | null } | { kind: "skipped" };
+const STEPS = ["Stage", "Sheets and name", "Questions"] as const;
+
+/** Create RFI, guided: the library's stages in order, each one either skipped or
+ * taken through three steps (the stage, its sheets and name, its questions) into a
+ * named RFI of its own, named after the stage. */
+/** The sheets a named RFI reads, each one opening its page in the viewer. */
+function SetSheets({ projectId, sheets }: { projectId: string; sheets: string[] }) {
+  const library = useLibrarySheets(projectId);
+  const requestJump = useAppStore((s) => s.requestJump);
+  const pageOf = useMemo(() => new Map(library.map((s) => [s.sheetNumber, s.combinedPageNumber])), [library]);
+  if (!sheets.length) return null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-muted-foreground text-xs font-medium">Sheets read ({sheets.length})</span>
+      <div className="flex flex-wrap gap-1.5">
+        {sheets.map((n) => {
+          const page = pageOf.get(n) ?? null;
+          return <SheetLink key={n} sheet={n} page={page} onOpen={() => page !== null && requestJump(page)} />;
+        })}
+      </div>
+    </div>
+  );
+}
+
 function CreateRfiDialog({
   projectId,
+  existingNames,
   onClose,
-  onCreated,
 }: {
   projectId: string;
-  onClose: () => void;
-  onCreated: (detail: RfiSetDetailDto) => void;
+  existingNames: string[];
+  /** The RFIs made in this dialog, in the order they were made. */
+  onClose: (created: string[]) => void;
 }) {
   const queryClient = useQueryClient();
   const libraryQuery = useQuery({ queryKey: ["rfi-library", projectId], queryFn: () => api.rfiLibrary(projectId) });
@@ -328,30 +352,79 @@ function CreateRfiDialog({
   const scoped = useMemo(() => (libraryQuery.data ? withinScope(libraryQuery.data, outOfScope) : null), [libraryQuery.data, outOfScope]);
   const library = { ...libraryQuery, data: scoped?.library };
   const sheets = useLibrarySheets(projectId);
+  const packages = library.data?.packages ?? [];
+
+  const [stageIdx, setStageIdx] = useState(0);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [outcomes, setOutcomes] = useState<Record<string, StageOutcome>>({});
+  const [finished, setFinished] = useState(false);
   const [name, setName] = useState("");
-  const [chosenSheets, setChosenSheets] = useState<string[]>([]);
   const autoName = useRef("");
+  const [chosenSheets, setChosenSheets] = useState<string[]>([]);
   const [levels, setLevels] = useState<string[]>([]);
+  const [levelsLabel, setLevelsLabel] = useState("");
   const [picks, setPicks] = useState<Picks>({});
   const [openPackage, setOpenPackage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
-  const packages = library.data?.packages ?? [];
-  const elements = useMemo(() => packages.flatMap((p) => p.elements), [packages]);
+  const stage = packages[stageIdx];
+  const created = Object.values(outcomes).flatMap((o) => (o.kind === "created" ? [o] : []));
+  const taken = [...existingNames, ...created.map((o) => o.name)];
   const chosen = Object.entries(picks).filter(([, ids]) => ids.length > 0);
   const questionCount = chosen.reduce((n, [, ids]) => n + ids.length, 0);
+  const close = () => onClose(created.map((o) => o.id));
+
+  // The name follows the stage (and, for a name already used, the levels) until the person types their own.
+  const follow = (next: string) => {
+    if (!name.trim() || name === autoName.current) setName(next);
+    autoName.current = next;
+  };
+
+  /** Start a stage afresh: nothing ticked, no sheets, the stage's own name. */
+  const openStage = (i: number) => {
+    setStageIdx(i);
+    setStep(1);
+    setPicks({});
+    setChosenSheets([]);
+    setLevels([]);
+    setLevelsLabel("");
+    setQuery("");
+    setName("");
+    autoName.current = "";
+  };
+  /** The next stage nobody has decided yet, after the current one; none left = the end screen. */
+  const nextStage = (from: number, decided: Record<string, StageOutcome>) => {
+    const i = packages.findIndex((p, j) => j > from && !decided[p.id]);
+    if (i >= 0) openStage(i);
+    else setFinished(true);
+  };
+  const skip = () => {
+    if (!stage) return;
+    const next = { ...outcomes, [stage.id]: { kind: "skipped" } as const };
+    setOutcomes(next);
+    nextStage(stageIdx, next);
+  };
+  const useStage = () => {
+    if (!stage) return;
+    // Every element and question of the stage, unless the person already ticked some (from the search).
+    if (!stage.elements.some((e) => picks[e.id]?.length)) setPicks(setStage(stage, true));
+    autoName.current = "";
+    setName(stageRfiName(stage.name, levelsLabel, taken));
+    autoName.current = stageRfiName(stage.name, levelsLabel, taken);
+    setStep(2);
+  };
+
   // Every sheet the chosen elements need on the chosen floor (or each element's own:
   // foundations on the lowest level, roof items on the roof), each with why.
   const suggestion = useMemo(() => {
     const reasons: Record<string, string[]> = {};
     const assumed = new Map<string, string[]>();
     for (const [id] of chosen) {
-      const pkg = packages.find((p) => p.elements.some((x) => x.id === id));
-      const e = pkg?.elements.find((x) => x.id === id);
+      const e = stage?.elements.find((x) => x.id === id);
       if (!e) continue;
       // Each ticked level is suggested on its own and the sheets merged; none ticked lets the element pick its floor.
       for (const level of levels.length ? levels : [null]) {
-        const r = suggestForElement(e, sheets, { stageName: pkg?.name, level });
+        const r = suggestForElement(e, sheets, { stageName: stage?.name, level });
         for (const s of r.suggestions) reasons[s.sheetNumber] = [...new Set([...(reasons[s.sheetNumber] ?? []), ...s.reasons])];
         if (r.level && r.levelChosenBy === "element") assumed.set(r.level, [...(assumed.get(r.level) ?? []), e.name]);
       }
@@ -364,7 +437,7 @@ function CreateRfiDialog({
       reasons,
       note: note ? `Assumed floor: ${note}. Pick a level above to change it.` : undefined,
     };
-  }, [picks, elements, sheets, levels]);
+  }, [picks, stage, sheets, levels]);
 
   // Before anything is priced: the schedules, sections and details the chosen
   // elements ask for that are not among the sheets to read.
@@ -373,21 +446,11 @@ function CreateRfiDialog({
     const reading = chosenSheets.flatMap((n) => by.get(n) ?? []);
     const out: { element: string; entry: string; inProject: string | null }[] = [];
     for (const [id] of chosen) {
-      const e = elements.find((x) => x.id === id);
+      const e = stage?.elements.find((x) => x.id === id);
       if (e) for (const g of missingSheetKinds(e, reading, sheets)) out.push({ element: e.name, ...g });
     }
     return out;
-  }, [picks, elements, sheets, chosenSheets]);
-
-  const pickPackage = (packageId: string) => {
-    const pkg = packages.find((p) => p.id === packageId);
-    if (!pkg) return;
-    if (!pkg.elements.some((e) => picks[e.id]?.length)) {
-      // A card chosen for the first time takes every element and question under it.
-      setPicks((prev) => ({ ...prev, ...Object.fromEntries(pkg.elements.map((e) => [e.id, allQuestions(e)])) }));
-    }
-    setOpenPackage(packageId);
-  };
+  }, [picks, stage, sheets, chosenSheets]);
 
   const create = useMutation({
     mutationFn: async () => {
@@ -402,142 +465,239 @@ function CreateRfiDialog({
     onSuccess: (detail) => {
       queryClient.setQueryData(["rfi-set", projectId, detail.id], detail);
       void queryClient.invalidateQueries({ queryKey: ["rfi-sets", projectId] });
-      onCreated(detail);
+      if (!stage) return;
+      const next = { ...outcomes, [stage.id]: { kind: "created", id: detail.id, name: detail.name, cost: usd(detail.costLowUsd, detail.costHighUsd) } as const };
+      setOutcomes(next);
+      nextStage(stageIdx, next);
     },
   });
 
-  // Search: which stage, element and question each match is in, without opening them.
+  // Search (step 1): which stage, element and question each match is in. Ticking a hit
+  // moves to its stage with just that ticked.
   const hits = useMemo(() => searchLibrary(packages, query), [packages, query]);
-  const toggleQuestion = (elementId: string, id: string, on: boolean) =>
+  const goTo = (pkgId: string) => {
+    const i = packages.findIndex((p) => p.id === pkgId);
+    if (i >= 0 && i !== stageIdx) openStage(i);
+  };
+  const inStage = (elementId: string) => packages.find((p) => p.elements.some((e) => e.id === elementId));
+  const tickFromSearch = (elementId: string, ids: string[] | ((had: string[]) => string[])) => {
+    const pkg = inStage(elementId);
+    if (!pkg) return;
+    const fresh = pkg.id !== stage?.id;
+    if (fresh) goTo(pkg.id);
     setPicks((prev) => {
-      const had = prev[elementId] ?? [];
-      return { ...prev, [elementId]: on ? [...new Set([...had, id])] : had.filter((x) => x !== id) };
+      const base = fresh ? {} : prev;
+      return { ...base, [elementId]: typeof ids === "function" ? ids(base[elementId] ?? []) : ids };
     });
-
+  };
   const tooMany = chosen.length > RFI_SET_MAX_ELEMENTS;
-  const ready = name.trim().length > 0 && chosenSheets.length > 0 && chosen.length > 0 && !tooMany;
+  const sheetsReady = name.trim().length > 0 && chosenSheets.length > 0;
+  const stillProcessing = chosenSheets.filter((n) => sheets.find((x) => x.sheetNumber === n)?.processed === false);
+  const ready = sheetsReady && chosen.length > 0 && !tooMany;
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-5xl">
-        <DialogHeader className="border-b px-6 py-4">
+        <DialogHeader className="border-b px-6 pt-4 pb-3">
           <DialogTitle className="text-xl">Create RFI</DialogTitle>
           <DialogDescription className="text-sm">
-            Name it, pick the sheets to read, then the elements and questions to check. You see the price before
-            anything is sent to the AI.
+            Go through the stages in order. Skip the ones you don&apos;t need; each stage you choose becomes its own RFI,
+            named after the stage. You see the price before anything is sent to the AI.
           </DialogDescription>
+          {packages.length > 0 && (
+            <ol aria-label="Stages" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+              {packages.map((p, i) => {
+                const o = outcomes[p.id];
+                const current = !finished && i === stageIdx;
+                return (
+                  <li key={p.id} className="shrink-0">
+                    <button
+                      type="button"
+                      disabled={o?.kind === "created" || create.isPending}
+                      onClick={() => { setFinished(false); openStage(i); }}
+                      aria-current={current ? "step" : undefined}
+                      title={`Stage ${p.id} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
+                        current ? "border-primary bg-primary text-primary-foreground"
+                          : o?.kind === "created" ? "border-success/40 bg-success/10 text-foreground"
+                            : o?.kind === "skipped" ? "text-muted-foreground border-dashed"
+                              : "bg-card hover:bg-accent/50",
+                      )}
+                    >
+                      {o?.kind === "created" ? <CheckIcon className="text-success size-3.5" /> : <span className="font-mono">{p.id}</span>}
+                      <span className={cn(o?.kind === "skipped" && !current && "line-through")}>{p.name}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </DialogHeader>
 
-        <div className="flex flex-col gap-7 overflow-y-auto px-6 py-5">
-          <section className="flex flex-col gap-2">
-            <label className="text-sm font-semibold" htmlFor="rfi-name">
-              1 · Name
-            </label>
-            <Input
-              id="rfi-name"
-              autoFocus
-              value={name}
-              maxLength={RFI_SET_NAME_CHARS}
-              placeholder="e.g. Level B2 foundations"
-              className="h-10 text-base"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </section>
-
-          <section className="flex flex-col gap-2">
-            <p className="text-sm font-semibold">2 · Sheets</p>
-            <LevelChooser
-              sheets={sheets}
-              onPick={({ levels: picked, added, removed, name: label }) => {
-                setLevels(picked);
-                setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
-                // The name follows the levels until the person types their own.
-                if (!name.trim() || name === autoName.current) setName(label);
-                autoName.current = label;
-              }}
-            />
-            <SheetPicker
-              projectId={projectId}
-              sheets={sheets}
-              value={chosenSheets}
-              suggested={suggestion.sheets}
-              reasons={suggestion.reasons}
-              suggestNote={suggestion.note}
-              onChange={setChosenSheets}
-              roomy
-            />
-          </section>
-
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-sm font-semibold">3 · Elements</p>
-              <span className="text-muted-foreground text-sm">
-                Pick a stage to select all its elements and questions, then narrow it down.
-              </span>
-            </div>
-            {!!scoped?.removed && (
-              <p className="text-muted-foreground text-xs">
-                {scoped.removed} question{scoped.removed === 1 ? " is" : "s are"} left out:{" "}
-                {RFI_SCOPE_TOPICS.filter((t) => outOfScope.includes(t.id)).map((t) => t.label.toLowerCase()).join(", ")} is not in
-                this project&apos;s scope. Change it in Settings, Project scope.
-              </p>
-            )}
-            <SearchBox value={query} onChange={setQuery}
-              placeholder="Search elements and questions, e.g. elevator pit, dowel, top of slab" />
-            {library.isLoading ? (
-              <Spinner />
-            ) : library.error ? (
-              <Notice tone="error">{(library.error as Error).message}</Notice>
-            ) : query.trim() ? (
-              <SearchResults
-                hits={hits.out}
-                more={hits.more}
-                query={query}
-                picks={picks}
-                onElement={(e, on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))}
-                onQuestion={toggleQuestion}
-                onOpenStage={setOpenPackage}
-              />
+        {library.isLoading ? (
+          <div className="p-6"><Spinner /></div>
+        ) : library.error ? (
+          <div className="p-6"><Notice tone="error">{(library.error as Error).message}</Notice></div>
+        ) : finished || !stage ? (
+          <div className="flex flex-col gap-3 overflow-y-auto px-6 py-5">
+            <p className="text-base font-semibold">
+              {created.length ? `${created.length} RFI${created.length === 1 ? "" : "s"} created` : "No RFI created"}
+            </p>
+            {created.length > 0 ? (
+              <>
+                <ul className="flex flex-col divide-y rounded-lg border">
+                  {created.map((o) => (
+                    <li key={o.id} className="flex items-center gap-2 p-3 text-sm">
+                      <CheckIcon className="text-success size-4" />
+                      <span className="font-medium">{o.name}</span>
+                      {o.cost && <span className="text-muted-foreground ml-auto">est. {o.cost}</span>}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-muted-foreground text-sm">
+                  Nothing has been sent to the AI yet. Open each RFI and press Start when you are ready.
+                </p>
+              </>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {packages.map((p) => {
-                  const on = p.elements.filter((e) => picks[e.id]?.length);
-                  const questions = on.reduce((n, e) => n + (picks[e.id]?.length ?? 0), 0);
-                  return (
-                    <div key={p.id} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => pickPackage(p.id)}
-                        className={cn(
-                          "flex min-h-24 w-full flex-col gap-1.5 rounded-xl border p-4 pr-12 text-left transition-colors",
-                          on.length ? "border-primary bg-primary/5 ring-primary ring-1" : "bg-card hover:bg-accent/50",
-                        )}
-                      >
-                        <span className="text-muted-foreground text-xs font-medium">Stage {p.id}</span>
-                        <span className="text-base leading-snug font-semibold">{p.name}</span>
-                        <span className="text-muted-foreground text-sm">
-                          {on.length
-                            ? `${on.length} of ${p.elements.length} elements · ${questions} questions`
-                            : `${p.elements.length} elements`}
-                        </span>
-                      </button>
-                      {/* Tick or untick the whole stage without opening it. */}
-                      <AllBox
-                        label=""
-                        className="absolute top-3.5 right-3.5 [&_input]:size-4"
-                        count={on.length}
-                        total={p.elements.length}
-                        onChange={(yes) => setPicks((prev) => ({ ...prev, ...setStage(p, yes) }))}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <p className="text-muted-foreground text-sm">Every stage was skipped. Pick a stage above to go back to it.</p>
             )}
-          </section>
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-lg font-semibold">
+                <span className="text-muted-foreground font-mono text-sm">Stage {stage.id}</span> {stage.name}
+              </p>
+              <ol aria-label="Steps" className="flex items-center gap-1 text-sm">
+                {STEPS.map((label, i) => (
+                  <li key={label} className="flex items-center gap-1">
+                    {i > 0 && <ChevronRightIcon className="text-muted-foreground size-3.5" />}
+                    <span aria-current={step === i + 1 ? "step" : undefined}
+                      className={cn("rounded-md px-1.5 py-0.5", step === i + 1 ? "bg-primary/10 text-primary font-semibold" : step > i + 1 ? "text-foreground" : "text-muted-foreground")}>
+                      {i + 1} · {label}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
 
-        {chosenSheets.length > 0 && gaps.length > 0 && (
+            {step === 1 && (
+              <section className="flex flex-col gap-3">
+                {created.length > 0 && (
+                  <Notice tone="ok">
+                    &ldquo;{created[created.length - 1]!.name}&rdquo; created
+                    {created[created.length - 1]!.cost ? `, est. ${created[created.length - 1]!.cost}` : ""}. Nothing is sent
+                    to the AI until you press Start on it.
+                  </Notice>
+                )}
+                <p className="text-muted-foreground text-sm">
+                  {stage.elements.length} element{stage.elements.length === 1 ? "" : "s"} in this stage. Use it to make an RFI named
+                  &ldquo;{stage.name}&rdquo;, or skip to the next stage.
+                </p>
+                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {stage.elements.map((e) => (
+                    <li key={e.id} className="bg-card flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                      <span className="truncate">{e.name}</span>
+                      <span className="text-muted-foreground shrink-0 text-xs">
+                        {picks[e.id]?.length ? `${picks[e.id]!.length} ticked` : `${allQuestions(e).length} questions`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {!!scoped?.removed && (
+                  <p className="text-muted-foreground text-xs">
+                    {scoped.removed} question{scoped.removed === 1 ? " is" : "s are"} left out:{" "}
+                    {RFI_SCOPE_TOPICS.filter((t) => outOfScope.includes(t.id)).map((t) => t.label.toLowerCase()).join(", ")} is not in
+                    this project&apos;s scope. Change it in Settings, Project scope.
+                  </p>
+                )}
+                <SearchBox value={query} onChange={setQuery}
+                  placeholder="Looking for something? Search every stage, e.g. elevator pit, dowel, top of slab" />
+                {query.trim() && (
+                  <SearchResults
+                    hits={hits.out}
+                    more={hits.more}
+                    query={query}
+                    picks={picks}
+                    onElement={(e, on) => tickFromSearch(e.id, on ? allQuestions(e) : [])}
+                    onQuestion={(elementId, id, on) =>
+                      tickFromSearch(elementId, (had) => (on ? [...new Set([...had, id])] : had.filter((x) => x !== id)))}
+                    onOpenStage={goTo}
+                  />
+                )}
+              </section>
+            )}
+
+            {step === 2 && (
+              <section className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <label className="text-sm font-semibold" htmlFor="rfi-name">Name</label>
+                  <Input
+                    id="rfi-name"
+                    autoFocus
+                    value={name}
+                    maxLength={RFI_SET_NAME_CHARS}
+                    className="h-10 text-base"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-semibold">Levels and sheets to read</p>
+                  <LevelChooser
+                    sheets={sheets}
+                    onPick={({ levels: picked, added, removed, name: label }) => {
+                      setLevels(picked);
+                      setLevelsLabel(label);
+                      setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
+                      follow(stageRfiName(stage.name, label, taken));
+                    }}
+                  />
+                  <SheetPicker
+                    projectId={projectId}
+                    sheets={sheets}
+                    value={chosenSheets}
+                    suggested={suggestion.sheets}
+                    reasons={suggestion.reasons}
+                    suggestNote={suggestion.note}
+                    onChange={setChosenSheets}
+                    roomy
+                  />
+                </div>
+              </section>
+            )}
+
+            {step === 3 && (
+              <section className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-muted-foreground text-sm">Every element and question of the stage is ticked. Untick what you don&apos;t need.</p>
+                  <Button variant="outline" size="sm" onClick={() => setOpenPackage(stage.id)}>Choose questions</Button>
+                </div>
+                <ul className="flex flex-col divide-y rounded-lg border">
+                  {stage.elements.map((e) => {
+                    const n = picks[e.id]?.length ?? 0;
+                    return (
+                      <li key={e.id} className="flex items-center gap-3 px-3 py-2">
+                        <AllBox label="" count={n} total={allQuestions(e).length}
+                          onChange={(on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))} />
+                        <span className="text-sm">{e.name}</span>
+                        <span className="text-muted-foreground ml-auto text-xs">{n} of {allQuestions(e).length} questions</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+          </div>
+        )}
+
+        {!finished && stage && step >= 2 && stillProcessing.length > 0 && (
+          <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
+            Still being processed: {stillProcessing.join(", ")}. You can create this RFI now; its price and Start
+            are ready once processing finishes (open the RFI and press See the price and start).
+          </div>
+        )}
+        {!finished && stage && step >= 2 && chosenSheets.length > 0 && gaps.length > 0 && (
           <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
             <p className="font-medium">Missing from the sheets to read</p>
             <ul className="mt-1 flex flex-col gap-1">
@@ -560,18 +720,39 @@ function CreateRfiDialog({
         )}
         <DialogFooter className="flex-col items-stretch gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <span className={cn("text-sm", tooMany ? "text-destructive" : "text-muted-foreground")}>
-            {chosen.length} element{chosen.length === 1 ? "" : "s"} · {questionCount} question{questionCount === 1 ? "" : "s"} ·{" "}
-            {chosenSheets.length} sheet{chosenSheets.length === 1 ? "" : "s"}
-            {tooMany ? ` · at most ${RFI_SET_MAX_ELEMENTS} elements in one RFI` : " · each element is its own review"}
+            {finished || !stage ? (
+              `${created.length} created · ${Object.values(outcomes).filter((o) => o.kind === "skipped").length} skipped`
+            ) : (
+              <>
+                {chosen.length} element{chosen.length === 1 ? "" : "s"} · {questionCount} question{questionCount === 1 ? "" : "s"} ·{" "}
+                {chosenSheets.length} sheet{chosenSheets.length === 1 ? "" : "s"}
+                {tooMany ? ` · at most ${RFI_SET_MAX_ELEMENTS} elements in one RFI` : created.length ? ` · ${created.length} RFI${created.length === 1 ? "" : "s"} created` : ""}
+              </>
+            )}
           </span>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={!ready || create.isPending} onClick={() => create.mutate()}>
-              {create.isPending ? <Spinner /> : null}
-              Create RFI and see the price
-            </Button>
+            {finished || !stage ? (
+              <Button onClick={close}>Done</Button>
+            ) : step === 1 ? (
+              <>
+                <Button variant="outline" onClick={close}>{created.length ? "Finish" : "Cancel"}</Button>
+                <Button variant="outline" onClick={skip}>Skip stage</Button>
+                <Button onClick={useStage}>Use this stage <ChevronRightIcon /></Button>
+              </>
+            ) : step === 2 ? (
+              <>
+                <Button variant="outline" onClick={() => setStep(1)}>Back</Button>
+                <Button disabled={!sheetsReady} onClick={() => setStep(3)}>Next <ChevronRightIcon /></Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outline" disabled={create.isPending} onClick={() => setStep(2)}>Back</Button>
+                <Button disabled={!ready || create.isPending} onClick={() => create.mutate()}>
+                  {create.isPending ? <Spinner /> : null}
+                  Create RFI
+                </Button>
+              </>
+            )}
           </div>
         </DialogFooter>
         {create.error && (
@@ -1091,7 +1272,7 @@ function SetFindings({
             : d.candidates.length
               ? "Every finding has been decided."
               : d.reviews.some((r) => r.status === "planned")
-                ? "Not started yet. Open the full view to see the price and start it."
+                ? "Not started yet. Nothing is sent to the AI until you press Start."
                 : "No findings yet."}
         </p>
       ) : (
