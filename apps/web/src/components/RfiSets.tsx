@@ -492,6 +492,7 @@ function CreateRfiDialog({
   };
   const tooMany = chosen.length > RFI_SET_MAX_ELEMENTS;
   const sheetsReady = name.trim().length > 0 && chosenSheets.length > 0;
+  const stillProcessing = chosenSheets.filter((n) => sheets.find((x) => x.sheetNumber === n)?.processed === false);
   const ready = sheetsReady && chosen.length > 0 && !tooMany;
 
   return (
@@ -690,6 +691,12 @@ function CreateRfiDialog({
           </div>
         )}
 
+        {!finished && stage && step >= 2 && stillProcessing.length > 0 && (
+          <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
+            Still being processed: {stillProcessing.join(", ")}. You can create this RFI now; its price and Start
+            are ready once processing finishes (open the RFI and press See the price and start).
+          </div>
+        )}
         {!finished && stage && step >= 2 && chosenSheets.length > 0 && gaps.length > 0 && (
           <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
             <p className="font-medium">Missing from the sheets to read</p>

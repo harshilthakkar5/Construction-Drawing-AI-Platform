@@ -214,7 +214,9 @@ interface PageRow {
 /** Pages a review may use: live (not superseded), processed, in this
  * project, and not excluded from RFI analysis — which is how a historical RFI
  * stays out of every retrieval and image path. The ONE filter every scope
- * query goes through. */
+ * query goes through. "Processed" is the PAGE's full pass, not the document's
+ * status: a PDF stays "processing" while its other disciplines are read, and
+ * the client's RFI made mid-setup found none of its finished sheets. */
 async function analysablePages(projectId: string): Promise<PageRow[]> {
   return prisma.$queryRaw<PageRow[]>`
     SELECT p.id, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber",
@@ -224,9 +226,21 @@ async function analysablePages(projectId: string): Promise<PageRow[]> {
      WHERE d."projectId" = ${projectId}
        AND d."supersededAt" IS NULL
        AND d."includeInRfiAnalysis"
-       AND d.status = 'completed'
+       AND p."fullyProcessed"
      ORDER BY p."combinedPageNumber" NULLS LAST, p."pageNumber"`;
 }
+
+/** Sheet numbers of live pages whose full pass has not run yet: running now, or their discipline not chosen. */
+async function sheetsStillProcessing(projectId: string): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ sheetNumber: string }[]>`
+    SELECT DISTINCT p."sheetNumber" FROM pages p JOIN documents d ON d.id = p."documentId"
+     WHERE d."projectId" = ${projectId} AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
+       AND NOT p."fullyProcessed" AND p."sheetNumber" IS NOT NULL`;
+  return rows.map((r) => r.sheetNumber);
+}
+
+const PROCESSING_HINT =
+  "An RFI reads a sheet once its discipline has finished processing: Categories shows how far it has got, or has Process now if it was not chosen. Then open this RFI and press See the price and start.";
 
 const asPage = (row: PageRow): CandidatePage => ({
   pageId: row.id,
@@ -319,7 +333,7 @@ interface Target {
   element: string | null;
 }
 
-async function resolveTarget(target: RfiReviewTarget, all: PageRow[], excluded: Set<string>): Promise<Target> {
+async function resolveTarget(projectId: string, target: RfiReviewTarget, all: PageRow[], excluded: Set<string>): Promise<Target> {
   const notes: string[] = [];
   const ambiguous: string[] = [];
   const known = () => [...new Set(all.map((p) => p.sheetNumber).filter((s): s is string => !!s))];
@@ -378,6 +392,8 @@ async function resolveTarget(target: RfiReviewTarget, all: PageRow[], excluded: 
   for (const value of values) {
     const found = resolveSheet(value, all);
     if (!found.length) {
+      const waiting = (await sheetsStillProcessing(projectId)).filter((n) => normalizeSheet(n) === normalizeSheet(value));
+      if (waiting.length) throw new PlanError(`sheet ${waiting[0]} is not processed yet. ${PROCESSING_HINT}`, 409);
       const sheets = known();
       throw new PlanError(`no sheet "${value}" was found in this project's drawings`, 404, {
         value,
@@ -465,10 +481,10 @@ export async function planReview(
   const excluded = new Set(request.excludePageIds);
   const all = await analysablePages(projectId);
   if (!all.length) {
-    throw new PlanError("no processed drawings are available for RFI review in this project yet", 409);
+    throw new PlanError(`no sheet has finished processing yet. ${PROCESSING_HINT}`, 409);
   }
   const byId = new Map(all.map((p) => [p.id, p]));
-  const target = await resolveTarget(request.target, all, excluded);
+  const target = await resolveTarget(projectId, request.target, all, excluded);
   const notes = [...target.notes];
 
   const namedPages = [...target.sides.flatMap((s) => s.pages), ...target.elementPages];

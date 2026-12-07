@@ -2002,7 +2002,7 @@ def callouts_in_project(project_id: str, sheets: set[str]) -> tuple[dict, dict]:
             """SELECT p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber"
                  FROM pages p JOIN documents d ON d.id = p."documentId"
                 WHERE d."projectId" = %s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-                  AND d.status = 'completed' AND p.text ~* %s
+                  AND p."fullyProcessed" AND p.text ~* %s
                   AND NOT (COALESCE(p."sheetNumber", '') = ANY(%s::text[]))
                 ORDER BY p."combinedPageNumber" LIMIT %s""",
             (project_id, pattern, sorted(sheets), MAX_CALLOUT_PAGES),
@@ -4056,7 +4056,7 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
               JOIN pages p ON p.id = c."pageId"
               JOIN documents d ON d.id = p."documentId", q
              WHERE d."projectId" = %(project)s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-               AND d.status = 'completed' AND c.kind = 'text' AND NOT (c.id = ANY(%(exclude)s::text[]))
+               AND p."fullyProcessed" AND c.kind = 'text' AND NOT (c.id = ANY(%(exclude)s::text[]))
                AND (EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id AND ci.identifier = ANY(q.ids))
                     OR (q.tsq IS NOT NULL AND to_tsvector('english', c.text) @@ q.tsq))
              ORDER BY exact DESC, rank DESC, c.id
@@ -4094,7 +4094,7 @@ def project_sheets(project_id: str) -> dict[str, str]:
         rows = conn.execute(
             """SELECT DISTINCT p."sheetNumber" FROM pages p JOIN documents d ON d.id = p."documentId"
                 WHERE d."projectId" = %s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-                  AND d.status = 'completed' AND p."sheetNumber" IS NOT NULL""",
+                  AND p."sheetNumber" IS NOT NULL""",
             (project_id,),
         ).fetchall()
     return {rfi_checks.normalize(r[0]): r[0] for r in rows if rfi_checks.normalize(r[0])}
@@ -4109,7 +4109,7 @@ def sheet_chunks(project_id: str, sheet: str, exclude: set[str], limit: int = NA
             """SELECT c.id, c.text, c.bbox, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber"
                  FROM chunks c JOIN pages p ON p.id = c."pageId" JOIN documents d ON d.id = p."documentId"
                 WHERE d."projectId" = %s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-                  AND d.status = 'completed' AND c.kind = 'text' AND p."sheetNumber" = %s
+                  AND p."fullyProcessed" AND c.kind = 'text' AND p."sheetNumber" = %s
                   AND NOT (c.id = ANY(%s::text[]))
                 ORDER BY c."tokenCount" DESC, c.id LIMIT %s""",
             (project_id, sheet, sorted(exclude), limit),
