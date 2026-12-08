@@ -14,6 +14,7 @@ import gc
 import os
 import re
 import threading
+import time
 
 import config
 import logutil
@@ -176,6 +177,9 @@ def _local(stage: str) -> str:
 GOOGLE_URL = "https://vision.googleapis.com/v1/images:annotate"
 GOOGLE_MAX_B64 = 9_500_000      # Vision refuses a JSON request over 10 MB
 GOOGLE_MAX_PIXELS = 70_000_000  # ...and an image over 75 megapixels
+# Seconds before the 2nd and 3rd try. Retrying at once lost two pages to a ~25 s
+# network drop: both tries failed within the same second.
+GOOGLE_RETRY_WAITS = (5, 30)
 _google_noted: set = set()
 
 
@@ -211,8 +215,8 @@ def google_lines(pix) -> list[tuple[list, str, float]]:
     """Every line Google Cloud Vision (DOCUMENT_TEXT_DETECTION) reads in a
     Pixmap, as (four corner points in pixels, text, confidence) — the shape
     `image_lines` returns. One call is one billed unit. A line ends where Vision
-    marks a line break. Raises OcrError when nothing could be read; one retry
-    on a timeout, a rate limit or a server error."""
+    marks a line break. Raises OcrError when nothing could be read; a timeout,
+    a rate limit or a server error is tried again after GOOGLE_RETRY_WAITS."""
     import base64
 
     import httpx
@@ -221,7 +225,10 @@ def google_lines(pix) -> list[tuple[list, str, float]]:
                           "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
                           "imageContext": {"languageHints": ["en"]}}]}
     failure = ""
-    for attempt in (1, 2):
+    for wait in (0, *GOOGLE_RETRY_WAITS):
+        if wait:
+            log.info("%s; trying Google Vision again in %ds", failure, wait)
+            time.sleep(wait)
         try:
             r = httpx.post(GOOGLE_URL, json=body, headers={"X-Goog-Api-Key": config.GOOGLE_VISION_API_KEY},
                            timeout=180)
@@ -238,7 +245,7 @@ def google_lines(pix) -> list[tuple[list, str, float]]:
         if "error" in res:
             raise OcrError(f"Google Vision could not read the page: {res['error'].get('message', res['error'])}")
         return _google_as_lines(res)
-    raise OcrError(f"{failure}, twice")
+    raise OcrError(f"{failure}, {len(GOOGLE_RETRY_WAITS) + 1} times")
 
 
 def _google_as_lines(res: dict) -> list[tuple[list, str, float]]:

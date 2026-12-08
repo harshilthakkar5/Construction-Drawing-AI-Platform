@@ -2553,7 +2553,10 @@ page picture is SENT TO GOOGLE as one DOCUMENT_TEXT_DETECTION call, one billed u
 75 MP), no tiles and no glance; a "pictures" page is read whole too, since a per-region read would bill per
 region. Only PAGES go to Google — title blocks, grid labels and the glance stay on RapidOCR (`ocr._local`),
 since each is one small image and would be one billed call. Without the key the stage falls back to RapidOCR,
-said once. A refusal or a second timeout/5xx is an `OcrError` (the page stays unmarked), never an empty reading.
+said once. A refusal, or a timeout/5xx/unreachable on all 3 tries (`ocr.GOOGLE_RETRY_WAITS`: 5 s then 30 s — retrying at
+once lost pages 118-119 of a real upload to a ~25 s drop), is an `OcrError` (the page stays unmarked), never an empty
+reading; such a page is tried once more when the rest of its document is done (`processing._retry_failed_ocr`, which
+stops at the first page that fails again).
 Chunks keep `sourceModel = "ocr:paddleocr"` (what the checks and `replace_page_ocr` key on) with
 `sourceSettings.engine = "google"`. Measured earlier on UT Law S 129–131: 95–97% of words, against 92–97% local.
 An NVIDIA card runs PaddleOCR through `deploy/docker-compose.gpu.yml` (an add-on to the local file) and
