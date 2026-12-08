@@ -2547,6 +2547,15 @@ RapidOCR's "max" mode picks its OWN detection size (2000px for a 1600px tile) an
 a laptop at `OCR_DET_LIMIT=960` it did ~2.8x the detection work Paddle did and ran ~5.3 s an image against Paddle's
 ~2.7 s. `_child_main` now replaces its `get_preprocess` so both find text at `OCR_DET_LIMIT` (detection only; lines
 are still read from the full image). Same sheet here: 1600 = 1.22 s a tile, 267 confident lines; 960 = 0.45 s, 246.
+`google` (Google Cloud Vision, `GOOGLE_VISION_API_KEY`, off unless chosen) is the paid third engine: each
+page picture is SENT TO GOOGLE as one DOCUMENT_TEXT_DETECTION call, one billed unit (1,000 a month free, then
+~$1.50 per 1,000). `page_ocr._google_region` reads the whole page in one call at `OCR_DPI` (capped under Vision's
+75 MP), no tiles and no glance; a "pictures" page is read whole too, since a per-region read would bill per
+region. Only PAGES go to Google — title blocks, grid labels and the glance stay on RapidOCR (`ocr._local`),
+since each is one small image and would be one billed call. Without the key the stage falls back to RapidOCR,
+said once. A refusal or a second timeout/5xx is an `OcrError` (the page stays unmarked), never an empty reading.
+Chunks keep `sourceModel = "ocr:paddleocr"` (what the checks and `replace_page_ocr` key on) with
+`sourceSettings.engine = "google"`. Measured earlier on UT Law S 129–131: 95–97% of words, against 92–97% local.
 An NVIDIA card runs PaddleOCR through `deploy/docker-compose.gpu.yml` (an add-on to the local file) and
 `workers/Dockerfile.gpu`: `paddlepaddle-gpu` 2.6.2 from PyPI is built for CUDA 11.8 + cuDNN 8, so the image is
 `nvidia/cuda:11.8.0-cudnn8-runtime` (Python 3.10) with the bare `lib*.so` names linked. PaddleOCR picks the card

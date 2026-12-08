@@ -72,8 +72,8 @@ OCR_ENABLED = os.environ.get("OCR_ENABLED", "true").lower() != "false"
 
 def _ocr_engine(name: str, default: str) -> str:
     value = (os.environ.get(name) or "").strip().lower() or default
-    if value not in ("paddle", "rapid", "off"):
-        raise ValueError(f"{name}={value!r}: use paddle, rapid or off")
+    if value not in ("paddle", "rapid", "google", "off"):
+        raise ValueError(f"{name}={value!r}: use paddle, rapid, google or off")
     return value
 
 
@@ -88,6 +88,12 @@ def _ocr_engine(name: str, default: str) -> str:
 OCR_ENGINE = _ocr_engine("OCR_ENGINE", "rapid")
 OCR_ENGINE_UPLOAD = _ocr_engine("OCR_ENGINE_UPLOAD", OCR_ENGINE)
 OCR_ENGINE_RFI = _ocr_engine("OCR_ENGINE_RFI", OCR_ENGINE)
+# google = Google Cloud Vision, a paid service (first 1,000 pages a month free,
+# then about $1.50 per 1,000). It reads each PAGE in one call; small images
+# (title blocks, grid labels) stay on RapidOCR. The page picture is SENT TO
+# GOOGLE, so it is off unless chosen, and without this key the stage falls back
+# to RapidOCR.
+GOOGLE_VISION_API_KEY = os.environ.get("GOOGLE_VISION_API_KEY", "").strip()
 # RapidOCR's English recognition model. The model bundled with RapidOCR is the
 # Chinese+English one, which drops the spaces between words at CAD text sizes
 # ("RTU-3 80 MBH" read as "RTU-380MBH"), so RapidOCR does not run without this.

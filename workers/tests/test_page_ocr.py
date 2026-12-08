@@ -285,3 +285,55 @@ def test_only_the_tiles_near_what_the_glance_finds_are_read_in_full(engine, monk
     assert line.rect == pytest.approx((1346, 1000, 1376, 1012), abs=1.5)
     every = len(list(real_tiles(fitz.Rect(50, 50, 1550, 1150), page_ocr.OCR_DPI / 72)))
     assert 0 < len(full_reads) < every / 2
+
+
+@pytest.fixture
+def google(monkeypatch):
+    """Pages read by Google Vision; the stand-in finds boxes like `engine`, and
+    the local engine must never be asked for a page."""
+    import config
+
+    calls = []
+    monkeypatch.setattr(config, "OCR_ENGINE_UPLOAD", "google")
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "test-key")
+    monkeypatch.setattr(ocr, "google_lines", lambda pix: calls.append(pix.irect) or _boxes_engine(pix))
+    monkeypatch.setattr(ocr, "image_lines", lambda *a, **k: pytest.fail("a page went to the local engine"))
+    monkeypatch.setattr(ocr, "image_boxes", lambda *a, **k: pytest.fail("a page was glanced at locally"))
+    return calls
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_google_reads_a_page_in_one_call_and_lines_land_where_drawn(google, rotation):
+    doc, page = _sheet(rotation, boxes=((100, 100, 160, 112), (900, 600, 1000, 640)), size=(3000, 2000))
+    result = page_ocr.read(page)
+    assert len(google) == 1  # one billed unit, however many tiles the local engine would cut
+    assert result.engine == "google"
+    got = sorted(l.rect for l in result.lines)
+    assert len(got) == 2
+    for rect, want in zip(got, [(100, 100, 160, 112), (900, 600, 1000, 640)]):
+        assert rect == pytest.approx(want, abs=1.5)
+
+
+def test_google_reads_a_sheet_of_pictures_whole_not_per_picture(google):
+    _, page = _picture_page(printed=True)
+    page.insert_image(fitz.Rect(600, 400, 900, 600), pixmap=fitz.Pixmap(page.get_pixmap(clip=fitz.Rect(100, 100, 400, 300)), 0))
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and len(google) == 1
+    assert page_ocr.to_chunks(result, page)[0].source_settings["engine"] == "google"
+
+
+def test_google_without_a_key_falls_back_to_the_local_engine(monkeypatch, engine):
+    import config
+
+    monkeypatch.setattr(config, "OCR_ENGINE_UPLOAD", "google")
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "")
+    monkeypatch.setattr(ocr, "google_lines", lambda pix: pytest.fail("Google was called without a key"))
+    doc, page = _sheet()
+    result = page_ocr.read(page)
+    assert len(result.lines) == 1 and result.engine != "google"
+
+
+def test_google_is_not_called_for_a_sheet_whose_pictures_are_blank(google):
+    _, page = _picture_page(printed=False)
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == [] and google == []

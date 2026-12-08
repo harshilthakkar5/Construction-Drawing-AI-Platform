@@ -2,7 +2,9 @@
 
 `OCR_ENGINE_UPLOAD` reads documents and title blocks as they are processed,
 `OCR_ENGINE_RFI` reads for the RFI scan, reviews and grid labels: each is
-paddle | rapid | off. RapidOCR runs the same PP-OCR models on ONNX Runtime.
+paddle | rapid | google | off. RapidOCR runs the same PP-OCR models on ONNX Runtime.
+google (Google Cloud Vision, paid) reads whole PAGES only (`google_lines`, called
+by page_ocr); every image-level call below stays on RapidOCR (`_local`).
 Either is an optional dependency; if it isn't installed (or OCR_ENABLED=false),
 pages without a text layer keep empty text and a warning is logged instead of
 failing the whole document.
@@ -160,8 +162,114 @@ def _free_engine(kind: str | None = None) -> None:
 
 
 def engine_for(stage: str) -> str:
-    """paddle | rapid | off for a stage: "rfi", or anything else for upload."""
+    """paddle | rapid | google | off for a stage: "rfi", or anything else for upload."""
     return config.OCR_ENGINE_RFI if stage == "rfi" else config.OCR_ENGINE_UPLOAD
+
+
+def _local(stage: str) -> str:
+    """The engine image-level calls use: a title block or a grid label is one
+    small image each, and would be one billed Google call each."""
+    kind = engine_for(stage)
+    return "rapid" if kind == "google" else kind
+
+
+GOOGLE_URL = "https://vision.googleapis.com/v1/images:annotate"
+GOOGLE_MAX_B64 = 9_500_000      # Vision refuses a JSON request over 10 MB
+GOOGLE_MAX_PIXELS = 70_000_000  # ...and an image over 75 megapixels
+_google_noted: set = set()
+
+
+def google_ready(stage: str = "upload") -> bool:
+    """Whether this stage reads pages with Google Cloud Vision. A stage set to
+    google without GOOGLE_VISION_API_KEY falls back to RapidOCR, said once."""
+    if not config.OCR_ENABLED or engine_for(stage) != "google":
+        return False
+    note = "missing" if not config.GOOGLE_VISION_API_KEY else "ready"
+    if (stage, note) not in _google_noted:
+        _google_noted.add((stage, note))
+        if note == "missing":
+            log.warning("OCR (%s): Google Cloud Vision is chosen but GOOGLE_VISION_API_KEY is not set; "
+                        "reading pages with RapidOCR instead", stage)
+        else:
+            log.info("OCR (%s): pages are read by Google Cloud Vision — each page picture is sent to Google, "
+                     "one billed unit a page (first 1,000 a month free, then about $1.50 per 1,000)", stage)
+    return note == "ready"
+
+
+def _google_jpeg(pix) -> bytes:
+    import fitz
+
+    gray = fitz.Pixmap(fitz.csGRAY, pix)
+    for quality in (90, 80, 70, 60):
+        data = gray.tobytes("jpeg", jpg_quality=quality)
+        if len(data) * 4 / 3 < GOOGLE_MAX_B64:
+            return data
+    raise OcrError("the page picture is too large for one Google Vision request even at JPEG quality 60")
+
+
+def google_lines(pix) -> list[tuple[list, str, float]]:
+    """Every line Google Cloud Vision (DOCUMENT_TEXT_DETECTION) reads in a
+    Pixmap, as (four corner points in pixels, text, confidence) — the shape
+    `image_lines` returns. One call is one billed unit. A line ends where Vision
+    marks a line break. Raises OcrError when nothing could be read; one retry
+    on a timeout, a rate limit or a server error."""
+    import base64
+
+    import httpx
+
+    body = {"requests": [{"image": {"content": base64.b64encode(_google_jpeg(pix)).decode()},
+                          "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
+                          "imageContext": {"languageHints": ["en"]}}]}
+    failure = ""
+    for attempt in (1, 2):
+        try:
+            r = httpx.post(GOOGLE_URL, json=body, headers={"X-Goog-Api-Key": config.GOOGLE_VISION_API_KEY},
+                           timeout=180)
+        except httpx.HTTPError as exc:
+            failure = f"Google Vision could not be reached ({type(exc).__name__})"
+            continue
+        if r.status_code == 429 or r.status_code >= 500:
+            failure = f"Google Vision answered {r.status_code}"
+            continue
+        if r.status_code != 200:
+            # The body says why (bad key, API not enabled, billing off); it never echoes the key.
+            raise OcrError(f"Google Vision answered {r.status_code}: {r.text[:300]}")
+        res = (r.json().get("responses") or [{}])[0]
+        if "error" in res:
+            raise OcrError(f"Google Vision could not read the page: {res['error'].get('message', res['error'])}")
+        return _google_as_lines(res)
+    raise OcrError(f"{failure}, twice")
+
+
+def _google_as_lines(res: dict) -> list[tuple[list, str, float]]:
+    """A Vision response's words joined into lines. Pure."""
+    out = []
+    for page in (res.get("fullTextAnnotation") or {}).get("pages", []):
+        for block in page.get("blocks", []):
+            for para in block.get("paragraphs", []):
+                words, text, confs = [], "", []
+
+                def flush():
+                    nonlocal words, text, confs
+                    if words and text.strip():
+                        xs = [v.get("x", 0) for w in words for v in w["boundingBox"]["vertices"]]
+                        ys = [v.get("y", 0) for w in words for v in w["boundingBox"]["vertices"]]
+                        quad = [[min(xs), min(ys)], [max(xs), min(ys)], [max(xs), max(ys)], [min(xs), max(ys)]]
+                        out.append((quad, zeros_for_os(text.strip()), sum(confs) / len(confs)))
+                    words, text, confs = [], "", []
+
+                for w in para.get("words", []):
+                    words.append(w)
+                    confs.append(float(w.get("confidence", 0.0)))
+                    for sym in w.get("symbols", []):
+                        text += sym.get("text", "")
+                        brk = ((sym.get("property") or {}).get("detectedBreak") or {}).get("type")
+                        if brk in ("SPACE", "SURE_SPACE"):
+                            text += " "
+                        elif brk in ("EOL_SURE_SPACE", "LINE_BREAK", "HYPHEN"):
+                            flush()
+                flush()
+    return out
 
 
 def _boxes_as_paddle(boxes) -> list:
@@ -474,7 +582,7 @@ def image_boxes(pix, pad_to: int | None = None, stage: str = "upload") -> list[l
     page full of text, since nothing is recognised."""
     if not available(stage):
         return []
-    return [item[0] for block in _predict(_as_image(pix, pad_to), engine_for(stage), detect=True) or []
+    return [item[0] for block in _predict(_as_image(pix, pad_to), _local(stage), detect=True) or []
             for item in block or []]
 
 
@@ -501,7 +609,7 @@ def ocr_png_bytes(png: bytes, stage: str = "upload") -> str:
     img = cv2.imdecode(np.frombuffer(png, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         return ""
-    result = _predict(img, engine_for(stage))
+    result = _predict(img, _local(stage))
     lines: list[str] = []
     for block in result or []:
         for item in block or []:
@@ -528,8 +636,10 @@ def zeros_for_os(text: str) -> str:
 def available(stage: str = "upload") -> bool:
     """Whether OCR can run for this stage (loads its engine on first call).
     False when the stage's engine is "off", and once OCR has been stopped in
-    this worker (`halted`)."""
-    kind = engine_for(stage)
+    this worker (`halted`) — unless the stage reads pages with Google."""
+    if google_ready(stage):
+        return True
+    kind = _local(stage)
     with _lock:
         return kind != "off" and _halted is None and _get_engine(kind) is not None
 
@@ -546,7 +656,7 @@ def image_lines(pix, pad_to: int | None = None, stage: str = "upload") -> list[t
     if not available(stage):
         return []
     out = []
-    for block in _predict(_as_image(pix, pad_to), engine_for(stage)) or []:
+    for block in _predict(_as_image(pix, pad_to), _local(stage)) or []:
         for item in block or []:
             if len(item) >= 2 and item[1]:
                 out.append((item[0], zeros_for_os(str(item[1][0])), float(item[1][1])))

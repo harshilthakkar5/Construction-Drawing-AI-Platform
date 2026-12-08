@@ -106,12 +106,14 @@ class PageOcr:
     lines: list[OcrLine] = field(default_factory=list)
     pictures: list[Picture] = field(default_factory=list)
     ran: bool = False  # False: no engine — nothing was read, which is not "nothing there"
+    engine: str = ""  # "google" when Google Cloud Vision read it, else the local engine
 
     def as_json(self) -> dict:
         return {
             "version": OCR_VERSION,
             "reason": self.reason,
             "ran": self.ran,
+            "engine": self.engine,
             "lines": [{"t": l.text, "c": round(l.confidence, 3), "b": [round(v, 1) for v in l.rect]} for l in self.lines],
             "pictures": [
                 {**{k: v for k, v in asdict(p).items() if k != "rect"}, "b": [round(v, 1) for v in p.rect],
@@ -237,15 +239,20 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
     layer does not already hold. With no OCR engine installed, `ran` is False
     and nothing is claimed about the page."""
     result = PageOcr(reason=None, pictures=pictures(page))
-    if not ocr.available(stage):
+    google = ocr.google_ready(stage)
+    if not google and not ocr.available(stage):
         return result
     result.ran = True
+    result.engine = "google" if google else ocr._local(stage)
     zoom = OCR_DPI / 72
     derotate = page.derotation_matrix
     raw: list[OcrLine] = []
     regions = [page.rect] if clips is None else clips
     layer = _shown_words(page) if clips is not None else []
     for region in regions:
+        if google:
+            raw += _google_region(page, region)
+            continue
         found = _glance(page, region, layer, stage) if clips is not None else None
         for clip, core in tiles(region, zoom):
             if found is not None and not any(f.intersects(core) for f in found):
@@ -281,6 +288,25 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
         kept.append(line)
     result.lines = _dedupe(kept)
     return result
+
+
+def _google_region(page, region: fitz.Rect) -> list[OcrLine]:
+    """`region` (display space) read by Google Cloud Vision in ONE call — one
+    billed unit — at OCR_DPI, or less where the picture would pass Vision's
+    pixel limit. Whole, so no tile seams and no glance."""
+    zoom = min(OCR_DPI / 72, math.sqrt(ocr.GOOGLE_MAX_PIXELS / max(1.0, region.width * region.height)))
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=region, colorspace=fitz.csRGB, alpha=False)
+    if pix.width < 8 or pix.height < 8 or _blank(pix):
+        return []
+    out = []
+    for quad, text, conf in ocr.google_lines(pix):
+        xs = [region.x0 + p[0] / zoom for p in quad]
+        ys = [region.y0 + p[1] / zoom for p in quad]
+        r = fitz.Rect(min(xs), min(ys), max(xs), max(ys)) * page.derotation_matrix
+        r.normalize()
+        if text.strip():
+            out.append(OcrLine(text.strip(), float(conf), tuple(r)))
+    return out
 
 
 def _shown_words(page) -> list[fitz.Rect]:
@@ -357,7 +383,8 @@ def to_chunks(result: PageOcr, page) -> list[chunker.Chunk]:
         return []
     blocks = [(*l.rect, l.text, i, 0) for i, l in enumerate(result.lines)]
     out = chunker.chunk_page(blocks, page_width=page.rect.width, page_height=page.rect.height)
-    settings = {"ocrVersion": OCR_VERSION, "dpi": OCR_DPI, "minConfidence": MIN_CONFIDENCE, "reason": result.reason}
+    settings = {"ocrVersion": OCR_VERSION, "dpi": OCR_DPI, "minConfidence": MIN_CONFIDENCE, "reason": result.reason,
+                "engine": result.engine}
     for c in out:
         c.source_model = SOURCE_MODEL
         c.source_settings = settings
@@ -383,7 +410,9 @@ def read_page(page, stage: str = "upload") -> PageOcr:
             r = r * to_display
             r.normalize()
             clips.append(r & page.rect)
-        result = read(page, merge_touching(clips), stage)
+        # Google bills per call: the whole page is ONE call, and only when a picture is worth reading.
+        whole = ocr.google_ready(stage) and clips
+        result = read(page, stage=stage) if whole else read(page, merge_touching(clips), stage)
     else:
         result = read(page, stage=stage)
     result.reason = reason
