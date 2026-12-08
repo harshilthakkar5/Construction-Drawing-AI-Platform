@@ -102,11 +102,13 @@ def _process_page(
     spend: "DocumentSpend | None" = None,
     quick: bool = True,
     full: bool = True,
+    ocr_failed: list | None = None,
 ) -> bool:
     """One page. The QUICK pass (picture, thumbnail, text layer) makes it
     viewable and lets the title block be read; the FULL pass (OCR, chunks, grid
     marks, vision) makes it searchable, and runs only for a discipline someone
-    chose to process. Returns True when the page needed OCR."""
+    chose to process. Returns True when the page needed OCR; a page whose OCR
+    failed is appended to `ocr_failed`."""
     page_number = index + 1
     page = pdf.load_page(index)
     # A reviewer's markup is not the drawing: a stamp's words come back from
@@ -135,6 +137,8 @@ def _process_page(
         # (ran=False), so the next RFI scan reads it on a working engine.
         log.warning("page %d: OCR failed (%s); page kept without OCR text", page_number, exc)
         reading = page_ocr.PageOcr(reason="ocr failed")
+        if ocr_failed is not None:
+            ocr_failed.append(index)
     used_ocr = bool(reading.reason) and reading.ran
     if not text and reading.lines:
         # A page with no text layer: what OCR read becomes its text.
@@ -420,6 +424,7 @@ def _extract_pages(
     # extracted and committed. On Linux the same leak is silent, which is why
     # it survived: an unlinked open file is legal there.
     opened: list = []
+    failed: list[int] = []  # pages whose OCR failed (list.append is thread-safe)
 
     def handle(index: int) -> None:
         pdf = getattr(local, "pdf", None)
@@ -430,7 +435,7 @@ def _extract_pages(
         quick, full, discipline = (modes or {}).get(index, (True, True, None))
         # The vision pass is billed to the discipline it was run for.
         with usage.tagged(None, process_stage(discipline)):
-            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full)
+            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full, failed)
         with lock:
             counters["processed"] += 1
             if used_ocr:
@@ -470,6 +475,9 @@ def _extract_pages(
                     page_count,
                 )
                 raise
+        if failed:
+            _retry_failed_ocr(project_id, document_id, pdf_path, sorted(failed), offset, spend, modes,
+                              counters, opened, doc_tag)
     finally:
         # After the pool has drained, so no thread is mid-page. On the failure
         # path too: the caller is about to remove the temp directory either way,
@@ -481,6 +489,32 @@ def _extract_pages(
             except Exception:  # noqa: BLE001 - closing must never mask the real error
                 pass
     return counters["processed"], counters["ocr"]
+
+
+def _retry_failed_ocr(project_id, document_id, pdf_path, indices, offset, spend, modes,
+                      counters, opened, doc_tag) -> None:
+    """One more try for each page whose OCR failed, once the rest of the
+    document is done: an outage longer than Google's own retries otherwise left
+    the page without OCR text for good, since nothing reads it again. A page
+    that fails again means the outage is still on, so the rest are not tried."""
+    log.info("[doc %s] stage 2/6 extract: trying OCR again on %d page(s): %s", doc_tag, len(indices),
+             ", ".join(str(i + 1) for i in indices))
+    pdf = fitz.open(pdf_path)
+    opened.append(pdf)
+    for n, index in enumerate(indices):
+        again: list[int] = []
+        discipline = (modes or {}).get(index, (True, True, None))[2]
+        # shortcut: redoes the whole full pass, so a page with VLM_ENABLED is described
+        # (and billed) twice; split OCR out of _process_page if that ever matters.
+        with usage.tagged(None, process_stage(discipline)):
+            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, False, True, again)
+        if again:
+            left = indices[n:]
+            log.warning("[doc %s] stage 2/6 extract: OCR failed again; %d page(s) kept without OCR text: %s",
+                        doc_tag, len(left), ", ".join(str(i + 1) for i in left))
+            return
+        counters["ocr"] += used_ocr
+        log.info("[doc %s] page %d: OCR read on the second try", doc_tag, index + 1)
 
 
 def process_document(project_id: str, document_id: str, spaces_key: str) -> dict:
@@ -564,10 +598,9 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
         log.info("[doc %s] stage 1-2/6: no page needs work — skipping the download", doc_tag)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            pdf_path = os.path.join(tmp, "original.pdf")
             log.info("[doc %s] stage 1/6 download: %s", doc_tag, spaces_key)
             try:
-                storage.download_to_file(spaces_key, pdf_path)
+                pdf_path = storage.local_pdf(document_id, spaces_key)
             except Exception:
                 log.exception("[doc %s] stage 1/6 download FAILED for %s", doc_tag, spaces_key)
                 raise

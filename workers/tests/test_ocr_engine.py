@@ -633,9 +633,40 @@ def test_google_retries_a_server_error_once_then_reads(monkeypatch):
     replies = [_Reply(503), _Reply(200, {"responses": [{"fullTextAnnotation": {"pages": []}}]})]
     sent = []
     monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "test-key")
+    monkeypatch.setattr(ocr.time, "sleep", lambda s: None)
     monkeypatch.setattr(httpx, "post", lambda url, **kw: sent.append(kw["headers"]) or replies.pop(0))
     assert ocr.google_lines(_page_pix()) == []
     assert len(sent) == 2 and sent[0]["X-Goog-Api-Key"] == "test-key"
+
+
+def test_google_waits_out_a_network_drop_before_giving_up(monkeypatch):
+    """Retrying at once lost two pages to a ~25 s drop: both tries failed in the
+    same second. It now waits 5 s, then 30 s, and gives up after 3 tries."""
+    import httpx
+
+    waits, tries = [], []
+
+    def drop(url, **kw):
+        tries.append(1)
+        raise httpx.ConnectError("no route")
+
+    monkeypatch.setattr(ocr.time, "sleep", waits.append)
+    monkeypatch.setattr(httpx, "post", drop)
+    with pytest.raises(ocr.OcrError, match="could not be reached .ConnectError., 3 times"):
+        ocr.google_lines(_page_pix())
+    assert len(tries) == 3 and waits == [5, 30]
+
+    # Back on the third try: read, no error.
+    replies = [httpx.ConnectError("x"), httpx.ConnectError("x"), _Reply(200, {"responses": [{}]})]
+
+    def flaky(url, **kw):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(httpx, "post", flaky)
+    assert ocr.google_lines(_page_pix()) == []
 
 
 def test_google_refusal_is_an_ocr_error_not_an_empty_reading(monkeypatch):
@@ -644,8 +675,9 @@ def test_google_refusal_is_an_ocr_error_not_an_empty_reading(monkeypatch):
     monkeypatch.setattr(httpx, "post", lambda url, **kw: _Reply(403, text="API key not valid"))
     with pytest.raises(ocr.OcrError, match="403"):
         ocr.google_lines(_page_pix())
+    monkeypatch.setattr(ocr.time, "sleep", lambda s: None)
     monkeypatch.setattr(httpx, "post", lambda url, **kw: _Reply(503))
-    with pytest.raises(ocr.OcrError, match="twice"):
+    with pytest.raises(ocr.OcrError, match="3 times"):
         ocr.google_lines(_page_pix())
 
 
@@ -656,3 +688,15 @@ def test_google_stage_keeps_small_images_on_rapidocr(monkeypatch):
     assert ocr.google_ready("rfi") is False
     monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "k")
     assert ocr.google_ready("rfi") is True
+
+
+def test_google_gets_a_lossless_png_and_jpeg_only_when_the_png_is_too_big(monkeypatch):
+    import fitz
+
+    import os
+
+    pix = fitz.Pixmap(fitz.csGRAY, 400, 300, os.urandom(400 * 300), False)  # noise: a PNG cannot pack it
+    png = ocr._google_image(pix)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    monkeypatch.setattr(ocr, "GOOGLE_MAX_B64", len(png))  # the PNG no longer fits; a JPEG does
+    assert ocr._google_image(pix)[:2] == b"\xff\xd8"

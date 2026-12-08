@@ -77,9 +77,8 @@ def _scrape_pages(project_id: str, box: region_mod.Region, version: int, pending
     for document_id, pages in by_document.items():
         spaces_key = pages[0]["spaces_key"]
         with tempfile.TemporaryDirectory() as tmp:
-            pdf_path = os.path.join(tmp, "original.pdf")
             try:
-                storage.download_to_file(spaces_key, pdf_path)
+                pdf_path = storage.local_pdf(document_id, spaces_key)
             except Exception:
                 log.exception(
                     "stage 1/5 scrape: download FAILED for document %s (%s)",
@@ -266,9 +265,8 @@ def preview(project_id: str, box: dict, sample_size: int = 5) -> dict:
 
     for document_id, pages in by_document.items():
         with tempfile.TemporaryDirectory() as tmp:
-            pdf_path = os.path.join(tmp, "original.pdf")
             try:
-                storage.download_to_file(pages[0]["spaces_key"], pdf_path)
+                pdf_path = storage.local_pdf(document_id, pages[0]["spaces_key"])
             except Exception as exc:
                 log.warning("preview: could not download %s: %s", document_id[:8], exc)
                 continue

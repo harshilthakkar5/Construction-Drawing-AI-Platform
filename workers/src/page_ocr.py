@@ -295,7 +295,8 @@ def _google_region(page, region: fitz.Rect) -> list[OcrLine]:
     billed unit — at OCR_DPI, or less where the picture would pass Vision's
     pixel limit. Whole, so no tile seams and no glance."""
     zoom = min(OCR_DPI / 72, math.sqrt(ocr.GOOGLE_MAX_PIXELS / max(1.0, region.width * region.height)))
-    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=region, colorspace=fitz.csRGB, alpha=False)
+    # Gray from the start: Vision is sent a grayscale picture anyway, and a third the bytes renders faster.
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=region, colorspace=fitz.csGRAY, alpha=False)
     if pix.width < 8 or pix.height < 8 or _blank(pix):
         return []
     out = []
@@ -400,8 +401,11 @@ def read_page(page, stage: str = "upload") -> PageOcr:
     if reason == "pictures on the sheet":
         to_display = page.rotation_matrix  # unrotated -> display
         words = [fitz.Rect(w[:4]) for w in page.get_text("words")]
+        google = ocr.google_ready(stage)
         clips = []
         for info in page.get_image_info(xrefs=True):
+            if google and clips:
+                break  # Google reads the whole page once any picture is worth it: decoding the rest (UT Law tiles 88) is wasted
             r = fitz.Rect(info["bbox"])
             if min(r.width, r.height) < PICTURE_MIN_PT or not info.get("width"):
                 continue
@@ -411,7 +415,7 @@ def read_page(page, stage: str = "upload") -> PageOcr:
             r.normalize()
             clips.append(r & page.rect)
         # Google bills per call: the whole page is ONE call, and only when a picture is worth reading.
-        whole = ocr.google_ready(stage) and clips
+        whole = google and clips
         result = read(page, stage=stage) if whole else read(page, merge_touching(clips), stage)
     else:
         result = read(page, stage=stage)

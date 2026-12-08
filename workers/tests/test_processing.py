@@ -118,6 +118,42 @@ class TestParallelExtraction:
         assert processed == 5
 
 
+class TestOcrRetryAtTheEnd:
+    """A page whose OCR failed is tried once more after the rest of the document;
+    before, nothing ever read it again and it stayed without OCR text."""
+
+    def _read(self, processing, monkeypatch, fails):
+        calls, marked = [], []
+
+        def read_page(page, stage):
+            n = page.number + 1
+            calls.append(n)
+            if fails(n, calls.count(n)):
+                raise processing.ocr.OcrError("Google Vision could not be reached (ConnectError), 3 times")
+            return processing.page_ocr.PageOcr(reason=None)
+
+        monkeypatch.setattr(processing.page_ocr, "read_page", read_page)
+        monkeypatch.setattr(processing.db, "set_page_ocr", lambda doc, n, *a: marked.append(n))
+        return calls, marked
+
+    def test_a_page_that_failed_is_read_on_the_second_try(self, processing, pdf_path, monkeypatch):
+        calls, marked = self._read(processing, monkeypatch, lambda n, tries: n == 4 and tries == 1)
+        processing._extract_pages("p", "d", pdf_path, list(range(6)), 0, 6, "test", processing.DocumentSpend())
+        assert calls.count(4) == 2
+        assert sorted(marked) == [1, 2, 3, 4, 5, 6]
+
+    def test_a_second_failure_stops_the_retries(self, processing, pdf_path, monkeypatch):
+        """Still failing means the outage is still on: page 6 is not tried again,
+        and neither page is marked read, so a later scan can read it."""
+        calls, marked = self._read(processing, monkeypatch, lambda n, tries: n in (4, 6))
+        processed, _ = processing._extract_pages(
+            "p", "d", pdf_path, list(range(6)), 0, 6, "test", processing.DocumentSpend()
+        )
+        assert processed == 6
+        assert calls.count(4) == 2 and calls.count(6) == 1
+        assert sorted(marked) == [1, 2, 3, 5]
+
+
 class TestFailureContract:
     def test_a_failing_page_raises_so_bullmq_retries(
         self, processing, pdf_path, monkeypatch
