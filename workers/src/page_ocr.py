@@ -56,6 +56,8 @@ SOURCE_MODEL = "ocr:paddleocr"
 OCR_DPI = 200          # 8pt CAD text is ~22px tall: PaddleOCR's comfortable range
 TILE_PX = 1600         # also the detector's side limit (ocr._get_engine)
 OVERLAP = 0.25         # of a tile: a line up to ~144pt long is whole in one tile
+GLANCE_DPI = 120       # a picture is first looked over at this, its own words blanked (_glance)
+GLANCE_MARGIN_PT = 20  # a full-resolution tile is read only within this of something the glance found
 MIN_CONFIDENCE = 0.85  # below this, a line is more often a misread than a reading
 PICTURE_MIN_PT = 144   # a picture under 2in on a side is a logo or a stamp
 TOUCH_PT = 2           # pictures this close are one image cut into tiles (merge_touching)
@@ -242,8 +244,12 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
     derotate = page.derotation_matrix
     raw: list[OcrLine] = []
     regions = [page.rect] if clips is None else clips
+    layer = _shown_words(page) if clips is not None else []
     for region in regions:
+        found = _glance(page, region, layer, stage) if clips is not None else None
         for clip, core in tiles(region, zoom):
+            if found is not None and not any(f.intersects(core) for f in found):
+                continue
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csRGB, alpha=False)
             if pix.width < 8 or pix.height < 8 or _blank(pix):
                 continue
@@ -275,6 +281,43 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
         kept.append(line)
     result.lines = _dedupe(kept)
     return result
+
+
+def _shown_words(page) -> list[fitz.Rect]:
+    """The text layer's words in DISPLAY space, where tiles are cut."""
+    out = []
+    for w in page.get_text("words"):
+        r = fitz.Rect(w[:4]) * page.rotation_matrix
+        r.normalize()
+        out.append(r)
+    return out
+
+
+def _glance(page, region: fitz.Rect, words: list[fitz.Rect], stage: str) -> list[fitz.Rect]:
+    """Where a picture region may hold text the text layer lacks: the region
+    read at GLANCE_DPI with the text layer's words painted out, as display rects
+    padded by GLANCE_MARGIN_PT. Only full-resolution tiles touching one are read.
+    A sheet whose pictures are linework (a 3D view, a reinforcing plan whose
+    labels are all text) then costs a glance instead of ~20 tiles: UT Law S
+    sheets with nothing to read went 14-43 s -> 5-14 s; all 152 UT Law S sheets
+    37.5 -> 24 min. Detection only: a glance that also read was slower than none
+    on text-dense sheets. 100 DPI missed a sideways 8pt line; 120 finds it."""
+    zoom = GLANCE_DPI / 72
+    out = []
+    for clip, _core in tiles(region, zoom):
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csRGB, alpha=False)
+        for w in words:  # pixmap coordinates are the page's at this zoom
+            r = fitz.IRect(int(w.x0 * zoom) - 1, int(w.y0 * zoom) - 1, int(w.x1 * zoom) + 2, int(w.y1 * zoom) + 2) & pix.irect
+            if not r.is_empty:
+                pix.set_rect(r, (255, 255, 255))
+        if pix.width < 8 or pix.height < 8 or _blank(pix):
+            continue
+        for quad in ocr.image_boxes(pix, pad_to=TILE_PX, stage=stage):
+            xs = [clip.x0 + p[0] / zoom for p in quad]
+            ys = [clip.y0 + p[1] / zoom for p in quad]
+            m = GLANCE_MARGIN_PT
+            out.append(fitz.Rect(min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m))
+    return out
 
 
 def _centre_in(rect: tuple, area: tuple) -> bool:

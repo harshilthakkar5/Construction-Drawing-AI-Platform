@@ -311,7 +311,9 @@ class PaddleOCR:
             raise RuntimeError("model download dropped")
         self.mkldnn = kwargs.get("enable_mkldnn")
 
-    def ocr(self, img, cls=True):
+    def ocr(self, img, cls=True, det=True, rec=True):
+        if not rec:  # detection only: boxes, no text
+            return [[[[0, 0], [2, 0], [2, 2], [0, 2]]]]
         if img.shape[0] == 13:  # the process dies, as the OS ends one out of memory
             os._exit(9)
         if img.shape[0] == 7:
@@ -378,7 +380,9 @@ class RapidOCR:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
-    def __call__(self, img):
+    def __call__(self, img, use_cls=None, use_rec=None):
+        if use_rec is False:  # detection only: boxes, no text
+            return [[[0, 0], [2, 0], [2, 2], [0, 2]]], [0.1]
         if img.shape[0] == 5:
             return None, None  # nothing found
         return [[[[0, 0], [1, 0], [1, 1], [0, 1]], "RTU-3", 0.97]], [0.1]
@@ -443,6 +447,17 @@ def test_the_rapid_engine_runs_in_its_own_process(tmp_path, monkeypatch):
         [[(quad, (text, conf))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8))
         assert text == "RTU-3" and conf == 0.97 and quad[2] == [1, 1]
         assert engine.ocr(np.zeros((5, 20, 3), dtype=np.uint8)) == [[]]
+        [[(quad, (text, _))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8), cls=False, rec=False)
+        assert quad[2] == [2, 2] and text == ""  # detection only, in the same shape
+    finally:
+        engine.close()
+
+
+def test_paddle_detection_only_comes_back_in_the_reading_shape(fake_paddle):
+    engine = ocr._ProcessEngine(960)
+    try:
+        [[(quad, (text, _))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8), cls=False, rec=False)
+        assert quad[2] == [2, 2] and text == ""
     finally:
         engine.close()
 
@@ -512,6 +527,27 @@ def test_real_rapidocr_keeps_the_spaces_between_words():
     _real_engine_or_skip("rapid")
     exact = _exact_lines("rapid", sizes=(8, 10))
     assert exact == {8: len(CAD_LINES), 10: len(CAD_LINES)}
+
+
+def test_real_rapidocr_finds_text_without_reading_it(monkeypatch):
+    """The glance (page_ocr._glance) asks only WHERE text is: every CAD line
+    is found as a box, and a blank image gives none."""
+    import fitz
+
+    _real_engine_or_skip("rapid")
+    monkeypatch.setattr(ocr, "engine_for", lambda stage="upload": "rapid")
+    monkeypatch.setattr(ocr, "available", lambda stage="upload": True)
+    page = fitz.open().new_page(width=520, height=40 + 40 * len(CAD_LINES))
+    for i, text in enumerate(CAD_LINES):
+        page.insert_text((30, 40 + 40 * i), text, fontsize=8)
+    try:
+        boxes = ocr.image_boxes(page.get_pixmap(dpi=100, alpha=False))
+        rows = {round(min(y for _, y in q) / (40 * 100 / 72)) for q in boxes}
+        assert rows == set(range(1, len(CAD_LINES) + 1))  # line i stands on y = 40 + 40i
+        blank = fitz.open().new_page(width=200, height=200).get_pixmap(dpi=100, alpha=False)
+        assert ocr.image_boxes(blank) == []
+    finally:
+        ocr._free_engine("rapid")
 
 
 def test_real_paddleocr_reads_ordinary_text():

@@ -47,6 +47,7 @@ def _boxes_engine(pix, pad_to=None, stage="upload"):
 def engine(monkeypatch):
     monkeypatch.setattr(ocr, "available", lambda stage="upload": True)
     monkeypatch.setattr(ocr, "image_lines", _boxes_engine)
+    monkeypatch.setattr(ocr, "image_boxes", lambda pix, pad_to=None, stage="upload": [q for q, _, _ in _boxes_engine(pix)])
 
 
 def _sheet(rotation=0, boxes=((100, 100, 160, 112),), size=(1200, 800)):
@@ -250,3 +251,37 @@ def test_a_picture_the_text_layer_covers_is_linework_and_not_read(engine):
         page.insert_text((120, y), "BEAM COLUMN")  # 6 words, 0.5 per sq in
     result = page_ocr.read_page(page)
     assert result.reason == "pictures on the sheet" and result.lines == []
+
+
+def test_only_the_tiles_near_what_the_glance_finds_are_read_in_full(engine, monkeypatch):
+    """A picture of linework with one printed label: every full-resolution tile
+    is non-blank (the grey lines), but only those near the label are read."""
+    doc = fitz.open()
+    page = doc.new_page(width=1600, height=1200)
+    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 1500, 1100), False)
+    pm.clear_with(255)
+    pm.set_rect(fitz.IRect(1296, 950, 1326, 962), (0, 0, 0))  # the one label, between two lines,, printed in the picture
+    page.insert_image(fitz.Rect(50, 50, 1550, 1150), pixmap=pm)
+    for x in range(60, 1550, 40):  # linework: too pale for the stand-in engine, not blank
+        page.draw_line((x, 50), (x, 1150), color=(0.6, 0.6, 0.6), width=1)
+    page.insert_text((10, 1190), "NOTE")
+    zoom_now, full_reads = {}, []
+    real_tiles, real_lines = page_ocr.tiles, ocr.image_lines
+
+    def tiles(region, zoom):
+        for t in real_tiles(region, zoom):
+            zoom_now["z"] = zoom
+            yield t
+
+    def lines(pix, pad_to=None, stage="upload"):
+        if zoom_now["z"] == page_ocr.OCR_DPI / 72:
+            full_reads.append(pix)
+        return real_lines(pix, pad_to=pad_to, stage=stage)
+
+    monkeypatch.setattr(page_ocr, "tiles", tiles)
+    monkeypatch.setattr(ocr, "image_lines", lines)
+    result = page_ocr.read_page(page)
+    [line] = result.lines
+    assert line.rect == pytest.approx((1346, 1000, 1376, 1012), abs=1.5)
+    every = len(list(real_tiles(fitz.Rect(50, 50, 1550, 1150), page_ocr.OCR_DPI / 72)))
+    assert 0 < len(full_reads) < every / 2

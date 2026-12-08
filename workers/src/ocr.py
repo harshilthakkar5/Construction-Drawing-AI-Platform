@@ -164,6 +164,11 @@ def engine_for(stage: str) -> str:
     return config.OCR_ENGINE_RFI if stage == "rfi" else config.OCR_ENGINE_UPLOAD
 
 
+def _boxes_as_paddle(boxes) -> list:
+    """Detection only (boxes, no text) in the same shape, with empty text."""
+    return [[[box, ("", 0.0)] for box in boxes or []]]
+
+
 def _rapid_as_paddle(result) -> list:
     """RapidOCR's [[box, text, score], ...] (or None) in PaddleOCR's shape,
     [[[box, (text, score)], ...]], so every caller reads one format."""
@@ -213,6 +218,9 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
             def read(img):
                 return _rapid_as_paddle(rapid(img)[0])
 
+            def detect(img):
+                return _boxes_as_paddle(rapid(img, use_cls=False, use_rec=False)[0])
+
             device = "CPU"
         else:
             from paddleocr import PaddleOCR
@@ -223,6 +231,9 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
             def read(img):
                 return paddle.ocr(img, cls=True)
 
+            def detect(img):
+                return _boxes_as_paddle((paddle.ocr(img, det=True, rec=False, cls=False) or [None])[0])
+
             device = _paddle_device()
     except BaseException as exc:  # noqa: BLE001 - reported to the parent, which decides
         conn.send(("missing" if isinstance(exc, ImportError) else "error", f"{type(exc).__name__}: {exc}"))
@@ -230,13 +241,14 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
     conn.send(("ready", device))
     while True:
         try:
-            img = conn.recv()
+            msg = conn.recv()
         except EOFError:
             return
-        if img is None:
+        if msg is None:
             return
+        mode, img = msg
         try:
-            conn.send(("ok", read(img)))
+            conn.send(("ok", detect(img) if mode == "detect" else read(img)))
         except Exception as exc:  # noqa: BLE001
             conn.send(("error", f"{exc}" or type(exc).__name__))
 
@@ -278,9 +290,9 @@ class _ProcessEngine:
         raise RuntimeError(f"the OCR process ended while {doing} (exit code {code}); the usual cause is "
                            "the system running out of memory")
 
-    def ocr(self, img, cls=True):
+    def ocr(self, img, cls=True, rec=True):
         try:
-            self._conn.send(img)
+            self._conn.send(("read" if rec else "detect", img))
         except (OSError, ValueError) as exc:
             self.close()
             raise RuntimeError(f"the OCR process is gone ({exc})") from None
@@ -381,7 +393,7 @@ def _get_engine(kind: str = "paddle"):
     return _engines.get(kind)
 
 
-def _predict(img, kind: str = "paddle"):
+def _predict(img, kind: str = "paddle", detect: bool = False):
     """engine.ocr(img), serialised and memory-guarded, with one recovery: on a
     failure the engine is released and rebuilt and the image retried at
     FALLBACK_LIMIT (scaled back, so the caller sees pixel coordinates of the
@@ -401,7 +413,7 @@ def _predict(img, kind: str = "paddle"):
             return None
         failure = None
         try:
-            result = engine.ocr(img, cls=True)
+            result = engine.ocr(img, cls=False, rec=False) if detect else engine.ocr(img, cls=True)
             _calls[kind] = _calls.get(kind, 0) + 1
             _memory_strikes = 0
             return result
@@ -436,7 +448,7 @@ def _predict(img, kind: str = "paddle"):
         small = img if scale == 1.0 else cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         second = None
         try:
-            result = engine.ocr(small, cls=True)
+            result = engine.ocr(small, cls=False, rec=False) if detect else engine.ocr(small, cls=True)
             _calls[kind] = _calls.get(kind, 0) + 1
         except Exception as exc:
             second = f"{exc}" or type(exc).__name__
@@ -454,6 +466,30 @@ def _predict(img, kind: str = "paddle"):
             return result
         return [[[[[x / scale, y / scale] for x, y in item[0]], *item[1:]] for item in block or []]
                 for block in result or []]
+
+
+def image_boxes(pix, pad_to: int | None = None, stage: str = "upload") -> list[list]:
+    """Where the engine finds text in a Pixmap, without reading it: the four
+    corner points of each box, in pixels. Much cheaper than `image_lines` on a
+    page full of text, since nothing is recognised."""
+    if not available(stage):
+        return []
+    return [item[0] for block in _predict(_as_image(pix, pad_to), engine_for(stage), detect=True) or []
+            for item in block or []]
+
+
+def _as_image(pix, pad_to: int | None):
+    """A Pixmap as the BGR array the engines expect, padded to `pad_to` (see image_lines)."""
+    import numpy as np
+
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+    if pix.n == 3:
+        img = img[:, :, ::-1]  # RGB -> BGR, what PaddleOCR's cv2 pipeline expects
+    if pad_to and (img.shape[0] < pad_to or img.shape[1] < pad_to):
+        padded = np.full((max(pad_to, img.shape[0]), max(pad_to, img.shape[1]), img.shape[2]), 255, dtype=np.uint8)
+        padded[: img.shape[0], : img.shape[1]] = img
+        img = padded
+    return np.ascontiguousarray(img)
 
 
 def ocr_png_bytes(png: bytes, stage: str = "upload") -> str:
@@ -509,17 +545,8 @@ def image_lines(pix, pad_to: int | None = None, stage: str = "upload") -> list[t
     shape. Coordinates are unchanged, since the padding is after the image."""
     if not available(stage):
         return []
-    import numpy as np
-
-    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-    if pix.n == 3:
-        img = img[:, :, ::-1]  # RGB -> BGR, what PaddleOCR's cv2 pipeline expects
-    if pad_to and (img.shape[0] < pad_to or img.shape[1] < pad_to):
-        padded = np.full((max(pad_to, img.shape[0]), max(pad_to, img.shape[1]), img.shape[2]), 255, dtype=np.uint8)
-        padded[: img.shape[0], : img.shape[1]] = img
-        img = padded
     out = []
-    for block in _predict(np.ascontiguousarray(img), engine_for(stage)) or []:
+    for block in _predict(_as_image(pix, pad_to), engine_for(stage)) or []:
         for item in block or []:
             if len(item) >= 2 and item[1]:
                 out.append((item[0], zeros_for_os(str(item[1][0])), float(item[1][1])))

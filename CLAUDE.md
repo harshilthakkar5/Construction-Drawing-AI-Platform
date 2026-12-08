@@ -2469,7 +2469,14 @@ tiles are empty, and reading them OCR'd the vector lines drawn on top), nor when
 COVER it (≥3, ≥0.5 a square inch: the drawing's text was exported as text, the raster is linework).
 Measured on UT Law S sheets 1/9/41 (text all in the text layer): 40/46/34 s → 3/11/6 s, losing only
 the firm logo and the engineer's stamp; on 129–131 (text in the pictures) every line is still read
-(120/210/269) at 26/36/39 s instead of 35/41/74. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
+(120/210/269) at 26/36/39 s instead of 35/41/74. Then each picture region gets a GLANCE first
+(`page_ocr._glance`): text DETECTION only (`ocr.image_boxes`, no reading) at `GLANCE_DPI` (120) with
+the text layer's words painted white, and only the 200-DPI tiles within `GLANCE_MARGIN_PT` of a box it
+found are read. Most remaining time went on sheets whose pictures are linework or 3D views — OCR
+re-read the sheet's own (text-layer) labels drawn over them and threw every line away. A glance that
+also READ was slower than none on text-dense sheets (59 s against 38), and 100 DPI missed one sideways
+"f'c=5,000 PSI" on UT Law S 135. Measured on all 152 UT Law S sheets: 37.5 min → 24 min, the only
+lines lost being lone "1"/"TT" marks; UT Law A and Victaulic sample sheets read the same line counts. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
 below `MIN_CONFIDENCE` 0.85, and inside an illegible picture. Lines are stored as `kind="text"`
 chunks with `sourceModel = "ocr:paddleocr"` (so retrieval and the checks read them) and the full
 reading in `pages.ocr` / `pages.ocrVersion` (examined once; a worker WITHOUT an engine leaves the
