@@ -39,6 +39,7 @@ import math
 from dataclasses import asdict, dataclass, field
 
 import fitz
+import numpy as np
 
 import chunker
 import config
@@ -55,9 +56,14 @@ SOURCE_MODEL = "ocr:paddleocr"
 OCR_DPI = 200          # 8pt CAD text is ~22px tall: PaddleOCR's comfortable range
 TILE_PX = 1600         # also the detector's side limit (ocr._get_engine)
 OVERLAP = 0.25         # of a tile: a line up to ~144pt long is whole in one tile
+GLANCE_DPI = 120       # a picture is first looked over at this, its own words blanked (_glance)
+GLANCE_MARGIN_PT = 20  # a full-resolution tile is read only within this of something the glance found
 MIN_CONFIDENCE = 0.85  # below this, a line is more often a misread than a reading
 PICTURE_MIN_PT = 144   # a picture under 2in on a side is a logo or a stamp
 TOUCH_PT = 2           # pictures this close are one image cut into tiles (merge_touching)
+EMPTY_DARK_PIXELS = 50  # fewer dark pixels than this in a picture's own image: nothing printed in it (worth_reading)
+COVERED_WORDS = 3       # this many text-layer words over a picture...
+COVERED_PER_SQIN = 0.5  # ...at this density: its words were exported as text, it is linework (worth_reading)
 ILLEGIBLE_DPI = 100    # a 1-bit picture placed coarser than this loses letter strokes
 ILLEGIBLE_MIN_LINES = 10  # it must visibly hold text: a coarse PHOTO is not a schedule
 ILLEGIBLE_READ_SHARE = 0.5  # ...most of which OCR could not read
@@ -100,12 +106,14 @@ class PageOcr:
     lines: list[OcrLine] = field(default_factory=list)
     pictures: list[Picture] = field(default_factory=list)
     ran: bool = False  # False: no engine — nothing was read, which is not "nothing there"
+    engine: str = ""  # "google" when Google Cloud Vision read it, else the local engine
 
     def as_json(self) -> dict:
         return {
             "version": OCR_VERSION,
             "reason": self.reason,
             "ran": self.ran,
+            "engine": self.engine,
             "lines": [{"t": l.text, "c": round(l.confidence, 3), "b": [round(v, 1) for v in l.rect]} for l in self.lines],
             "pictures": [
                 {**{k: v for k, v in asdict(p).items() if k != "rect"}, "b": [round(v, 1) for v in p.rect],
@@ -129,6 +137,29 @@ def pictures(page) -> list[Picture]:
         dpi = min(px[0] / pt[0], px[1] / pt[1]) * 72
         out.append(Picture(tuple(r), dpi, bits=int(info.get("bpc") or 8)))
     return out
+
+
+def worth_reading(page, info: dict, words: list[fitz.Rect]) -> bool:
+    """Whether OCR can find anything in this picture the text layer lacks.
+    Not when its own image is blank (UT Law's structural sheets are tiled with
+    88 rasters, most of them empty — reading them OCR'd the VECTOR lines drawn
+    on top), nor when text-layer words already cover it (the drawing's text was
+    exported as text; only linework is in the raster). A picture that cannot be
+    decoded, or is a mask, is read."""
+    r = fitz.Rect(info["bbox"])
+    inside = sum(1 for w in words if r.contains((w.tl + w.br) / 2))
+    if inside >= COVERED_WORDS and inside / (r.width * r.height / 5184) >= COVERED_PER_SQIN:
+        return False
+    try:
+        pix = fitz.Pixmap(page.parent, info["xref"])
+        if pix.colorspace is None:
+            return True
+        if pix.n - pix.alpha > 1 or pix.alpha:
+            pix = fitz.Pixmap(fitz.csGRAY, pix)
+        dark = int((np.frombuffer(pix.samples, np.uint8) < 128).sum())
+    except Exception:
+        return True
+    return dark >= EMPTY_DARK_PIXELS
 
 
 def plan(page) -> str | None:
@@ -208,15 +239,24 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
     layer does not already hold. With no OCR engine installed, `ran` is False
     and nothing is claimed about the page."""
     result = PageOcr(reason=None, pictures=pictures(page))
-    if not ocr.available(stage):
+    google = ocr.google_ready(stage)
+    if not google and not ocr.available(stage):
         return result
     result.ran = True
+    result.engine = "google" if google else ocr._local(stage)
     zoom = OCR_DPI / 72
     derotate = page.derotation_matrix
     raw: list[OcrLine] = []
     regions = [page.rect] if clips is None else clips
+    layer = _shown_words(page) if clips is not None else []
     for region in regions:
+        if google:
+            raw += _google_region(page, region)
+            continue
+        found = _glance(page, region, layer, stage) if clips is not None else None
         for clip, core in tiles(region, zoom):
+            if found is not None and not any(f.intersects(core) for f in found):
+                continue
             pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csRGB, alpha=False)
             if pix.width < 8 or pix.height < 8 or _blank(pix):
                 continue
@@ -248,6 +288,62 @@ def read(page, clips: list[fitz.Rect] | None = None, stage: str = "upload") -> P
         kept.append(line)
     result.lines = _dedupe(kept)
     return result
+
+
+def _google_region(page, region: fitz.Rect) -> list[OcrLine]:
+    """`region` (display space) read by Google Cloud Vision in ONE call — one
+    billed unit — at OCR_DPI, or less where the picture would pass Vision's
+    pixel limit. Whole, so no tile seams and no glance."""
+    zoom = min(OCR_DPI / 72, math.sqrt(ocr.GOOGLE_MAX_PIXELS / max(1.0, region.width * region.height)))
+    pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=region, colorspace=fitz.csRGB, alpha=False)
+    if pix.width < 8 or pix.height < 8 or _blank(pix):
+        return []
+    out = []
+    for quad, text, conf in ocr.google_lines(pix):
+        xs = [region.x0 + p[0] / zoom for p in quad]
+        ys = [region.y0 + p[1] / zoom for p in quad]
+        r = fitz.Rect(min(xs), min(ys), max(xs), max(ys)) * page.derotation_matrix
+        r.normalize()
+        if text.strip():
+            out.append(OcrLine(text.strip(), float(conf), tuple(r)))
+    return out
+
+
+def _shown_words(page) -> list[fitz.Rect]:
+    """The text layer's words in DISPLAY space, where tiles are cut."""
+    out = []
+    for w in page.get_text("words"):
+        r = fitz.Rect(w[:4]) * page.rotation_matrix
+        r.normalize()
+        out.append(r)
+    return out
+
+
+def _glance(page, region: fitz.Rect, words: list[fitz.Rect], stage: str) -> list[fitz.Rect]:
+    """Where a picture region may hold text the text layer lacks: the region
+    read at GLANCE_DPI with the text layer's words painted out, as display rects
+    padded by GLANCE_MARGIN_PT. Only full-resolution tiles touching one are read.
+    A sheet whose pictures are linework (a 3D view, a reinforcing plan whose
+    labels are all text) then costs a glance instead of ~20 tiles: UT Law S
+    sheets with nothing to read went 14-43 s -> 5-14 s; all 152 UT Law S sheets
+    37.5 -> 24 min. Detection only: a glance that also read was slower than none
+    on text-dense sheets. 100 DPI missed a sideways 8pt line; 120 finds it."""
+    zoom = GLANCE_DPI / 72
+    out = []
+    for clip, _core in tiles(region, zoom):
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), clip=clip, colorspace=fitz.csRGB, alpha=False)
+        for w in words:  # pixmap coordinates are the page's at this zoom
+            r = fitz.IRect(int(w.x0 * zoom) - 1, int(w.y0 * zoom) - 1, int(w.x1 * zoom) + 2, int(w.y1 * zoom) + 2) & pix.irect
+            if not r.is_empty:
+                pix.set_rect(r, (255, 255, 255))
+        if pix.width < 8 or pix.height < 8 or _blank(pix):
+            continue
+        for quad in ocr.image_boxes(pix, pad_to=TILE_PX, stage=stage):
+            xs = [clip.x0 + p[0] / zoom for p in quad]
+            ys = [clip.y0 + p[1] / zoom for p in quad]
+            m = GLANCE_MARGIN_PT
+            out.append(fitz.Rect(min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m))
+    return out
 
 
 def _centre_in(rect: tuple, area: tuple) -> bool:
@@ -287,7 +383,8 @@ def to_chunks(result: PageOcr, page) -> list[chunker.Chunk]:
         return []
     blocks = [(*l.rect, l.text, i, 0) for i, l in enumerate(result.lines)]
     out = chunker.chunk_page(blocks, page_width=page.rect.width, page_height=page.rect.height)
-    settings = {"ocrVersion": OCR_VERSION, "dpi": OCR_DPI, "minConfidence": MIN_CONFIDENCE, "reason": result.reason}
+    settings = {"ocrVersion": OCR_VERSION, "dpi": OCR_DPI, "minConfidence": MIN_CONFIDENCE, "reason": result.reason,
+                "engine": result.engine}
     for c in out:
         c.source_model = SOURCE_MODEL
         c.source_settings = settings
@@ -302,12 +399,20 @@ def read_page(page, stage: str = "upload") -> PageOcr:
         return PageOcr(reason=None)
     if reason == "pictures on the sheet":
         to_display = page.rotation_matrix  # unrotated -> display
+        words = [fitz.Rect(w[:4]) for w in page.get_text("words")]
         clips = []
-        for p in pictures(page):
-            r = fitz.Rect(p.rect) * to_display
+        for info in page.get_image_info(xrefs=True):
+            r = fitz.Rect(info["bbox"])
+            if min(r.width, r.height) < PICTURE_MIN_PT or not info.get("width"):
+                continue
+            if info.get("xref") and not worth_reading(page, info, words):
+                continue
+            r = r * to_display
             r.normalize()
             clips.append(r & page.rect)
-        result = read(page, merge_touching(clips), stage)
+        # Google bills per call: the whole page is ONE call, and only when a picture is worth reading.
+        whole = ocr.google_ready(stage) and clips
+        result = read(page, stage=stage) if whole else read(page, merge_touching(clips), stage)
     else:
         result = read(page, stage=stage)
     result.reason = reason

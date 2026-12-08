@@ -2,7 +2,9 @@
 
 `OCR_ENGINE_UPLOAD` reads documents and title blocks as they are processed,
 `OCR_ENGINE_RFI` reads for the RFI scan, reviews and grid labels: each is
-paddle | rapid | off. RapidOCR runs the same PP-OCR models on ONNX Runtime.
+paddle | rapid | google | off. RapidOCR runs the same PP-OCR models on ONNX Runtime.
+google (Google Cloud Vision, paid) reads whole PAGES only (`google_lines`, called
+by page_ocr); every image-level call below stays on RapidOCR (`_local`).
 Either is an optional dependency; if it isn't installed (or OCR_ENABLED=false),
 pages without a text layer keep empty text and a warning is logged instead of
 failing the whole document.
@@ -160,8 +162,119 @@ def _free_engine(kind: str | None = None) -> None:
 
 
 def engine_for(stage: str) -> str:
-    """paddle | rapid | off for a stage: "rfi", or anything else for upload."""
+    """paddle | rapid | google | off for a stage: "rfi", or anything else for upload."""
     return config.OCR_ENGINE_RFI if stage == "rfi" else config.OCR_ENGINE_UPLOAD
+
+
+def _local(stage: str) -> str:
+    """The engine image-level calls use: a title block or a grid label is one
+    small image each, and would be one billed Google call each."""
+    kind = engine_for(stage)
+    return "rapid" if kind == "google" else kind
+
+
+GOOGLE_URL = "https://vision.googleapis.com/v1/images:annotate"
+GOOGLE_MAX_B64 = 9_500_000      # Vision refuses a JSON request over 10 MB
+GOOGLE_MAX_PIXELS = 70_000_000  # ...and an image over 75 megapixels
+_google_noted: set = set()
+
+
+def google_ready(stage: str = "upload") -> bool:
+    """Whether this stage reads pages with Google Cloud Vision. A stage set to
+    google without GOOGLE_VISION_API_KEY falls back to RapidOCR, said once."""
+    if not config.OCR_ENABLED or engine_for(stage) != "google":
+        return False
+    note = "missing" if not config.GOOGLE_VISION_API_KEY else "ready"
+    if (stage, note) not in _google_noted:
+        _google_noted.add((stage, note))
+        if note == "missing":
+            log.warning("OCR (%s): Google Cloud Vision is chosen but GOOGLE_VISION_API_KEY is not set; "
+                        "reading pages with RapidOCR instead", stage)
+        else:
+            log.info("OCR (%s): pages are read by Google Cloud Vision — each page picture is sent to Google, "
+                     "one billed unit a page (first 1,000 a month free, then about $1.50 per 1,000)", stage)
+    return note == "ready"
+
+
+def _google_jpeg(pix) -> bytes:
+    import fitz
+
+    gray = fitz.Pixmap(fitz.csGRAY, pix)
+    for quality in (90, 80, 70, 60):
+        data = gray.tobytes("jpeg", jpg_quality=quality)
+        if len(data) * 4 / 3 < GOOGLE_MAX_B64:
+            return data
+    raise OcrError("the page picture is too large for one Google Vision request even at JPEG quality 60")
+
+
+def google_lines(pix) -> list[tuple[list, str, float]]:
+    """Every line Google Cloud Vision (DOCUMENT_TEXT_DETECTION) reads in a
+    Pixmap, as (four corner points in pixels, text, confidence) — the shape
+    `image_lines` returns. One call is one billed unit. A line ends where Vision
+    marks a line break. Raises OcrError when nothing could be read; one retry
+    on a timeout, a rate limit or a server error."""
+    import base64
+
+    import httpx
+
+    body = {"requests": [{"image": {"content": base64.b64encode(_google_jpeg(pix)).decode()},
+                          "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
+                          "imageContext": {"languageHints": ["en"]}}]}
+    failure = ""
+    for attempt in (1, 2):
+        try:
+            r = httpx.post(GOOGLE_URL, json=body, headers={"X-Goog-Api-Key": config.GOOGLE_VISION_API_KEY},
+                           timeout=180)
+        except httpx.HTTPError as exc:
+            failure = f"Google Vision could not be reached ({type(exc).__name__})"
+            continue
+        if r.status_code == 429 or r.status_code >= 500:
+            failure = f"Google Vision answered {r.status_code}"
+            continue
+        if r.status_code != 200:
+            # The body says why (bad key, API not enabled, billing off); it never echoes the key.
+            raise OcrError(f"Google Vision answered {r.status_code}: {r.text[:300]}")
+        res = (r.json().get("responses") or [{}])[0]
+        if "error" in res:
+            raise OcrError(f"Google Vision could not read the page: {res['error'].get('message', res['error'])}")
+        return _google_as_lines(res)
+    raise OcrError(f"{failure}, twice")
+
+
+def _google_as_lines(res: dict) -> list[tuple[list, str, float]]:
+    """A Vision response's words joined into lines. Pure."""
+    out = []
+    for page in (res.get("fullTextAnnotation") or {}).get("pages", []):
+        for block in page.get("blocks", []):
+            for para in block.get("paragraphs", []):
+                words, text, confs = [], "", []
+
+                def flush():
+                    nonlocal words, text, confs
+                    if words and text.strip():
+                        xs = [v.get("x", 0) for w in words for v in w["boundingBox"]["vertices"]]
+                        ys = [v.get("y", 0) for w in words for v in w["boundingBox"]["vertices"]]
+                        quad = [[min(xs), min(ys)], [max(xs), min(ys)], [max(xs), max(ys)], [min(xs), max(ys)]]
+                        out.append((quad, zeros_for_os(text.strip()), sum(confs) / len(confs)))
+                    words, text, confs = [], "", []
+
+                for w in para.get("words", []):
+                    words.append(w)
+                    confs.append(float(w.get("confidence", 0.0)))
+                    for sym in w.get("symbols", []):
+                        text += sym.get("text", "")
+                        brk = ((sym.get("property") or {}).get("detectedBreak") or {}).get("type")
+                        if brk in ("SPACE", "SURE_SPACE"):
+                            text += " "
+                        elif brk in ("EOL_SURE_SPACE", "LINE_BREAK", "HYPHEN"):
+                            flush()
+                flush()
+    return out
+
+
+def _boxes_as_paddle(boxes) -> list:
+    """Detection only (boxes, no text) in the same shape, with empty text."""
+    return [[[box, ("", 0.0)] for box in boxes or []]]
 
 
 def _rapid_as_paddle(result) -> list:
@@ -213,6 +326,9 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
             def read(img):
                 return _rapid_as_paddle(rapid(img)[0])
 
+            def detect(img):
+                return _boxes_as_paddle(rapid(img, use_cls=False, use_rec=False)[0])
+
             device = "CPU"
         else:
             from paddleocr import PaddleOCR
@@ -223,6 +339,9 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
             def read(img):
                 return paddle.ocr(img, cls=True)
 
+            def detect(img):
+                return _boxes_as_paddle((paddle.ocr(img, det=True, rec=False, cls=False) or [None])[0])
+
             device = _paddle_device()
     except BaseException as exc:  # noqa: BLE001 - reported to the parent, which decides
         conn.send(("missing" if isinstance(exc, ImportError) else "error", f"{type(exc).__name__}: {exc}"))
@@ -230,13 +349,14 @@ def _child_main(conn, det_limit: int, mkldnn: bool = False, kind: str = "paddle"
     conn.send(("ready", device))
     while True:
         try:
-            img = conn.recv()
+            msg = conn.recv()
         except EOFError:
             return
-        if img is None:
+        if msg is None:
             return
+        mode, img = msg
         try:
-            conn.send(("ok", read(img)))
+            conn.send(("ok", detect(img) if mode == "detect" else read(img)))
         except Exception as exc:  # noqa: BLE001
             conn.send(("error", f"{exc}" or type(exc).__name__))
 
@@ -278,9 +398,9 @@ class _ProcessEngine:
         raise RuntimeError(f"the OCR process ended while {doing} (exit code {code}); the usual cause is "
                            "the system running out of memory")
 
-    def ocr(self, img, cls=True):
+    def ocr(self, img, cls=True, rec=True):
         try:
-            self._conn.send(img)
+            self._conn.send(("read" if rec else "detect", img))
         except (OSError, ValueError) as exc:
             self.close()
             raise RuntimeError(f"the OCR process is gone ({exc})") from None
@@ -381,7 +501,7 @@ def _get_engine(kind: str = "paddle"):
     return _engines.get(kind)
 
 
-def _predict(img, kind: str = "paddle"):
+def _predict(img, kind: str = "paddle", detect: bool = False):
     """engine.ocr(img), serialised and memory-guarded, with one recovery: on a
     failure the engine is released and rebuilt and the image retried at
     FALLBACK_LIMIT (scaled back, so the caller sees pixel coordinates of the
@@ -401,7 +521,7 @@ def _predict(img, kind: str = "paddle"):
             return None
         failure = None
         try:
-            result = engine.ocr(img, cls=True)
+            result = engine.ocr(img, cls=False, rec=False) if detect else engine.ocr(img, cls=True)
             _calls[kind] = _calls.get(kind, 0) + 1
             _memory_strikes = 0
             return result
@@ -436,7 +556,7 @@ def _predict(img, kind: str = "paddle"):
         small = img if scale == 1.0 else cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         second = None
         try:
-            result = engine.ocr(small, cls=True)
+            result = engine.ocr(small, cls=False, rec=False) if detect else engine.ocr(small, cls=True)
             _calls[kind] = _calls.get(kind, 0) + 1
         except Exception as exc:
             second = f"{exc}" or type(exc).__name__
@@ -456,6 +576,30 @@ def _predict(img, kind: str = "paddle"):
                 for block in result or []]
 
 
+def image_boxes(pix, pad_to: int | None = None, stage: str = "upload") -> list[list]:
+    """Where the engine finds text in a Pixmap, without reading it: the four
+    corner points of each box, in pixels. Much cheaper than `image_lines` on a
+    page full of text, since nothing is recognised."""
+    if not available(stage):
+        return []
+    return [item[0] for block in _predict(_as_image(pix, pad_to), _local(stage), detect=True) or []
+            for item in block or []]
+
+
+def _as_image(pix, pad_to: int | None):
+    """A Pixmap as the BGR array the engines expect, padded to `pad_to` (see image_lines)."""
+    import numpy as np
+
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
+    if pix.n == 3:
+        img = img[:, :, ::-1]  # RGB -> BGR, what PaddleOCR's cv2 pipeline expects
+    if pad_to and (img.shape[0] < pad_to or img.shape[1] < pad_to):
+        padded = np.full((max(pad_to, img.shape[0]), max(pad_to, img.shape[1]), img.shape[2]), 255, dtype=np.uint8)
+        padded[: img.shape[0], : img.shape[1]] = img
+        img = padded
+    return np.ascontiguousarray(img)
+
+
 def ocr_png_bytes(png: bytes, stage: str = "upload") -> str:
     if not available(stage):
         return ""
@@ -465,7 +609,7 @@ def ocr_png_bytes(png: bytes, stage: str = "upload") -> str:
     img = cv2.imdecode(np.frombuffer(png, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         return ""
-    result = _predict(img, engine_for(stage))
+    result = _predict(img, _local(stage))
     lines: list[str] = []
     for block in result or []:
         for item in block or []:
@@ -492,8 +636,10 @@ def zeros_for_os(text: str) -> str:
 def available(stage: str = "upload") -> bool:
     """Whether OCR can run for this stage (loads its engine on first call).
     False when the stage's engine is "off", and once OCR has been stopped in
-    this worker (`halted`)."""
-    kind = engine_for(stage)
+    this worker (`halted`) — unless the stage reads pages with Google."""
+    if google_ready(stage):
+        return True
+    kind = _local(stage)
     with _lock:
         return kind != "off" and _halted is None and _get_engine(kind) is not None
 
@@ -509,17 +655,8 @@ def image_lines(pix, pad_to: int | None = None, stage: str = "upload") -> list[t
     shape. Coordinates are unchanged, since the padding is after the image."""
     if not available(stage):
         return []
-    import numpy as np
-
-    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)
-    if pix.n == 3:
-        img = img[:, :, ::-1]  # RGB -> BGR, what PaddleOCR's cv2 pipeline expects
-    if pad_to and (img.shape[0] < pad_to or img.shape[1] < pad_to):
-        padded = np.full((max(pad_to, img.shape[0]), max(pad_to, img.shape[1]), img.shape[2]), 255, dtype=np.uint8)
-        padded[: img.shape[0], : img.shape[1]] = img
-        img = padded
     out = []
-    for block in _predict(np.ascontiguousarray(img), engine_for(stage)) or []:
+    for block in _predict(_as_image(pix, pad_to), _local(stage)) or []:
         for item in block or []:
             if len(item) >= 2 and item[1]:
                 out.append((item[0], zeros_for_os(str(item[1][0])), float(item[1][1])))

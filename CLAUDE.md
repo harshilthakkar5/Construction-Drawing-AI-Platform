@@ -2463,7 +2463,20 @@ the overlap long are whole there). Pictures that TOUCH are one region (`page_ocr
 `OCR_VERSION` 4): UT Law's structural sheets are 88 tiles of 216x236pt, read tile by tile every word
 across a seam came back in pieces ("BOUN" + "DARY"); merged, sheets 129–131 went from 82–89% of words
 found in the set's own text to 92–97% (Google Vision on the whole sheet: 95–97%) at ~35 s a sheet
-instead of 79–136 s. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
+instead of 79–136 s. A picture is read only if OCR can find something in it the text layer lacks
+(`page_ocr.worth_reading`): not when its own image is BLANK (under 50 dark pixels — most of those 88
+tiles are empty, and reading them OCR'd the vector lines drawn on top), nor when text-layer words
+COVER it (≥3, ≥0.5 a square inch: the drawing's text was exported as text, the raster is linework).
+Measured on UT Law S sheets 1/9/41 (text all in the text layer): 40/46/34 s → 3/11/6 s, losing only
+the firm logo and the engineer's stamp; on 129–131 (text in the pictures) every line is still read
+(120/210/269) at 26/36/39 s instead of 35/41/74. Then each picture region gets a GLANCE first
+(`page_ocr._glance`): text DETECTION only (`ocr.image_boxes`, no reading) at `GLANCE_DPI` (120) with
+the text layer's words painted white, and only the 200-DPI tiles within `GLANCE_MARGIN_PT` of a box it
+found are read. Most remaining time went on sheets whose pictures are linework or 3D views — OCR
+re-read the sheet's own (text-layer) labels drawn over them and threw every line away. A glance that
+also READ was slower than none on text-dense sheets (59 s against 38), and 100 DPI missed one sideways
+"f'c=5,000 PSI" on UT Law S 135. Measured on all 152 UT Law S sheets: 37.5 min → 24 min, the only
+lines lost being lone "1"/"TT" marks; UT Law A and Victaulic sample sheets read the same line counts. `read` then maps boxes to UNROTATED space, drops lines the text layer has,
 below `MIN_CONFIDENCE` 0.85, and inside an illegible picture. Lines are stored as `kind="text"`
 chunks with `sourceModel = "ocr:paddleocr"` (so retrieval and the checks read them) and the full
 reading in `pages.ocr` / `pages.ocrVersion` (examined once; a worker WITHOUT an engine leaves the
@@ -2534,6 +2547,15 @@ RapidOCR's "max" mode picks its OWN detection size (2000px for a 1600px tile) an
 a laptop at `OCR_DET_LIMIT=960` it did ~2.8x the detection work Paddle did and ran ~5.3 s an image against Paddle's
 ~2.7 s. `_child_main` now replaces its `get_preprocess` so both find text at `OCR_DET_LIMIT` (detection only; lines
 are still read from the full image). Same sheet here: 1600 = 1.22 s a tile, 267 confident lines; 960 = 0.45 s, 246.
+`google` (Google Cloud Vision, `GOOGLE_VISION_API_KEY`, off unless chosen) is the paid third engine: each
+page picture is SENT TO GOOGLE as one DOCUMENT_TEXT_DETECTION call, one billed unit (1,000 a month free, then
+~$1.50 per 1,000). `page_ocr._google_region` reads the whole page in one call at `OCR_DPI` (capped under Vision's
+75 MP), no tiles and no glance; a "pictures" page is read whole too, since a per-region read would bill per
+region. Only PAGES go to Google — title blocks, grid labels and the glance stay on RapidOCR (`ocr._local`),
+since each is one small image and would be one billed call. Without the key the stage falls back to RapidOCR,
+said once. A refusal or a second timeout/5xx is an `OcrError` (the page stays unmarked), never an empty reading.
+Chunks keep `sourceModel = "ocr:paddleocr"` (what the checks and `replace_page_ocr` key on) with
+`sourceSettings.engine = "google"`. Measured earlier on UT Law S 129–131: 95–97% of words, against 92–97% local.
 An NVIDIA card runs PaddleOCR through `deploy/docker-compose.gpu.yml` (an add-on to the local file) and
 `workers/Dockerfile.gpu`: `paddlepaddle-gpu` 2.6.2 from PyPI is built for CUDA 11.8 + cuDNN 8, so the image is
 `nvidia/cuda:11.8.0-cudnn8-runtime` (Python 3.10) with the bare `lib*.so` names linked. PaddleOCR picks the card

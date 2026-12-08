@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
+import config  # noqa: E402
 import ocr  # noqa: E402
 
 
@@ -311,7 +312,9 @@ class PaddleOCR:
             raise RuntimeError("model download dropped")
         self.mkldnn = kwargs.get("enable_mkldnn")
 
-    def ocr(self, img, cls=True):
+    def ocr(self, img, cls=True, det=True, rec=True):
+        if not rec:  # detection only: boxes, no text
+            return [[[[0, 0], [2, 0], [2, 2], [0, 2]]]]
         if img.shape[0] == 13:  # the process dies, as the OS ends one out of memory
             os._exit(9)
         if img.shape[0] == 7:
@@ -378,7 +381,9 @@ class RapidOCR:
     def __init__(self, **kwargs):
         self.kwargs = kwargs
 
-    def __call__(self, img):
+    def __call__(self, img, use_cls=None, use_rec=None):
+        if use_rec is False:  # detection only: boxes, no text
+            return [[[0, 0], [2, 0], [2, 2], [0, 2]]], [0.1]
         if img.shape[0] == 5:
             return None, None  # nothing found
         return [[[[0, 0], [1, 0], [1, 1], [0, 1]], "RTU-3", 0.97]], [0.1]
@@ -393,7 +398,7 @@ def test_engine_settings_fall_back_and_refuse_a_typo(monkeypatch):
     monkeypatch.setenv("OCR_X", " Rapid ")
     assert config._ocr_engine("OCR_X", "paddle") == "rapid"
     monkeypatch.setenv("OCR_X", "tesseract")
-    with pytest.raises(ValueError, match="paddle, rapid or off"):
+    with pytest.raises(ValueError, match="paddle, rapid, google or off"):
         config._ocr_engine("OCR_X", "paddle")
 
 
@@ -443,6 +448,17 @@ def test_the_rapid_engine_runs_in_its_own_process(tmp_path, monkeypatch):
         [[(quad, (text, conf))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8))
         assert text == "RTU-3" and conf == 0.97 and quad[2] == [1, 1]
         assert engine.ocr(np.zeros((5, 20, 3), dtype=np.uint8)) == [[]]
+        [[(quad, (text, _))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8), cls=False, rec=False)
+        assert quad[2] == [2, 2] and text == ""  # detection only, in the same shape
+    finally:
+        engine.close()
+
+
+def test_paddle_detection_only_comes_back_in_the_reading_shape(fake_paddle):
+    engine = ocr._ProcessEngine(960)
+    try:
+        [[(quad, (text, _))]] = engine.ocr(np.zeros((20, 20, 3), dtype=np.uint8), cls=False, rec=False)
+        assert quad[2] == [2, 2] and text == ""
     finally:
         engine.close()
 
@@ -514,6 +530,27 @@ def test_real_rapidocr_keeps_the_spaces_between_words():
     assert exact == {8: len(CAD_LINES), 10: len(CAD_LINES)}
 
 
+def test_real_rapidocr_finds_text_without_reading_it(monkeypatch):
+    """The glance (page_ocr._glance) asks only WHERE text is: every CAD line
+    is found as a box, and a blank image gives none."""
+    import fitz
+
+    _real_engine_or_skip("rapid")
+    monkeypatch.setattr(ocr, "engine_for", lambda stage="upload": "rapid")
+    monkeypatch.setattr(ocr, "available", lambda stage="upload": True)
+    page = fitz.open().new_page(width=520, height=40 + 40 * len(CAD_LINES))
+    for i, text in enumerate(CAD_LINES):
+        page.insert_text((30, 40 + 40 * i), text, fontsize=8)
+    try:
+        boxes = ocr.image_boxes(page.get_pixmap(dpi=100, alpha=False))
+        rows = {round(min(y for _, y in q) / (40 * 100 / 72)) for q in boxes}
+        assert rows == set(range(1, len(CAD_LINES) + 1))  # line i stands on y = 40 + 40i
+        blank = fitz.open().new_page(width=200, height=200).get_pixmap(dpi=100, alpha=False)
+        assert ocr.image_boxes(blank) == []
+    finally:
+        ocr._free_engine("rapid")
+
+
 def test_real_paddleocr_reads_ordinary_text():
     """Paddle stays an option (it is the one that uses a graphics card)."""
     _real_engine_or_skip("paddle")
@@ -553,3 +590,69 @@ def test_no_paddle_to_ask_reads_as_cpu(fake_paddle):
         assert engine.device == "CPU"
     finally:
         engine.close()
+
+
+def _vision_word(text, x0, y0, x1, y1, brk="SPACE", conf=0.98):
+    symbols = [{"text": c} for c in text]
+    symbols[-1]["property"] = {"detectedBreak": {"type": brk}}
+    box = {"vertices": [{"x": x0, "y": y0}, {"x": x1, "y": y0}, {"x": x1, "y": y1}, {"x": x0, "y": y1}]}
+    return {"boundingBox": box, "symbols": symbols, "confidence": conf}
+
+
+def test_google_words_become_lines_at_vision_line_breaks():
+    res = {"fullTextAnnotation": {"pages": [{"blocks": [{"paragraphs": [{"words": [
+        _vision_word("RTU-3", 10, 10, 60, 20), _vision_word("80", 65, 10, 80, 20),
+        _vision_word("MBH", 85, 10, 110, 20, "LINE_BREAK", 0.90),
+        _vision_word("SO.1", 10, 30, 40, 40, "EOL_SURE_SPACE")]}]}]}]}}
+    lines = ocr._google_as_lines(res)
+    assert [t for _, t, _ in lines] == ["RTU-3 80 MBH", "S0.1"]  # O read for a zero is repaired here too
+    assert lines[0][0] == [[10, 10], [110, 10], [110, 20], [10, 20]]
+    assert lines[0][2] == pytest.approx((0.98 * 2 + 0.90) / 3)
+    assert ocr._google_as_lines({}) == []
+
+
+class _Reply:
+    def __init__(self, status, body=None, text=""):
+        self.status_code, self._body, self.text = status, body or {}, text
+
+    def json(self):
+        return self._body
+
+
+def _page_pix():
+    import fitz
+
+    doc = fitz.open()
+    page = doc.new_page(width=200, height=100)
+    return page.get_pixmap(colorspace=fitz.csRGB, alpha=False)
+
+
+def test_google_retries_a_server_error_once_then_reads(monkeypatch):
+    import httpx
+
+    replies = [_Reply(503), _Reply(200, {"responses": [{"fullTextAnnotation": {"pages": []}}]})]
+    sent = []
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "test-key")
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: sent.append(kw["headers"]) or replies.pop(0))
+    assert ocr.google_lines(_page_pix()) == []
+    assert len(sent) == 2 and sent[0]["X-Goog-Api-Key"] == "test-key"
+
+
+def test_google_refusal_is_an_ocr_error_not_an_empty_reading(monkeypatch):
+    import httpx
+
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: _Reply(403, text="API key not valid"))
+    with pytest.raises(ocr.OcrError, match="403"):
+        ocr.google_lines(_page_pix())
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: _Reply(503))
+    with pytest.raises(ocr.OcrError, match="twice"):
+        ocr.google_lines(_page_pix())
+
+
+def test_google_stage_keeps_small_images_on_rapidocr(monkeypatch):
+    monkeypatch.setattr(config, "OCR_ENGINE_RFI", "google")
+    assert ocr._local("rfi") == "rapid"
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "")
+    assert ocr.google_ready("rfi") is False
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "k")
+    assert ocr.google_ready("rfi") is True

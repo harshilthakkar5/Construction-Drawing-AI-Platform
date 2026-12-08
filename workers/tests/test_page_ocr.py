@@ -47,6 +47,7 @@ def _boxes_engine(pix, pad_to=None, stage="upload"):
 def engine(monkeypatch):
     monkeypatch.setattr(ocr, "available", lambda stage="upload": True)
     monkeypatch.setattr(ocr, "image_lines", _boxes_engine)
+    monkeypatch.setattr(ocr, "image_boxes", lambda pix, pad_to=None, stage="upload": [q for q, _, _ in _boxes_engine(pix)])
 
 
 def _sheet(rotation=0, boxes=((100, 100, 160, 112),), size=(1200, 800)):
@@ -205,13 +206,134 @@ def test_touching_pictures_merge_into_one_region_and_separate_ones_do_not():
 def test_a_word_across_the_seam_of_two_tiled_pictures_is_read_whole(engine):
     doc = fitz.open()
     page = doc.new_page(width=1200, height=800)
-    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
-    pm.clear_with(255)
-    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=pm)
-    page.insert_image(fitz.Rect(400, 100, 700, 300), pixmap=pm)
-    page.draw_rect(fitz.Rect(380, 190, 420, 202), color=(0, 0, 0), fill=(0, 0, 0))  # one "word" over the seam
+    # one "word" printed IN the pictures, across their seam (380-420 x 190-202)
+    left = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    left.clear_with(255)
+    left.set_rect(fitz.IRect(280, 90, 300, 102), (0, 0, 0))
+    right = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    right.clear_with(255)
+    right.set_rect(fitz.IRect(0, 90, 20, 102), (0, 0, 0))
+    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=left)
+    page.insert_image(fitz.Rect(400, 100, 700, 300), pixmap=right)
     page.insert_text((50, 780), "NOTE")  # a text layer, so the plan is the pictures
     result = page_ocr.read_page(page)
     assert result.reason == "pictures on the sheet"
     [line] = result.lines  # picture by picture this came back as two halves
     assert line.rect[0] == pytest.approx(380, abs=1) and line.rect[2] == pytest.approx(420, abs=1)
+
+
+def _picture_page(printed: bool):
+    """A sheet with a text layer and one picture; a black box is drawn over
+    the picture as VECTOR linework, and printed inside its image if `printed`."""
+    doc = fitz.open()
+    page = doc.new_page(width=1200, height=800)
+    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 300, 200), False)
+    pm.clear_with(255)
+    if printed:
+        pm.set_rect(fitz.IRect(50, 50, 110, 62), (0, 0, 0))
+    page.insert_image(fitz.Rect(100, 100, 400, 300), pixmap=pm)
+    page.draw_rect(fitz.Rect(250, 250, 300, 262), color=(0, 0, 0), fill=(0, 0, 0))
+    page.insert_text((50, 780), "NOTE")
+    return doc, page
+
+
+def test_a_blank_picture_is_not_read_for_the_lines_drawn_over_it(engine):
+    _, page = _picture_page(printed=False)
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == []
+    _, page = _picture_page(printed=True)
+    assert len(page_ocr.read_page(page).lines) == 2  # a printed picture is read, all of it
+
+
+def test_a_picture_the_text_layer_covers_is_linework_and_not_read(engine):
+    _, page = _picture_page(printed=True)
+    for y in (130, 170, 210):  # the drawing's own words, exported as text, over the picture
+        page.insert_text((120, y), "BEAM COLUMN")  # 6 words, 0.5 per sq in
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == []
+
+
+def test_only_the_tiles_near_what_the_glance_finds_are_read_in_full(engine, monkeypatch):
+    """A picture of linework with one printed label: every full-resolution tile
+    is non-blank (the grey lines), but only those near the label are read."""
+    doc = fitz.open()
+    page = doc.new_page(width=1600, height=1200)
+    pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 1500, 1100), False)
+    pm.clear_with(255)
+    pm.set_rect(fitz.IRect(1296, 950, 1326, 962), (0, 0, 0))  # the one label, between two lines,, printed in the picture
+    page.insert_image(fitz.Rect(50, 50, 1550, 1150), pixmap=pm)
+    for x in range(60, 1550, 40):  # linework: too pale for the stand-in engine, not blank
+        page.draw_line((x, 50), (x, 1150), color=(0.6, 0.6, 0.6), width=1)
+    page.insert_text((10, 1190), "NOTE")
+    zoom_now, full_reads = {}, []
+    real_tiles, real_lines = page_ocr.tiles, ocr.image_lines
+
+    def tiles(region, zoom):
+        for t in real_tiles(region, zoom):
+            zoom_now["z"] = zoom
+            yield t
+
+    def lines(pix, pad_to=None, stage="upload"):
+        if zoom_now["z"] == page_ocr.OCR_DPI / 72:
+            full_reads.append(pix)
+        return real_lines(pix, pad_to=pad_to, stage=stage)
+
+    monkeypatch.setattr(page_ocr, "tiles", tiles)
+    monkeypatch.setattr(ocr, "image_lines", lines)
+    result = page_ocr.read_page(page)
+    [line] = result.lines
+    assert line.rect == pytest.approx((1346, 1000, 1376, 1012), abs=1.5)
+    every = len(list(real_tiles(fitz.Rect(50, 50, 1550, 1150), page_ocr.OCR_DPI / 72)))
+    assert 0 < len(full_reads) < every / 2
+
+
+@pytest.fixture
+def google(monkeypatch):
+    """Pages read by Google Vision; the stand-in finds boxes like `engine`, and
+    the local engine must never be asked for a page."""
+    import config
+
+    calls = []
+    monkeypatch.setattr(config, "OCR_ENGINE_UPLOAD", "google")
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "test-key")
+    monkeypatch.setattr(ocr, "google_lines", lambda pix: calls.append(pix.irect) or _boxes_engine(pix))
+    monkeypatch.setattr(ocr, "image_lines", lambda *a, **k: pytest.fail("a page went to the local engine"))
+    monkeypatch.setattr(ocr, "image_boxes", lambda *a, **k: pytest.fail("a page was glanced at locally"))
+    return calls
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_google_reads_a_page_in_one_call_and_lines_land_where_drawn(google, rotation):
+    doc, page = _sheet(rotation, boxes=((100, 100, 160, 112), (900, 600, 1000, 640)), size=(3000, 2000))
+    result = page_ocr.read(page)
+    assert len(google) == 1  # one billed unit, however many tiles the local engine would cut
+    assert result.engine == "google"
+    got = sorted(l.rect for l in result.lines)
+    assert len(got) == 2
+    for rect, want in zip(got, [(100, 100, 160, 112), (900, 600, 1000, 640)]):
+        assert rect == pytest.approx(want, abs=1.5)
+
+
+def test_google_reads_a_sheet_of_pictures_whole_not_per_picture(google):
+    _, page = _picture_page(printed=True)
+    page.insert_image(fitz.Rect(600, 400, 900, 600), pixmap=fitz.Pixmap(page.get_pixmap(clip=fitz.Rect(100, 100, 400, 300)), 0))
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and len(google) == 1
+    assert page_ocr.to_chunks(result, page)[0].source_settings["engine"] == "google"
+
+
+def test_google_without_a_key_falls_back_to_the_local_engine(monkeypatch, engine):
+    import config
+
+    monkeypatch.setattr(config, "OCR_ENGINE_UPLOAD", "google")
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "")
+    monkeypatch.setattr(ocr, "google_lines", lambda pix: pytest.fail("Google was called without a key"))
+    doc, page = _sheet()
+    result = page_ocr.read(page)
+    assert len(result.lines) == 1 and result.engine != "google"
+
+
+def test_google_is_not_called_for_a_sheet_whose_pictures_are_blank(google):
+    _, page = _picture_page(printed=False)
+    result = page_ocr.read_page(page)
+    assert result.reason == "pictures on the sheet" and result.lines == [] and google == []
