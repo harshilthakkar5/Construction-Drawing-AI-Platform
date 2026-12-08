@@ -688,3 +688,15 @@ def test_google_stage_keeps_small_images_on_rapidocr(monkeypatch):
     assert ocr.google_ready("rfi") is False
     monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "k")
     assert ocr.google_ready("rfi") is True
+
+
+def test_google_gets_a_lossless_png_and_jpeg_only_when_the_png_is_too_big(monkeypatch):
+    import fitz
+
+    import os
+
+    pix = fitz.Pixmap(fitz.csGRAY, 400, 300, os.urandom(400 * 300), False)  # noise: a PNG cannot pack it
+    png = ocr._google_image(pix)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    monkeypatch.setattr(ocr, "GOOGLE_MAX_B64", len(png))  # the PNG no longer fits; a JPEG does
+    assert ocr._google_image(pix)[:2] == b"\xff\xd8"

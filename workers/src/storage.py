@@ -97,3 +97,13 @@ def put_bytes(key: str, data: bytes, content_type: str) -> None:
     _s3.put_object(
         Bucket=config.SPACES_BUCKET, Key=key, Body=data, ContentType=content_type, **extra
     )
+
+
+def local_pdf(document_id: str, key: str) -> str:
+    """The document's PDF on this worker's disk, downloaded once: the quick
+    pass, the title-block read and the full pass each fetched all of it again
+    (233 MB, ~30 s apiece on a laptop). A document's bytes never change, so the
+    RFI review's disk cache (RFI_PDF_CACHE_MB) holds it for all of them."""
+    from rfi_review import cached_pdf  # heavy module, loaded only when a PDF is needed
+
+    return cached_pdf(document_id, key)

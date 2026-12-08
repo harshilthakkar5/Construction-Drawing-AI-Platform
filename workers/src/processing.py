@@ -598,10 +598,9 @@ def _process_document(project_id: str, document_id: str, spaces_key: str) -> dic
         log.info("[doc %s] stage 1-2/6: no page needs work — skipping the download", doc_tag)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            pdf_path = os.path.join(tmp, "original.pdf")
             log.info("[doc %s] stage 1/6 download: %s", doc_tag, spaces_key)
             try:
-                storage.download_to_file(spaces_key, pdf_path)
+                pdf_path = storage.local_pdf(document_id, spaces_key)
             except Exception:
                 log.exception("[doc %s] stage 1/6 download FAILED for %s", doc_tag, spaces_key)
                 raise

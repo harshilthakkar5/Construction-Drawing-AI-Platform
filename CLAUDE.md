@@ -2552,7 +2552,7 @@ page picture is SENT TO GOOGLE as one DOCUMENT_TEXT_DETECTION call, one billed u
 ~$1.50 per 1,000). `page_ocr._google_region` reads the whole page in one call at `OCR_DPI` (capped under Vision's
 75 MP), no tiles and no glance; a "pictures" page is read whole too, since a per-region read would bill per
 region. Only PAGES go to Google — title blocks, grid labels and the glance stay on RapidOCR (`ocr._local`),
-since each is one small image and would be one billed call. Without the key the stage falls back to RapidOCR,
+since each is one small image and would be one billed call. The picture goes as a lossless grayscale PNG (`ocr._google_image`, JPEG only past the request limit): on UT Law S it is 45% fewer bytes than the JPEG q90 it replaced and a third the encode time, and once one picture on a page is worth reading the rest are not decoded (Google reads the whole page anyway). The quick pass, the title-block read and the full pass share ONE download of the PDF per worker (`storage.local_pdf` → the RFI review's disk cache); each fetched all of it before (233 MB, ~30 s on a laptop). Without the key the stage falls back to RapidOCR,
 said once. A refusal, or a timeout/5xx/unreachable on all 3 tries (`ocr.GOOGLE_RETRY_WAITS`: 5 s then 30 s — retrying at
 once lost pages 118-119 of a real upload to a ~25 s drop), is an `OcrError` (the page stays unmarked), never an empty
 reading; such a page is tried once more when the rest of its document is done (`processing._retry_failed_ocr`, which
