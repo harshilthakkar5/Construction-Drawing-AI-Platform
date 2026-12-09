@@ -18,6 +18,7 @@ Stages (each logged, errors logged with the failing stage/page):
 import contextlib
 import ctypes
 import io
+import logging
 import math
 import multiprocessing
 import os
@@ -618,6 +619,10 @@ def _page_processes(modes, indices) -> bool:
 def _page_process_start(pdf_path: str) -> None:
     global _child_pdf
     _child_pdf = fitz.open(pdf_path)  # closed when the process ends with the pool
+    # The parent already said these once; six processes said each again, plus a line per Google call.
+    ocr._google_noted.update({("upload", "ready"), ("upload", "missing")})
+    logging.getLogger("db").setLevel(logging.WARNING)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def _page_in_process(project_id, document_id, index, offset, mode) -> tuple:

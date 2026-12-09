@@ -610,7 +610,7 @@ function CreateRfiDialog({
                       disabled={o?.kind === "created" || save.isPending}
                       onClick={() => openStage(i)}
                       aria-current={current ? "step" : undefined}
-                      title={`Stage ${p.id} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
+                      title={`Stage ${Number(p.id)} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
                       className={cn(
                         "flex min-h-12 w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs leading-tight shadow-xs transition-colors",
                         current ? "border-primary bg-primary text-primary-foreground shadow-md"
@@ -619,7 +619,7 @@ function CreateRfiDialog({
                               : "bg-card hover:bg-accent/50",
                       )}
                     >
-                      <span className={cn("font-mono text-[0.7rem]", !current && "text-muted-foreground")}>{p.id}</span>
+                      <span className={cn("text-xs font-medium tabular-nums", !current && "text-muted-foreground")}>{Number(p.id)}</span>
                       {(() => { const Icon = STAGE_ICONS[p.id] ?? BoxIcon; return <Icon className={cn("size-5 shrink-0", !current && "text-primary")} />; })()}
                       <span className={cn("min-w-0 flex-1 font-medium", o?.kind === "skipped" && !current && "line-through")}>{p.name}</span>
                       {(current || o?.kind === "created") && (
@@ -673,7 +673,7 @@ function CreateRfiDialog({
             <div className="flex flex-wrap items-center gap-3">
               {!edit && stage && (
                 <p className="text-lg font-semibold">
-                  <span className="text-muted-foreground font-mono text-sm">Stage {stage.id}</span> {stage.name}
+                  <span className="text-muted-foreground text-sm">Stage {Number(stage.id)}</span> {stage.name}
                 </p>
               )}
               <label className="ml-auto flex min-w-64 flex-1 items-center gap-2 text-sm font-medium sm:max-w-md" htmlFor="rfi-name">
@@ -907,7 +907,7 @@ function SearchResults({
           <section key={id} className="rounded-xl border">
             {onOpenStage && <button type="button" onClick={() => onOpenStage(id)}
               className="bg-muted/40 hover:bg-muted flex w-full items-baseline gap-2 rounded-t-xl border-b px-4 py-2.5 text-left">
-              <span className="text-muted-foreground text-xs font-medium">Stage {pkg.id}</span>
+              <span className="text-muted-foreground text-xs font-medium">Stage {Number(pkg.id)}</span>
               <span className="text-sm font-semibold">{pkg.name}</span>
               <span className="text-muted-foreground ml-auto text-xs">Open stage</span>
             </button>}
