@@ -515,18 +515,34 @@ def line_aliases(systems: list[GridSystem], pages: dict[str, Page]) -> dict[str,
     """Per discipline, the pairs of names one drawn line carries (grid.shared_lines):
     UT Law's structural sheets bubble one line "2.3" at one end and "2.4" at
     the other, and "1.4"/"1.5" the same way. Only pairs — a group of three is
-    an enlarged plan whose bubbles were all pushed to one edge."""
+    an enlarged plan whose bubbles were all pushed to one edge. A pair another
+    sheet of the discipline draws as two SEPARATE lines in the same direction is
+    two lines (UT Law's 4 and 4.5: together on 2 sheets, apart on 10): kept, it
+    read "4/4.5 = 6.3" and "4/4.5 = 6" and split RFI 002 into two RFIs. Only the
+    same direction counts: the other one holds a two-named line's END bubbles,
+    which are always apart (2.3 and 2.4 at the two ends of one row)."""
     from grid import shared_lines
 
-    out: dict[str, set[frozenset[str]]] = {}
+    together: dict[tuple[str, str], set[frozenset[str]]] = {}
+    seen: list[tuple[str, str, dict, set]] = []
     for system in systems:
         page = pages.get(system.page_id)
         if page is None:
             continue
-        for axis in (system.along_x, system.along_y):
-            for group in shared_lines(axis):
+        for direction, axis in (("x", system.along_x), ("y", system.along_y)):
+            groups = {frozenset(g) for g in shared_lines(axis)}
+            seen.append((_discipline(page), direction, axis, groups))
+            for group in groups:
                 if len(group) == 2:
-                    out.setdefault(_discipline(page), set()).add(frozenset(group))
+                    together.setdefault((_discipline(page), direction), set()).add(group)
+    for discipline, direction, axis, groups in seen:
+        pairs = together.get((discipline, direction), set())
+        for pair in list(pairs):
+            if pair <= axis.keys() and pair not in groups:
+                pairs.discard(pair)
+    out: dict[str, set[frozenset[str]]] = {}
+    for (discipline, _), pairs in together.items():
+        out.setdefault(discipline, set()).update(pairs)
     return out
 
 

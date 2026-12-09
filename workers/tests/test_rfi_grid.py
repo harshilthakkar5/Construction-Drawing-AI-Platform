@@ -667,3 +667,14 @@ def test_a_grid_read_by_ocr_marks_its_evidence_so_the_finding_is_capped():
                                  question="q?", facts={}, evidence=[rfi_grid._evidence(drawn, page, ["14"], "S1.1D", "y")])
     rfi_checks.mark_ocr(finding)
     assert finding.confidence == "medium" and "OCR" in finding.question
+
+
+def test_two_names_drawn_apart_on_another_sheet_are_two_lines():
+    """UT Law: 4 and 4.5 coincide on one structural sheet and are two separate
+    lines on fourteen others. Kept as one line, a sheet read "4/4.5 = 6.3" and
+    "4/4.5 = 6" and the dispute was split into a second RFI."""
+    pages = [page("s1", "S2.105", "structural", 1), page("s3", "S4.150", "structural", 3)]
+    two_names = dict(STRUCT_ROWS, **{"2.4": STRUCT_ROWS["2"]})
+    apart = dict(STRUCT_ROWS, **{"2.4": STRUCT_ROWS["2"] + 90})
+    systems = [GridSystem("s1", "blue 27pt", {}, two_names), GridSystem("s3", "blue 27pt", {}, apart)]
+    assert rfi_grid.line_aliases(systems, {p.id: p for p in pages}) == {"structural": set()}
