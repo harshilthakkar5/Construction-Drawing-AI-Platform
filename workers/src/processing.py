@@ -76,6 +76,20 @@ class Progress:
         db.set_document_progress(self.document_id, data)
 
 
+def _page_png(page) -> bytes:
+    """The viewer's page picture as a 256-colour PNG: a third the bytes of a
+    full-colour one (1.39 → 0.45 MB a sheet on UT Law S) and a third the encode
+    time, with the lines and text unchanged to the eye. Every byte crosses the
+    worker's uplink when storage is in the cloud, and that upload set the pace
+    of the whole quick pass."""
+    zoom = fitz.Matrix(config.PAGE_RENDER_ZOOM, config.PAGE_RENDER_ZOOM)
+    pix = page.get_pixmap(matrix=zoom, alpha=False)
+    img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    out = io.BytesIO()
+    img.quantize(colors=256, method=Image.Quantize.FASTOCTREE).save(out, "PNG")
+    return out.getvalue()
+
+
 def _thumbnail_jpg(page) -> bytes:
     """Render the thumbnail straight from the page at thumbnail scale.
 
@@ -197,8 +211,7 @@ def _quick_page(project_id: str, document_id: str, page, page_number: int, offse
                 text: str) -> None:
     """Picture, thumbnail and text layer: enough to view the page and read its
     title block. No OCR and nothing a search can find."""
-    zoom = fitz.Matrix(config.PAGE_RENDER_ZOOM, config.PAGE_RENDER_ZOOM)
-    png = page.get_pixmap(matrix=zoom).tobytes("png")
+    png = _page_png(page)
     storage.put_bytes(
         storage.page_image_key(project_id, document_id, page_number), png, "image/png"
     )
