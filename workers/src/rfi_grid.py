@@ -69,10 +69,11 @@ MIN_MATCHED_SHARE = 0.5
 # How many more lines the best offset must match than the runner-up. One is
 # what a one-bay shift of a regular grid costs, so one is not enough.
 MIN_MARGIN = 2
-# Distinct naming pairs compared at most — a 1000-sheet set with every plan
-# gridded identically collapses to a handful, and a set that does not is not
-# one this check can read in bulk.
-MAX_SYSTEMS = 80
+# Grids compared at most. A grid is kept PER SHEET (scale and discipline are per
+# sheet), so this counts gridded sheets, not distinct namings: 80 cut the UT Law
+# set (351 sheets, 103 grids) before its architectural sheets when the structural
+# set was uploaded first, and RFI 002 depended on upload order. A pair is cheap.
+MAX_SYSTEMS = 600
 # A label's bubbles further apart than this ALONG its axis are two different
 # lines that share a name — two viewports, not one grid. The two ends of one
 # line differ by a few points (S2.105's H: 18pt for a kinked line); two views

@@ -2758,6 +2758,9 @@ false one is a question someone has to answer:
     agree; one that contradicts the merged mapping is a separate dispute; a lone finding keeps its
     old fingerprint so an RFI already accepted from it is not proposed again. The highlight is ONE END of the
     renamed lines, never their union, which spans the sheet. `RFI_GRID_CHECK=false` skips it.
+    A grid is kept per SHEET, so `MAX_SYSTEMS` (600) counts gridded sheets: at 80 the UT Law set
+    (103 grids) dropped its architectural sheets when the structural set was uploaded first, and
+    RFI 002 depended on upload order (e2e, Dec 2026).
     `align` refines the winning vote bin by trying the median of EACH of its three bins and
     keeping the best: one median over all three was pulled off a true offset sitting just past a
     bin edge (A1.01 against S2.01 at -27.3pt landed at -22.8, matched 2 lines instead of 17) and

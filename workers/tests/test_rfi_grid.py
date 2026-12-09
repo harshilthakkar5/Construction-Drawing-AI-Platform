@@ -109,6 +109,20 @@ def test_an_architectural_and_a_structural_sheet_are_compared():
     assert {e["sheetNumber"] for e in findings[0].evidence} == {"S2.105", "A3.01"}
 
 
+def test_a_large_set_still_compares_the_sheets_uploaded_last():
+    # 100 gridded sheets ahead of the pair that disagrees: the old cap of 80 cut it.
+    filler = [(page(f"f{i}", f"S9.{i:03d}", "structural", i + 1),
+               GridSystem(f"f{i}", "blue 27pt", {f"Z{i}": 100.0, f"Y{i}": 300.0}, {f"X{i}": 100.0, f"W{i}": 500.0}))
+              for i in range(100)]
+    pages = [p for p, _ in filler] + [page("s", "S2.105", "structural", 101), page("a", "A3.01", "architectural", 102)]
+    systems = [g for _, g in filler] + [
+        GridSystem("s", "blue 27pt", COLUMNS, STRUCT_ROWS),
+        GridSystem("a", "grey 18pt", shifted(COLUMNS, -146), shifted(ARCH_ROWS, -30)),
+    ]
+    findings, _ = grid_mismatches(pages, systems)
+    assert [f.facts["sheets"] for f in findings] == [["S2.105", "A3.01"]]
+
+
 def _cross_sheet(scale_s=(), scale_a=(), bubbles_a=None):
     pages = [page("s", "S1.102", "structural", 1), page("a", "A3.36", "architectural", 2)]
     systems = [
