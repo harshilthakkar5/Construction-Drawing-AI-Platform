@@ -364,7 +364,9 @@ export function ProjectView({ projectId }: { projectId: string }) {
                     <TabsTrigger
                       key={value}
                       value={value}
-                      className="text-foreground/80 hover:bg-accent/60 data-[state=active]:bg-accent data-[state=active]:text-primary h-auto min-w-0 flex-col gap-1 rounded-lg px-1.5 py-2 text-xs font-semibold data-[state=active]:shadow-none dark:data-[state=active]:border-transparent"
+                      disabled={value === "rfis" && chat.locked}
+                      title={value === "rfis" && chat.locked ? `RFIs open when processing finishes (${chat.done} of ${chat.total} pages)` : undefined}
+                      className="disabled:opacity-40 text-foreground/80 hover:bg-accent/60 data-[state=active]:bg-accent data-[state=active]:text-primary h-auto min-w-0 flex-col gap-1 rounded-lg px-1.5 py-2 text-xs font-semibold data-[state=active]:shadow-none dark:data-[state=active]:border-transparent"
                     >
                       <Icon />
                       <span className="max-w-full truncate">{label}</span>
@@ -398,7 +400,16 @@ export function ProjectView({ projectId }: { projectId: string }) {
                 <DocumentsPanel projectId={projectId} />
               </TabsContent>
               <TabsContent value="rfis" className="mt-2">
-                <RfiPanel projectId={projectId} />
+                {chat.locked ? (
+                  <div className="text-muted-foreground px-4 py-10 text-center text-sm">
+                    <p className="text-foreground font-medium">RFIs will be ready when processing finishes</p>
+                    <p className="mt-1">
+                      {chat.done} of {chat.total} pages processed. You can keep working meanwhile.
+                    </p>
+                  </div>
+                ) : (
+                  <RfiPanel projectId={projectId} />
+                )}
               </TabsContent>
               <TabsContent value="settings" className="mt-2">
                 <ProjectSettings projectId={projectId} />

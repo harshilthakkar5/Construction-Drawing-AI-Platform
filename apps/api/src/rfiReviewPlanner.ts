@@ -66,6 +66,7 @@ import {
   type TitleReference,
 } from "./rfiReviewRules.js";
 import { PRICING_VERSION, estimateCostUsd, pricingConfidence, withUsageContext } from "./usage.js";
+import { pricedChecks } from "./rfiSets.js";
 
 /**
  * Plans a targeted RFI review BEFORE any review model call is spent, and
@@ -748,7 +749,7 @@ export async function planReview(
   if (outOfScope.length) scope.outOfScope = outOfScope;
   const hash = scopeHash(scope, selection.checkIds, request.depth, { provider: settings.provider, model: settings.model, limits: settings.limits });
   // Library questions are asked alongside the catalogue ones, roughly three to a check's prompt weight.
-  const asked = selection.checkIds.length + Math.ceil((libraryScope?.questions.length ?? 0) / 3);
+  const asked = pricedChecks(selection.checkIds.length, libraryScope?.questions.length ?? 0);
   const estimate = estimateFor(scope, settings, request.depth, asked, { tokens: planningTokens, costUsd: planningCostUsd });
 
   const docIds = [...new Set(scope.pages.map((p) => p.documentId))];
@@ -799,7 +800,7 @@ export async function planReview(
   });
 }
 
-function estimateFor(
+export function estimateFor(
   scope: ReviewScope,
   settings: ResolvedSettings,
   depth: RfiReviewDepth,

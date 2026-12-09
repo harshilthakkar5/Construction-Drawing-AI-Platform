@@ -1,11 +1,14 @@
 import {
+  RFI_REVIEW_DEPTHS,
   libraryCatalogueIds,
+  type RfiReviewDepth,
   type RfiLibraryDto,
   type RfiLibraryQuestionDto,
   type RfiProjectSettings,
   type RfiReviewThinking,
   type RfiSetItem,
 } from "@cdip/shared";
+import type { ReviewScope } from "./rfiReviewRules.js";
 
 /**
  * A named RFI's plan request for ONE of its elements: the RFI's sheets (one
@@ -55,4 +58,55 @@ export function setCost(estimates: ({ costLowUsd: number | null; costHighUsd: nu
     high += e.costHighUsd;
   }
   return { costLowUsd: low, costHighUsd: high };
+}
+
+/**
+ * The scope an element's review TYPICALLY has, for a price shown while a person
+ * is still ticking (no plan, no search, nothing stored): planning fills the
+ * depth's caps with the picked sheets, the sheets they point to and related
+ * pages, so the caps are what gets priced, at the project's average chunk size.
+ * The exact price comes from the plan made on Create. Pure.
+ */
+export function typicalScope(depth: RfiReviewDepth, avgChunkTokens: number): ReviewScope {
+  const caps = RFI_REVIEW_DEPTHS[depth];
+  const pages = Array.from({ length: caps.visualPages }, (_, i) => ({
+    pageId: `p${i}`,
+    documentId: "",
+    pageNumber: i + 1,
+    combinedPageNumber: null,
+    sheetNumber: null,
+    discipline: null,
+    pdfWidth: null,
+    pdfHeight: null,
+    role: "related",
+    reason: "",
+    visual: true,
+    crops: Array.from({ length: caps.cropsPerPage }, (_, j) => ({ chunkId: `p${i}c${j}`, bbox: null })),
+  }));
+  const chunks = Array.from({ length: caps.chunks }, (_, i) => ({
+    chunkId: `c${i}`,
+    pageId: `p${i % caps.visualPages}`,
+    kind: "text",
+    text: "",
+    bbox: null,
+    tokenCount: Math.max(1, Math.round(avgChunkTokens)),
+    score: 0,
+  }));
+  return { sides: [], pages, chunks, omitted: [] };
+}
+
+/** How many checks a review of `questions` library questions is priced at: the
+ * catalogue questions they link to, plus the library questions themselves at
+ * about three to a check's prompt weight — the planner's own count. Pure. */
+export const pricedChecks = (catalogue: number, questions: number) => catalogue + Math.ceil(questions / 3);
+
+/** The elements an edit changes the price of: "all" when the sheets changed,
+ * else those removed or whose questions changed. Order does not count. Pure. */
+export function changedElements(
+  oldSheets: string[], oldItems: RfiSetItem[], sheets: string[], items: RfiSetItem[],
+): "all" | Set<string> {
+  const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+  if (!same([...new Set(oldSheets)], [...new Set(sheets)])) return "all";
+  const now = new Map(items.map((i) => [i.elementId, i.questionIds]));
+  return new Set(oldItems.filter((i) => !now.has(i.elementId) || !same(i.questionIds, now.get(i.elementId)!)).map((i) => i.elementId));
 }

@@ -213,6 +213,18 @@ class TestThumbnail:
             # MuPDF rounds to whole pixels when scaling.
             assert abs(img.width - processing.config.THUMB_WIDTH) <= 2
 
+    def test_page_picture_is_a_256_colour_png_at_the_render_zoom(self, processing, pdf_path):
+        from PIL import Image
+        import io
+
+        doc = fitz.open(pdf_path)
+        png = processing._page_png(doc[0])
+        width = doc[0].rect.width * processing.config.PAGE_RENDER_ZOOM
+        doc.close()
+        with Image.open(io.BytesIO(png)) as img:
+            assert img.format == "PNG" and img.mode == "P"
+            assert abs(img.width - width) <= 2
+
 
 class TestTableDetectionBudget:
     """Detection cost is unbounded on drawing-heavy sheets — measured at 32s a

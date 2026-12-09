@@ -340,7 +340,7 @@ export function CombinedViewer({
                 e.combinedPageNumber === currentPage && "border-primary ring-ring/40 ring-2",
               )}
               onClick={() => requestJump(e.combinedPageNumber)}
-              title={`${e.filename}, page ${e.pageNumber}`}
+              title={`${e.sheetNumber ? `${e.sheetNumber} · ` : ""}${e.filename}, page ${e.pageNumber}`}
             >
               {e.hasImage ? (
                 <img
@@ -354,7 +354,10 @@ export function CombinedViewer({
                   …
                 </div>
               )}
-              <div className="mt-0.5 text-center text-xs text-muted-foreground">{e.combinedPageNumber}</div>
+              <div className="mt-0.5 flex items-baseline justify-center gap-1 text-xs text-muted-foreground">
+                {e.sheetNumber && <span className="sheet-reference text-foreground truncate font-medium">{e.sheetNumber}</span>}
+                <span className="shrink-0">{e.combinedPageNumber}</span>
+              </div>
             </button>
           ))}
         </div>

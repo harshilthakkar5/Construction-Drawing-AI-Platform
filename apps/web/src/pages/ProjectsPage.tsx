@@ -452,7 +452,7 @@ function CreateProjectDialog({ onClose }: { onClose: () => void }) {
           <DialogHeader>
             <DialogTitle>New project</DialogTitle>
             <DialogDescription>
-              A project holds one drawing set. Upload its PDFs once it exists.
+              Give your project a name. You can add the drawings right after.
             </DialogDescription>
           </DialogHeader>
           <TextField
