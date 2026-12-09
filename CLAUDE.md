@@ -2557,7 +2557,7 @@ said once. A refusal, or a timeout/5xx/unreachable on all 3 tries (`ocr.GOOGLE_R
 once lost pages 118-119 of a real upload to a ~25 s drop), is an `OcrError` (the page stays unmarked), never an empty
 reading; such a page is tried once more when the rest of its document is done (`processing._retry_failed_ocr`, which
 stops at the first page that fails again).
-Where a full pass spends its time is logged once per document (`processing.StepTimes`: "stage 2/6 time a page: Google Vision wait 6.4s, OCR (our side) 5.8s, tables 1.0s …"; `ocr.take_google_wait` splits Google's answer time from ours). Measured on the UT Law structural set (Dec 2026): the page threads share Python's one lock, so 6 threads do the CPU work one page at a time and the wall time is the SUM of it (~2.5 s a page here, ~5 s on a laptop). 0.9 s of it was `get_image_info(xrefs=True)` decoding and fingerprinting all 90 picture tiles twice just to learn their ids; `page_ocr.image_infos` matches them by MuPDF's placement order instead (exact way as fallback; same ids on 570 pages): 36 pages at 6 threads 117 s → 90 s. What is left is the 200-DPI render for Google (~0.7 s), the table finder (~1 s) and the black-and-white encode (~0.4 s).
+Where a full pass spends its time is logged once per document (`processing.StepTimes`: "stage 2/6 time a page: Google Vision wait 6.4s, OCR (our side) 5.8s, tables 1.0s …"; `ocr.take_google_wait` splits Google's answer time from ours). Measured on the UT Law structural set (Dec 2026): the page threads share Python's one lock, so 6 threads do the CPU work one page at a time and the wall time is the SUM of it (~2.5 s a page here, ~5 s on a laptop). 0.9 s of it was `get_image_info(xrefs=True)` decoding and fingerprinting all 90 picture tiles twice just to learn their ids; `page_ocr.image_infos` matches them by MuPDF's placement order instead (exact way as fallback; same ids on 570 pages): 36 pages at 6 threads 117 s → 90 s. What is left is the 200-DPI render for Google (~0.7 s) and the table finder (~1 s); the black-and-white encode went 0.4 → 0.2 s (a lookup table straight to 1 bit). The text-layer overlap check is ~0.02 s a page and was left alone. Pages now run in processes (see Parallelism).
 Chunks keep `sourceModel = "ocr:paddleocr"` (what the checks and `replace_page_ocr` key on) with
 `sourceSettings.engine = "google"`. Measured earlier on UT Law S 129–131: 95–97% of words, against 92–97% local.
 An NVIDIA card runs PaddleOCR through `deploy/docker-compose.gpu.yml` (an add-on to the local file) and
@@ -3776,9 +3776,17 @@ Jobs run concurrently per queue (`config.PROCESS_CONCURRENCY` etc., all defaulti
 `replicas × concurrency`. Within one document, pages are extracted by a thread pool
 (`PAGE_CONCURRENCY`, `processing._extract_pages`) — queue concurrency does nothing for a single
 large PDF. Each page thread opens its OWN `fitz.Document` (a shared one is not thread-safe), and
-`PROCESS_CONCURRENCY × PAGE_CONCURRENCY` is what sizes both memory and `DB_POOL_SIZE`. The handlers hand their synchronous body to `asyncio.to_thread`, so
-the threads genuinely overlap (PyMuPDF releases the GIL while rendering; everything else is
-network I/O).
+`PROCESS_CONCURRENCY × PAGE_CONCURRENCY` is what sizes both memory and `DB_POOL_SIZE`.
+PyMuPDF does NOT release the GIL: measured, page THREADS took turns on the CPU work and a document
+took the sum of its pages' CPU time. So each page now runs in its own spawned process
+(`PAGE_PROCESSES`, default on; `_page_in_process`, which opens the PDF once per process and sends
+its timings and vision tally back to the parent, which keeps progress and counting). Measured on 36-60
+UT Law S sheets, 4 at once, Google faked: quick pass 59 s → 21 s, full pass with a 7 s Google answer
+116 s → 101 s (75 s at 8). A page process kept ~400 MB after six sheets until it hands memory back
+after each page (`store_shrink` + `malloc_trim`): ~140 MB more per page in flight than a thread.
+Threads stay when the upload reads pages with a LOCAL OCR engine (`_page_processes`), which every
+process would load again. Each process has its own table-detection lock and budget, so every page
+now gets table detection (a thread arriving mid-scan skipped its own).
 
 `process_document` holds a `db.document_lock` (a `pg_try_advisory_lock`) for the whole run and
 DISCARDS a delivery it cannot acquire: BullMQ re-delivers a job whose lock lapses, and with

@@ -16,13 +16,15 @@ Stages (each logged, errors logged with the failing stage/page):
 """
 
 import contextlib
+import ctypes
 import io
 import math
+import multiprocessing
 import os
 import tempfile
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
 import fitz  # PyMuPDF
@@ -277,13 +279,13 @@ class StepTimes:
         with self._lock:
             self.seconds[name] = self.seconds.get(name, 0.0) + seconds
 
-    def report(self, doc_tag: str, pages: int, wall: float, threads: int) -> None:
+    def report(self, doc_tag: str, pages: int, wall: float, threads: int, kind: str = "threads") -> None:
         if not pages:
             return
         parts = [f"{name} {s / pages:.1f}s" for name, s in
                  sorted(self.seconds.items(), key=lambda kv: -kv[1]) if s / pages >= 0.05]
-        log.info("[doc %s] stage 2/6 time a page: %s (%.1fs a page in all, %d threads at once)",
-                 doc_tag, ", ".join(parts) or "nothing measured", wall * threads / pages, threads)
+        log.info("[doc %s] stage 2/6 time a page: %s (%.1fs a page in all, %d %s at once)",
+                 doc_tag, ", ".join(parts) or "nothing measured", wall * threads / pages, threads, kind)
 
 
 class DocumentSpend:
@@ -327,6 +329,14 @@ class DocumentSpend:
     def refused_crops(self, reason: str) -> None:
         with self._lock:
             self.refusals[reason] = self.refusals.get(reason, 0) + 1
+
+    def merge(self, counts: dict) -> None:
+        """Add what a page process counted (`vars` of its own tally, minus the lock)."""
+        with self._lock:
+            for key in ("crop_pages", "sheet_pages", "images", "calls"):
+                setattr(self, key, getattr(self, key) + counts[key])
+            for reason, pages in counts["refusals"].items():
+                self.refusals[reason] = self.refusals.get(reason, 0) + pages
 
     def described_pages(self) -> int:
         return self.crop_pages + self.sheet_pages
@@ -490,17 +500,20 @@ def _extract_pages(
     times = StepTimes()
     started = time.monotonic()
 
-    def handle(index: int) -> None:
+    def handle(index: int) -> tuple[bool, bool]:
         pdf = getattr(local, "pdf", None)
         if pdf is None:
             pdf = local.pdf = fitz.open(pdf_path)
             with lock:
                 opened.append(pdf)
-        quick, full, discipline = (modes or {}).get(index, (True, True, None))
-        # The vision pass is billed to the discipline it was run for.
-        with usage.tagged(None, process_stage(discipline)):
-            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full, failed,
-                                     times)
+        return _page_task(project_id, document_id, pdf, index, offset, mode_of(index), spend, times)
+
+    def mode_of(index: int) -> tuple[bool, bool, str | None]:
+        return (modes or {}).get(index, (True, True, None))
+
+    def finished(index: int, used_ocr: bool, ocr_failed: bool) -> None:
+        if ocr_failed:
+            failed.append(index)
         with lock:
             counters["processed"] += 1
             if used_ocr:
@@ -521,13 +534,31 @@ def _extract_pages(
                 workers,
             )
 
-    log.info("[doc %s] stage 2/6 extract: %d threads", doc_tag, workers)
+    processes = workers > 1 and _page_processes(modes, indices)
+    log.info("[doc %s] stage 2/6 extract: %d %s", doc_tag, workers, "processes" if processes else "threads")
+    if processes:
+        pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context(_POOL_CONTEXT),
+                                   initializer=_page_process_start, initargs=(pdf_path,))
+    else:
+        pool = ThreadPoolExecutor(max_workers=workers)
     try:
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = {pool.submit(handle, i): i for i in indices}
+        with pool:
+            if processes:
+                futures = {pool.submit(_page_in_process, project_id, document_id, i, offset, mode_of(i)): i
+                           for i in indices}
+            else:
+                futures = {pool.submit(handle, i): i for i in indices}
             try:
                 for future in as_completed(futures):
-                    future.result()  # re-raises inside the worker thread's page
+                    result = future.result()  # re-raises the page's own error
+                    if processes:
+                        used_ocr, ocr_failed, seconds, counts = result
+                        for name, s in seconds.items():
+                            times.add(name, s)
+                        spend.merge(counts)
+                    else:
+                        used_ocr, ocr_failed = result
+                    finished(futures[future], used_ocr, ocr_failed)
             except Exception:
                 # Stop handing out new pages; those already running finish and
                 # commit, so nothing half-written is left behind.
@@ -540,7 +571,8 @@ def _extract_pages(
                     page_count,
                 )
                 raise
-        times.report(doc_tag, counters["processed"], time.monotonic() - started, workers)
+        times.report(doc_tag, counters["processed"], time.monotonic() - started, workers,
+                     "processes" if processes else "threads")
         if failed:
             _retry_failed_ocr(project_id, document_id, pdf_path, sorted(failed), offset, spend, modes,
                               counters, opened, doc_tag)
@@ -555,6 +587,51 @@ def _extract_pages(
             except Exception:  # noqa: BLE001 - closing must never mask the real error
                 pass
     return counters["processed"], counters["ocr"]
+
+
+def _page_task(project_id, document_id, pdf, index, offset, mode, spend, times) -> tuple[bool, bool]:
+    """One page of stage 2: (needed OCR, OCR failed)."""
+    quick, full, discipline = mode
+    failed: list[int] = []
+    # The vision pass is billed to the discipline it was run for.
+    with usage.tagged(None, process_stage(discipline)):
+        used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full, failed, times)
+    return used_ocr, bool(failed)
+
+
+# "spawn": a forked copy of a worker would inherit its threads' held locks (logging, the
+# database pool) and its event loop. Tests set "fork" so their stubs reach the children.
+_POOL_CONTEXT = "spawn"
+_child_pdf = None
+
+
+def _page_processes(modes, indices) -> bool:
+    """Whether pages may run in separate processes: not when a full pass reads pages
+    with a local OCR engine, which every process would load again (models, memory)."""
+    if not config.PAGE_PROCESSES:
+        return False
+    full = any((modes or {}).get(i, (True, True, None))[1] for i in indices)
+    local_ocr = config.OCR_ENABLED and not ocr.google_ready("upload") and ocr._local("upload") != "off"
+    return not (full and local_ocr)
+
+
+def _page_process_start(pdf_path: str) -> None:
+    global _child_pdf
+    _child_pdf = fitz.open(pdf_path)  # closed when the process ends with the pool
+
+
+def _page_in_process(project_id, document_id, index, offset, mode) -> tuple:
+    """`_page_task` in a page process; its timings and vision tally go back to the parent."""
+    spend, times = DocumentSpend(), StepTimes()
+    try:
+        used_ocr, ocr_failed = _page_task(project_id, document_id, _child_pdf, index, offset, mode, spend, times)
+    finally:
+        # A page leaves MuPDF's cache and freed-but-kept memory behind: a page process
+        # grew to ~400 MB over six sheets, and stays at ~120 MB with both handed back.
+        fitz.TOOLS.store_shrink(100)
+        with contextlib.suppress(Exception):  # glibc only; elsewhere the memory just stays
+            ctypes.CDLL(None).malloc_trim(0)
+    return used_ocr, ocr_failed, times.seconds, {k: v for k, v in vars(spend).items() if k != "_lock"}
 
 
 def _retry_failed_ocr(project_id, document_id, pdf_path, indices, offset, spend, modes,
