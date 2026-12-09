@@ -354,9 +354,11 @@ export function CombinedViewer({
                   …
                 </div>
               )}
-              <div className="mt-0.5 flex items-baseline justify-center gap-1 text-xs text-muted-foreground">
-                {e.sheetNumber && <span className="sheet-reference text-foreground truncate font-medium">{e.sheetNumber}</span>}
-                <span className="shrink-0">{e.combinedPageNumber}</span>
+              {/* The sheet number names the page; the page number only when no sheet number was read. */}
+              <div className="mt-0.5 truncate text-center text-xs">
+                {e.sheetNumber
+                  ? <span className="sheet-reference text-foreground font-medium">{e.sheetNumber}</span>
+                  : <span className="text-muted-foreground">p. {e.combinedPageNumber}</span>}
               </div>
             </button>
           ))}

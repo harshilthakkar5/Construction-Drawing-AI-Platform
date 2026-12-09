@@ -510,9 +510,11 @@ export function SheetPicker({
 
   return (
     <section className="flex min-w-0 flex-col gap-2">
-      <p className={`${t} font-medium`}>
-        {heading ?? (roomy ? "Sheets to read" : "3 · Sheets to read")} <span className="text-muted-foreground font-normal">(as many as you need)</span>
-      </p>
+      {heading !== "" && ( // "" = the caller draws its own heading
+        <p className={`${t} font-medium`}>
+          {heading ?? (roomy ? "Sheets to read" : "3 · Sheets to read")} <span className="text-muted-foreground font-normal">(as many as you need)</span>
+        </p>
+      )}
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {value.map((sheetNumber) => {
