@@ -176,7 +176,6 @@ def _local(stage: str) -> str:
 
 GOOGLE_URL = "https://vision.googleapis.com/v1/images:annotate"
 GOOGLE_MAX_B64 = 9_500_000      # Vision refuses a JSON request over 10 MB
-GOOGLE_BW_CUT = 160  # grey at or above this is paper; pale linework goes, text stays
 GOOGLE_MAX_PIXELS = 70_000_000  # ...and an image over 75 megapixels
 # Seconds before the 2nd and 3rd try. Retrying at once lost two pages to a ~25 s
 # network drop: both tries failed within the same second.
@@ -202,23 +201,15 @@ def google_ready(stage: str = "upload") -> bool:
 
 
 def _google_image(pix) -> bytes:
-    """The page picture as Vision gets it: BLACK AND WHITE (1 bit, cut at
-    `GOOGLE_BW_CUT`) as PNG, falling back to grey JPEG only when that would pass
-    the request limit. Line art needs no greys: on UT Law S 129-131 Google read
-    as many real words from it as from the grey picture (93.5-95.6% against
-    92.2-95.0%) at a ninth of the bytes, 0.24 MB a sheet against 2.6 MB of JPEG,
-    and answered in ~2 s instead of 12-20. The upload to Google is what a page
-    waits on."""
-    import io
-
+    """The page picture as Vision gets it: a lossless grayscale PNG, falling
+    back to JPEG only when the PNG would pass the request limit. Line art packs
+    far better as PNG: on UT Law's structural set it was 45% fewer bytes than
+    the JPEG (quality 90) this used to send, and a third of the encode time —
+    the upload to Google is what a page waits on."""
     import fitz
-    from PIL import Image
 
     gray = pix if pix.n == 1 and not pix.alpha else fitz.Pixmap(fitz.csGRAY, pix)
-    out = io.BytesIO()
-    (Image.frombytes("L", (gray.width, gray.height), gray.samples)
-     .point(lambda v: 255 if v >= GOOGLE_BW_CUT else 0).convert("1").save(out, "PNG"))
-    data = out.getvalue()
+    data = gray.tobytes("png")
     if len(data) * 4 / 3 < GOOGLE_MAX_B64:
         return data
     for quality in (90, 80, 70, 60):

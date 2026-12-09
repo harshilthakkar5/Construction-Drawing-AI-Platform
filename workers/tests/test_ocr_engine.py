@@ -690,18 +690,13 @@ def test_google_stage_keeps_small_images_on_rapidocr(monkeypatch):
     assert ocr.google_ready("rfi") is True
 
 
-def test_google_gets_a_black_and_white_png(monkeypatch):
-    import io
-    import os
-
+def test_google_gets_a_lossless_png_and_jpeg_only_when_the_png_is_too_big(monkeypatch):
     import fitz
-    from PIL import Image
+
+    import os
 
     pix = fitz.Pixmap(fitz.csGRAY, 400, 300, os.urandom(400 * 300), False)  # noise: a PNG cannot pack it
     png = ocr._google_image(pix)
     assert png[:8] == b"\x89PNG\r\n\x1a\n"
-    im = Image.open(io.BytesIO(png))
-    assert im.mode == "1" and im.size == (400, 300)
-    monkeypatch.setattr(ocr, "GOOGLE_MAX_B64", 1)  # nothing fits: refused, never sent cut short
-    with pytest.raises(ocr.OcrError):
-        ocr._google_image(pix)
+    monkeypatch.setattr(ocr, "GOOGLE_MAX_B64", len(png))  # the PNG no longer fits; a JPEG does
+    assert ocr._google_image(pix)[:2] == b"\xff\xd8"
