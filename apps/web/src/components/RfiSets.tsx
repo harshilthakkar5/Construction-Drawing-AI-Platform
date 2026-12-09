@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownToLineIcon, ArrowLeftIcon, BoxIcon, ChartNoAxesColumnIncreasingIcon, CheckIcon, Columns3Icon, ContainerIcon, FileTextIcon, GemIcon, InfoIcon, LandmarkIcon, LayersIcon, LinkIcon, MessageCircleQuestionIcon, RectangleHorizontalIcon, SparklesIcon, TruckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { elementIcon, STAGE_ICONS } from "./elementIcons";
+import { ArrowLeftIcon, BoxIcon, CheckIcon, InfoIcon, MessageCircleQuestionIcon, SparklesIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { userMessage,
   RFI_REVIEW_STAGE_LABELS,
@@ -378,13 +379,6 @@ type Editing = { id: string; name: string; sheets: string[]; items: { elementId:
  * Each stage used becomes its own RFI. With `edit`, the same page edits a saved
  * RFI: its elements listed, its choice ticked, saved over it.
  */
-/** One picture per library stage, by its number ("01".."12"). */
-const STAGE_ICONS: Record<string, typeof BoxIcon> = {
-  "01": FileTextIcon, "02": LayersIcon, "03": ArrowDownToLineIcon, "04": BoxIcon, "05": ContainerIcon,
-  "06": RectangleHorizontalIcon, "07": Columns3Icon, "08": LandmarkIcon, "09": ChartNoAxesColumnIncreasingIcon,
-  "10": TruckIcon, "11": GemIcon, "12": LinkIcon,
-};
-
 /** A numbered section of the Create RFI page. */
 function Step({ n, title, note, children }: { n: number; title: React.ReactNode; note?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -777,6 +771,7 @@ function CreateRfiDialog({
                           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
                             onClick={() => setExpanded(isOpen ? null : e.id)}>
                             {isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />}
+                            {(() => { const Icon = elementIcon(e.name, e.id); return <Icon className="text-primary size-5 shrink-0" aria-hidden />; })()}
                             <span className="truncate text-sm font-medium sm:text-base">{e.name}</span>
                             {e.custom && <Badge variant="outline">yours</Badge>}
                           </button>
@@ -1135,6 +1130,7 @@ function RfiSetDialog({
                             className="flex items-center gap-1.5 text-left disabled:cursor-default"
                             onClick={() => setOpenElement(isOpen ? null : elementId)}>
                             {element && active === 0 && (isOpen ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />)}
+                            {(() => { const Icon = elementIcon(names.get(item.elementId) ?? "", item.elementId); return <Icon className="text-primary size-4 shrink-0" aria-hidden />; })()}
                             <span className="text-sm font-medium">{run?.library?.element.name ?? names.get(item.elementId) ?? item.elementId}</span>
                           </button>
                           <span className="text-muted-foreground text-xs">
