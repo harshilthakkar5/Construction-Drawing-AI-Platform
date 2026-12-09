@@ -93,6 +93,9 @@ export function MarkedUpPdfButton({
  * and closed the parent, taking the preview with it.
  */
 function MarkedUpPdfPreview({ pkg, onClose }: { pkg: RfiPackageDto; onClose: () => void }) {
+  // Keep the URL it opened with: coming back to the tab refetches the package, which signs a new
+  // URL, and a new iframe src reloaded the PDF back to page 1.
+  const [previewUrl] = useState(pkg.previewUrl);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -128,8 +131,8 @@ function MarkedUpPdfPreview({ pkg, onClose }: { pkg: RfiPackageDto; onClose: () 
             ))}
           </div>
         )}
-        {pkg.previewUrl ? (
-          <iframe title="Marked-up RFI" src={pkg.previewUrl} className="min-h-0 w-full flex-1 bg-muted" />
+        {previewUrl ? (
+          <iframe title="Marked-up RFI" src={previewUrl} className="min-h-0 w-full flex-1 bg-muted" />
         ) : (
           <p className="p-6 text-sm text-muted-foreground">The preview is not available; download the PDF instead.</p>
         )}

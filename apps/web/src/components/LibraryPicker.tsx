@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightIcon, CornerDownRightIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon, ZoomInIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRightIcon, CornerDownRightIcon, MinusIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon, ZoomInIcon } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   RFI_CHECK_LABELS,
   RFI_CUSTOM_QUESTION_CHARS,
@@ -13,6 +13,7 @@ import {
   type RfiReviewCheckId,
 } from "@cdip/shared";
 import { api } from "@/api";
+import { cn } from "@/lib/utils";
 import { Notice, Spinner } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -135,7 +136,7 @@ export function LibraryPicker({
             {library.data!.packages.map((p) => (
               <SelectGroup key={p.id}>
                 <SelectLabel className="text-[11px]">
-                  {p.id} {p.name}
+                  {Number(p.id)}. {p.name}
                 </SelectLabel>
                 {p.elements.map((e) => (
                   <SelectItem key={e.id} value={e.id} className="text-xs">
@@ -416,7 +417,6 @@ const SHEET_HITS = 40;
  * click on it must never tick the sheet. */
 function SheetThumb({ projectId, sheet, className }: { projectId: string; sheet: LibrarySheet; className: string }) {
   const [open, setOpen] = useState(false);
-  const [actual, setActual] = useState(false);
   return (
     <>
       <button
@@ -436,29 +436,128 @@ function SheetThumb({ projectId, sheet, className }: { projectId: string; sheet:
         </span>
       </button>
       {open && (
-        <Dialog open onOpenChange={(o) => !o && (setOpen(false), setActual(false))}>
+        <Dialog open onOpenChange={(o) => !o && setOpen(false)}>
           <DialogContent className="flex max-h-[94vh] flex-col gap-2 p-4 sm:max-w-6xl">
             <DialogHeader>
               <DialogTitle className="sheet-reference">{sheet.sheetNumber}</DialogTitle>
               <DialogDescription>
                 {[sheet.title ?? (sheet.titleBlock ? sheetTitleFrom(sheet.titleBlock, sheet.sheetNumber) : null), sheet.level]
                   .filter(Boolean)
-                  .join(" · ") || "Click the drawing to see it at full size."}
+                  .join(" · ") || "Scroll or use + to zoom, drag to move around."}
               </DialogDescription>
             </DialogHeader>
-            <div className="bg-muted min-h-0 flex-1 overflow-auto rounded-md border">
-              <img
-                src={api.pageImageUrl(projectId, sheet.combinedPageNumber)}
-                alt={`Sheet ${sheet.sheetNumber}`}
-                title={actual ? "Click to fit" : "Click to see full size"}
-                onClick={() => setActual((v) => !v)}
-                className={actual ? "max-w-none cursor-zoom-out" : "mx-auto max-h-[78vh] w-auto max-w-full cursor-zoom-in object-contain"}
-              />
-            </div>
+            <ZoomPan src={api.pageImageUrl(projectId, sheet.combinedPageNumber)} alt={`Sheet ${sheet.sheetNumber}`} />
           </DialogContent>
         </Dialog>
       )}
     </>
+  );
+}
+
+const MAX_ZOOM = 8;
+
+/** A sheet you can zoom (wheel, +/−, double-click) and drag around with the hand. Zoom 1 = the whole sheet fits. */
+function ZoomPan({ src, alt }: { src: string; alt: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [fit, setFit] = useState<{ w: number; h: number } | null>(null);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const anchor = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null);
+
+  // Keep the point under (px, py) — the cursor, or the middle — where it is while zooming.
+  const zoomTo = (next: number, px?: number, py?: number) => {
+    const el = box.current;
+    if (!el) return;
+    const z = Math.min(MAX_ZOOM, Math.max(1, next));
+    const x = px ?? el.clientWidth / 2;
+    const y = py ?? el.clientHeight / 2;
+    anchor.current = { fx: (el.scrollLeft + x) / el.scrollWidth, fy: (el.scrollTop + y) / el.scrollHeight, x, y };
+    setZoom(z);
+  };
+  // After the bigger image is laid out, scroll so the anchored point is back under the cursor.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const a = anchor.current;
+    if (!el || !a) return;
+    anchor.current = null;
+    el.scrollLeft = a.fx * el.scrollWidth - a.x;
+    el.scrollTop = a.fy * el.scrollHeight - a.y;
+  }, [zoom]);
+  const zoomToRef = useRef(zoomTo);
+  zoomToRef.current = zoomTo;
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    // Not passive, so the wheel zooms the sheet instead of scrolling the page.
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zoomToRef.current(zoomRef.current * (e.deltaY < 0 ? 1.25 : 0.8), e.clientX - r.left, e.clientY - r.top);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const measure = (img: HTMLImageElement) => {
+    const el = box.current;
+    if (!el || !img.naturalWidth) return;
+    const scale = Math.min(el.clientWidth / img.naturalWidth, el.clientHeight / img.naturalHeight);
+    setFit({ w: img.naturalWidth * scale, h: img.naturalHeight * scale });
+  };
+
+  return (
+    <div className="relative h-[78vh] min-h-0">
+      <div
+        ref={box}
+        className={cn(
+          "bg-muted h-full touch-none overflow-auto rounded-md border select-none",
+          zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in",
+        )}
+        onPointerDown={(e) => {
+          const el = box.current!;
+          el.setPointerCapture(e.pointerId);
+          drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          box.current!.scrollLeft = d.left - (e.clientX - d.x);
+          box.current!.scrollTop = d.top - (e.clientY - d.y);
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onDoubleClick={(e) => {
+          const r = box.current!.getBoundingClientRect();
+          zoomTo(zoom > 1 ? 1 : 3, e.clientX - r.left, e.clientY - r.top);
+        }}
+      >
+        <div className="flex min-h-full w-max min-w-full items-center justify-center">
+          <img
+            src={src}
+            alt={alt}
+            draggable={false}
+            onLoad={(e) => measure(e.currentTarget)}
+            style={fit ? { width: fit.w * zoom, height: fit.h * zoom, maxWidth: "none" } : undefined}
+            className={fit ? "block" : "max-h-full max-w-full object-contain"}
+          />
+        </div>
+      </div>
+      <div className="bg-background/90 absolute right-3 bottom-3 flex items-center gap-1 rounded-md border p-1 shadow-sm">
+        <Button size="icon" variant="ghost" className="size-7" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomTo(zoom / 1.5)}>
+          <MinusIcon />
+        </Button>
+        <span className="w-12 text-center text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+        <Button size="icon" variant="ghost" className="size-7" aria-label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => zoomTo(zoom * 1.5)}>
+          <PlusIcon />
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={zoom === 1} onClick={() => zoomTo(1)}>
+          Fit
+        </Button>
+      </div>
+    </div>
   );
 }
 
