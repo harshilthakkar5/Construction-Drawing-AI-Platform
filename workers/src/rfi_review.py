@@ -81,7 +81,8 @@ import review_aids
 import storage
 import usage as usage_ledger
 from callouts import detail_ref, display_words, section_callouts  # noqa: F401 (used here and by tests)
-from generated import RFI_QUESTION_CODE_CHECKS, RFI_REVIEW_CHECKS, RFI_REVIEW_DEPTHS, RFI_SCOPE_TOPICS, review_evidence_key
+from generated import (RFI_DEFAULT_OUT_OF_SCOPE, RFI_QUESTION_CODE_CHECKS, RFI_REVIEW_CHECKS, RFI_REVIEW_DEPTHS,
+                       RFI_SCOPE_TOPICS, review_evidence_key)
 
 log = logutil.get("rfi_review")
 
@@ -1172,6 +1173,20 @@ def out_of_scope_pages(project_id: str, out_of_scope) -> dict[tuple[str, int], s
         log.warning("could not read sheet titles for the project scope", exc_info=True)
         return {}
     return sheets_out_of_scope(rows, out_of_scope)
+
+
+def project_out_of_scope(project_id: str) -> list[str]:
+    """Settings → Project scope as saved (projects.rfiSettings), over the defaults like the API's
+    rfiSettingsOf. A review carries it in its planned scope; the scan reads it here."""
+    try:
+        with db.connect() as conn:
+            row = conn.execute('SELECT "rfiSettings"->\'scope\'->\'outOfScope\' FROM projects WHERE id = %s',
+                               (project_id,)).fetchone()
+    except Exception:  # noqa: BLE001 — unreadable settings: the defaults, as the API would show them
+        log.warning("could not read the project scope; using the defaults", exc_info=True)
+        row = None
+    saved = row[0] if row else None
+    return list(saved) if isinstance(saved, list) else list(RFI_DEFAULT_OUT_OF_SCOPE)
 
 
 def without_out_of_scope_sheets(findings: list, oos_pages: dict) -> tuple[list, int]:

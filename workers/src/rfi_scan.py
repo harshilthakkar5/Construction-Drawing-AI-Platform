@@ -1279,6 +1279,15 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         rules = dismissals.load_rules(conn, project_id)
     findings, remembered = dismissals.apply(findings, rules)
     notes += remembered
+    # Settings → Project scope, as reviews apply it: a finding touching a sheet that is wholly
+    # out-of-scope work (interior casework) is not raised. Its pending row then goes as unproduced.
+    import rfi_review  # rfi_review imports this module
+
+    findings, scoped_out = rfi_review.without_out_of_scope_sheets(
+        findings, rfi_review.out_of_scope_pages(project_id, rfi_review.project_out_of_scope(project_id)))
+    if scoped_out:
+        notes.append(f"Left out {scoped_out} finding{'s' if scoped_out != 1 else ''} on sheets outside this "
+                     "project's scope (Settings, Project scope).")
 
     with db.connect() as conn:
         fresh = bool(
@@ -1423,7 +1432,8 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ).rowcount if gone else 0
         if resolved:
             notes.append(
-                f"{resolved} earlier finding(s) no longer appear in the drawings and were removed."
+                f"{resolved} earlier finding(s) no longer appear in the drawings"
+                + (" or are outside this project's scope" if scoped_out else "") + " and were removed."
             )
 
         _set_scan(

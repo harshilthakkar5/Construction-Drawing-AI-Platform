@@ -3405,7 +3405,7 @@ expanded over all 120 elements) and its rebar ELEMENTS (CE-01-05, CE-12-03), and
 line); the planner drops them from a saved set's questions too and stores `scope.outOfScope` (in `scopeHash` only when present); the
 worker's reasoning and verification prompts carry an `<out_of_scope>` block, and a candidate whose element or FIRST issue sentence is
 about the topic is set aside before verification ("out of scope", under Considered, not raised, where a person can still keep it).
-The scan and the full AI scan do not read it yet (neither is on screen). A second topic, `interiors` (out by default too), is matched by SHEET TITLE (`sheets`: interior elevations, casework, millwork,
+The code-check scan applies the sheet half too (`rfi_review.project_out_of_scope`: `projects.rfiSettings` over `RFI_DEFAULT_OUT_OF_SCOPE`, codegen'd from `RFI_SETTINGS_DEFAULTS`): a finding touching an out-of-scope sheet is left out and its pending row goes. The full AI scan does not read it yet. A second topic, `interiors` (out by default too), is matched by SHEET TITLE (`sheets`: interior elevations, casework, millwork,
 finish/furniture plans, signage — narrow on purpose: a finish schedule shares A1.05 with the rated assembly matrix, interior details can
 hold a shower's slab recess; on UT Law's 351 sheets it matches A7.80 only): a code finding with any evidence on such a sheet is left out
 of the review (`without_out_of_scope_sheets`, counted in the notes) and an AI problem citing only such sheets is set aside — the

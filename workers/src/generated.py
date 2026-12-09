@@ -276,6 +276,11 @@ RFI_SCOPE_TOPICS = [
     },
 ]
 
+RFI_DEFAULT_OUT_OF_SCOPE = [
+    "rebar",
+    "interiors",
+]
+
 
 # --- Targeted RFI review: check catalogue and depth caps ---
 

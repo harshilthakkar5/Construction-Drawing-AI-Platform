@@ -22,6 +22,7 @@ import {
   PROBLEM_RULES,
   RFI_CHECK_LABELS,
   RFI_SCOPE_TOPICS,
+  RFI_SETTINGS_DEFAULTS,
   TECHNICAL_PATTERN,
   QUEUES,
   RFI_REVIEW_CATALOGUE_VERSION,
@@ -129,6 +130,8 @@ function render() {
   lines.push(`RFI_CHECK_LABELS = ${py(RFI_CHECK_LABELS)}`);
   lines.push("");
   lines.push(`RFI_SCOPE_TOPICS = ${py(RFI_SCOPE_TOPICS)}`);
+  lines.push("");
+  lines.push(`RFI_DEFAULT_OUT_OF_SCOPE = ${py(RFI_SETTINGS_DEFAULTS.scope.outOfScope)}`);
   lines.push("");
 
   lines.push("", "# --- Targeted RFI review: check catalogue and depth caps ---", "");

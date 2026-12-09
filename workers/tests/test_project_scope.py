@@ -159,3 +159,21 @@ def test_the_diagnostics_export_starts(monkeypatch):
     monkeypatch.setattr(rfi_review.db, "connect", lambda: contextlib.nullcontext(Conn()))
     assert rfi_review._diag_start({"id": "r", "projectId": "p", "scope": {"pages": [], "chunks": []}}) is rec
     assert set(rec.files["run/settings.json"]["prompts"]) == {"discovery", "reasoning", "verification"}
+
+
+def test_the_scan_reads_the_saved_scope_over_the_defaults(monkeypatch):
+    class Conn:
+        def __init__(self, row): self.row = row
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def execute(self, *a): return self
+        def fetchone(self): return self.row
+
+    for row, want in (((["rebar"],), ["rebar"]), (([],), []), ((None,), ["rebar", "interiors"]), (None, ["rebar", "interiors"])):
+        monkeypatch.setattr(rfi_review.db, "connect", lambda row=row: Conn(row))
+        assert rfi_review.project_out_of_scope("p") == want
+
+    def broken():
+        raise RuntimeError("db down")
+    monkeypatch.setattr(rfi_review.db, "connect", broken)
+    assert rfi_review.project_out_of_scope("p") == ["rebar", "interiors"]
