@@ -50,6 +50,8 @@ def processing(monkeypatch):
     monkeypatch.setattr(module.db, "set_page_ocr", lambda *a, **k: None)
     monkeypatch.setattr(module.db, "set_page_fully_processed", lambda *a, **k: None)
     monkeypatch.setattr(module.db, "set_page_text", lambda *a, **k: None)
+    # These count pages through closures, which only threads share; TestPageProcesses runs the processes.
+    monkeypatch.setattr(module.config, "PAGE_PROCESSES", False)
     return module
 
 
@@ -116,6 +118,49 @@ class TestParallelExtraction:
             "p", "d", pdf_path, [7, 8, 9, 10, 11], 0, 12, "test", processing.DocumentSpend()
         )
         assert processed == 5
+
+
+class TestPageProcesses:
+    """Pages in separate processes, so their CPU work runs side by side rather than
+    taking turns on Python's one lock. "fork" so the stubs above reach the children."""
+
+    @pytest.fixture
+    def procs(self, processing, monkeypatch):
+        monkeypatch.setattr(processing.config, "PAGE_PROCESSES", True)
+        monkeypatch.setattr(processing, "_POOL_CONTEXT", "fork")
+        monkeypatch.setattr(processing, "_page_processes", lambda modes, indices: True)
+        return processing
+
+    def test_every_page_runs_and_its_timings_come_back(self, procs, pdf_path):
+        processed, ocr = procs._extract_pages("p", "d", pdf_path, list(range(6)), 0, 6, "test",
+                                              procs.DocumentSpend(), modes={i: (True, False, None) for i in range(6)})
+        assert (processed, ocr) == (6, 0)
+
+    def test_a_failing_page_raises_in_the_parent(self, procs, pdf_path, monkeypatch):
+        def explode(project_id, document_id, pdf, index, *rest):
+            raise RuntimeError(f"page {index + 1} is corrupt")
+
+        monkeypatch.setattr(procs, "_process_page", explode)
+        with pytest.raises(RuntimeError, match="corrupt"):
+            procs._extract_pages("p", "d", pdf_path, list(range(4)), 0, 4, "test", procs.DocumentSpend())
+
+    def test_a_vision_tally_from_a_process_adds_up(self, processing):
+        spend = processing.DocumentSpend()
+        spend.merge({"crop_pages": 1, "sheet_pages": 0, "images": 27, "calls": 5, "refusals": {"no grid": 2}})
+        spend.merge({"crop_pages": 0, "sheet_pages": 1, "images": 1, "calls": 1, "refusals": {"no grid": 1}})
+        assert spend.summary()["vlmImages"] == 28 and spend.refusals == {"no grid": 3}
+
+    def test_a_local_ocr_engine_keeps_a_full_pass_on_threads(self, processing, monkeypatch):
+        """Each process would load the OCR models again: the memory that took a laptop down."""
+        monkeypatch.setattr(processing.config, "PAGE_PROCESSES", True)
+        monkeypatch.setattr(processing.config, "OCR_ENABLED", True)
+        monkeypatch.setattr(processing.ocr, "google_ready", lambda stage: False)
+        monkeypatch.setattr(processing.ocr, "_local", lambda stage: "rapid")
+        full, quick = {0: (False, True, None)}, {0: (True, False, None)}
+        assert not processing._page_processes(full, [0])
+        assert processing._page_processes(quick, [0])
+        monkeypatch.setattr(processing.ocr, "google_ready", lambda stage: True)
+        assert processing._page_processes(full, [0])
 
 
 class TestOcrRetryAtTheEnd:

@@ -200,6 +200,12 @@ PROCESS_CONCURRENCY = _int("PROCESS_CONCURRENCY", WORKER_CONCURRENCY)
 # buffer. At the defaults that is 16 pages, so budget accordingly (or lower
 # one of the two on a small worker).
 PAGE_CONCURRENCY = _int("PAGE_CONCURRENCY", 4)
+# Each of those pages in its OWN process, so the CPU work (rendering, encoding,
+# table finding) really runs side by side: as threads they took turns on Python's
+# one lock and a document took the SUM of its pages' CPU time. ~150 MB more per
+# page in flight. Off (threads) whenever the upload reads pages with a LOCAL OCR
+# engine, which would otherwise load its models once per process.
+PAGE_PROCESSES = os.environ.get("PAGE_PROCESSES", "true").lower() != "false"
 SCRAPE_CONCURRENCY = _int("SCRAPE_CONCURRENCY", WORKER_CONCURRENCY)
 SUMMARIZE_PORTION_CONCURRENCY = _int("SUMMARIZE_PORTION_CONCURRENCY", WORKER_CONCURRENCY)
 SUMMARIZE_PROJECT_CONCURRENCY = _int("SUMMARIZE_PROJECT_CONCURRENCY", 1)
