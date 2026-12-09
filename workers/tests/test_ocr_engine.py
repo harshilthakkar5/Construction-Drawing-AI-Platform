@@ -639,6 +639,20 @@ def test_google_retries_a_server_error_once_then_reads(monkeypatch):
     assert len(sent) == 2 and sent[0]["X-Goog-Api-Key"] == "test-key"
 
 
+def test_google_wait_is_counted_per_thread_for_the_stage_timer(monkeypatch):
+    """processing.StepTimes reads this to split 'Google Vision wait' from our own OCR work."""
+    import httpx
+
+    clock = iter([100.0, 107.5])
+    monkeypatch.setattr(config, "GOOGLE_VISION_API_KEY", "test-key")
+    monkeypatch.setattr(ocr.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(httpx, "post", lambda url, **kw: _Reply(200, {"responses": [{}]}))
+    ocr.take_google_wait()
+    ocr.google_lines(_page_pix())
+    assert ocr.take_google_wait() == 7.5
+    assert ocr.take_google_wait() == 0.0
+
+
 def test_google_waits_out_a_network_drop_before_giving_up(monkeypatch):
     """Retrying at once lost two pages to a ~25 s drop: both tries failed in the
     same second. It now waits 5 s, then 30 s, and gives up after 3 tries."""

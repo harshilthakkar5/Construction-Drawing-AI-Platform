@@ -162,6 +162,29 @@ def worth_reading(page, info: dict, words: list[fitz.Rect]) -> bool:
     return dark >= EMPTY_DARK_PIXELS
 
 
+def image_infos(page) -> list[dict]:
+    """`page.get_image_info(xrefs=True)` without its cost. That decodes and MD5s
+    every picture on the page TWICE just to learn each one's xref: 0.9 s a sheet
+    on UT Law's 90-tile structural set, holding the lock every page thread
+    needs. MuPDF reports the placements by resource name in the same content
+    order, so name -> xref is free. Any doubt (a picture inside a form, counts or
+    pixel sizes that do not line up) falls back to the exact way. Checked against
+    it on 570 pages of four sets: no picture matched to a different image."""
+    try:
+        infos = page.get_image_info()
+        placed = fitz.JM_image_reporter(page._pdf_page())
+        items = {item[7]: item for item in page.get_images(full=True) if item[-1] == 0}
+        out = []
+        for info, (name, _) in zip(infos, placed, strict=True):
+            item = items[name]
+            if (item[2], item[3]) != (info["width"], info["height"]):
+                raise ValueError("pixel sizes differ")
+            out.append(dict(info, xref=item[0]))
+        return out
+    except Exception:  # noqa: BLE001 - a private MuPDF helper; the exact way always works
+        return page.get_image_info(xrefs=True)
+
+
 def plan(page) -> str | None:
     """Why this page should be OCR'd, or None. Cheap: counts only."""
     words = len(page.get_text("words"))
@@ -403,7 +426,7 @@ def read_page(page, stage: str = "upload") -> PageOcr:
         words = [fitz.Rect(w[:4]) for w in page.get_text("words")]
         google = ocr.google_ready(stage)
         clips = []
-        for info in page.get_image_info(xrefs=True):
+        for info in image_infos(page):
             if google and clips:
                 break  # Google reads the whole page once any picture is worth it: decoding the rest (UT Law tiles 88) is wasted
             r = fitz.Rect(info["bbox"])

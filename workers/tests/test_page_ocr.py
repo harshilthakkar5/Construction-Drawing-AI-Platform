@@ -337,3 +337,19 @@ def test_google_is_not_called_for_a_sheet_whose_pictures_are_blank(google):
     _, page = _picture_page(printed=False)
     result = page_ocr.read_page(page)
     assert result.reason == "pictures on the sheet" and result.lines == [] and google == []
+
+
+def test_image_infos_match_each_picture_to_its_own_xref_like_the_exact_way(monkeypatch):
+    doc = fitz.open()
+    page = doc.new_page(width=1200, height=800)
+    for i, (shade, size) in enumerate([(0, (300, 200)), (255, (120, 90)), (128, (300, 200))]):
+        pm = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, *size), False)
+        pm.clear_with(shade)
+        page.insert_image(fitz.Rect(10 + 380 * i, 10, 370 + 380 * i, 300), pixmap=pm)
+    page = doc.reload_page(page)
+    fast = page_ocr.image_infos(page)
+    exact = doc.load_page(0).get_image_info(xrefs=True)
+    assert [i["xref"] for i in fast] == [i["xref"] for i in exact] and len(set(i["xref"] for i in fast)) == 3
+    # The private helper failing (or a future PyMuPDF dropping it) falls back to the exact way.
+    monkeypatch.setattr(fitz, "JM_image_reporter", lambda pdf_page: [])
+    assert [i["xref"] for i in page_ocr.image_infos(doc.load_page(0))] == [i["xref"] for i in exact]

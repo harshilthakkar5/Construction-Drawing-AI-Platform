@@ -236,11 +236,28 @@ def google_lines(pix) -> list[tuple[list, str, float]]:
     a rate limit or a server error is tried again after GOOGLE_RETRY_WAITS."""
     import base64
 
-    import httpx
-
     body = {"requests": [{"image": {"content": base64.b64encode(_google_image(pix)).decode()},
                           "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
                           "imageContext": {"languageHints": ["en"]}}]}
+    started = time.monotonic()
+    try:
+        return _ask_google(body)
+    finally:
+        _google_wait.seconds = getattr(_google_wait, "seconds", 0.0) + time.monotonic() - started
+
+
+_google_wait = threading.local()
+
+
+def take_google_wait() -> float:
+    """Seconds this thread spent waiting on Google Vision since the last call."""
+    waited, _google_wait.seconds = getattr(_google_wait, "seconds", 0.0), 0.0
+    return waited
+
+
+def _ask_google(body: dict) -> list[tuple[list, str, float]]:
+    import httpx
+
     failure = ""
     for wait in (0, *GOOGLE_RETRY_WAITS):
         if wait:
