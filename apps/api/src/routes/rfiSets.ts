@@ -22,7 +22,7 @@ import { summaryLimiter } from "../rateLimit.js";
 import { buildLibrary, library } from "../rfiLibrary.js";
 import { PlanError, estimateFor, planReview, resolveSettings, reviewModelOptions, toReviewDto } from "../rfiReviewPlanner.js";
 import { estimateSharedReading, type ReviewScope } from "../rfiReviewRules.js";
-import { pricedChecks, setCost, setPlanRequest, typicalScope } from "../rfiSets.js";
+import { changedElements, pricedChecks, setCost, setPlanRequest, typicalScope } from "../rfiSets.js";
 import { estimateCostUsd } from "../usage.js";
 import { toCandidateDto } from "../rfiStore.js";
 import { customElementsOf } from "./rfiLibrary.js";
@@ -291,9 +291,16 @@ rfiSetsRouter.patch("/:setId", async (req, res) => {
   }
   const busy = await prisma.rfiReviewRun.count({ where: { setId, status: { in: ["queued", "running"] } } });
   if (busy) return void res.status(409).json({ error: "This RFI is being checked right now. Edit it once its reviews finish." });
+  // Only what the edit changed loses its price: new sheets re-price every element,
+  // otherwise just the elements removed or whose questions changed.
+  const old = await prisma.rfiSet.findUniqueOrThrow({ where: { id: setId } });
+  const sheets = [...new Set(body.sheets)];
+  const stale = changedElements(old.sheets as string[], old.items as unknown as RfiSetItem[], sheets, body.items);
+  const planned = await prisma.rfiReviewRun.findMany({ where: { setId, status: "planned" }, select: { id: true, scope: true } });
+  const drop = planned.filter((r) => stale === "all" || stale.has(elementOf(r))).map((r) => r.id);
   await prisma.$transaction([
-    prisma.rfiReviewRun.updateMany({ where: { setId, status: "planned" }, data: { status: "cancelled" } }),
-    prisma.rfiSet.update({ where: { id: setId }, data: { name: body.name, sheets: [...new Set(body.sheets)], items: body.items } }),
+    prisma.rfiReviewRun.updateMany({ where: { id: { in: drop } }, data: { status: "cancelled" } }),
+    prisma.rfiSet.update({ where: { id: setId }, data: { name: body.name, sheets, items: body.items } }),
   ]);
   res.json(await detail(projectId, setId));
 });
@@ -317,9 +324,16 @@ rfiSetsRouter.post("/:setId/plan", summaryLimiter, async (req, res) => {
   const budget = reviewThinkingCapability(provider, model).budget;
   const lib = await libraryFor(projectId);
 
-  await prisma.rfiReviewRun.updateMany({ where: { setId, status: "planned" }, data: { status: "cancelled" } });
+  // `onlyMissing`: plan just the elements with no price yet (after an edit), keeping the rest.
+  const onlyMissing = (req.body as { onlyMissing?: unknown } | undefined)?.onlyMissing === true;
+  const priced = new Set<string>();
+  if (onlyMissing) {
+    for (const r of await prisma.rfiReviewRun.findMany({ where: { setId, status: "planned" }, select: { id: true, scope: true } })) priced.add(elementOf(r));
+  } else {
+    await prisma.rfiReviewRun.updateMany({ where: { setId, status: "planned" }, data: { status: "cancelled" } });
+  }
   const errors: RfiSetDetailDto["planErrors"] = [];
-  for (const item of set.items as unknown as RfiSetItem[]) {
+  for (const item of (set.items as unknown as RfiSetItem[]).filter((i) => !priced.has(i.elementId))) {
     try {
       const request = planBody.parse(setPlanRequest(set.sheets as string[], item, lib, review, budget));
       await planReview(projectId, currentUser(req).id, request, undefined, setId);

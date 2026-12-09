@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RFI_SETTINGS_DEFAULTS, sheetTitleFrom } from "@cdip/shared";
 import { buildLibrary, library, questionIdsOf, resolveLibraryChoice } from "./rfiLibrary.js";
-import { pricedChecks, setCost, setPlanRequest, typicalScope } from "./rfiSets.js";
+import { changedElements, pricedChecks, setCost, setPlanRequest, typicalScope } from "./rfiSets.js";
 import { estimateReview } from "./rfiReviewRules.js";
 
 const { file, version } = library();
@@ -105,5 +105,17 @@ describe("the quick price while choosing (typicalScope)", () => {
     expect(pricedChecks(4, 0)).toBe(4);
     expect(pricedChecks(4, 1)).toBe(5);
     expect(pricedChecks(4, 6)).toBe(6);
+  });
+});
+
+describe("changedElements (what an edit re-prices)", () => {
+  const items = [{ elementId: "A", questionIds: ["a1", "a2"] }, { elementId: "B", questionIds: ["b1"] }];
+  it("re-prices only an element whose questions changed or that was removed", () => {
+    expect(changedElements(["S1"], items, ["S1"], [{ elementId: "A", questionIds: ["a2", "a1"] }])).toEqual(new Set(["B"]));
+    expect(changedElements(["S1"], items, ["S1"], [{ elementId: "A", questionIds: ["a1"] }, items[1]!])).toEqual(new Set(["A"]));
+  });
+  it("re-prices everything when the sheets change", () => {
+    expect(changedElements(["S1"], items, ["S1", "S2"], items)).toBe("all");
+    expect(changedElements(["S1", "S2"], items, ["S2", "S1"], items)).toEqual(new Set());
   });
 });

@@ -513,8 +513,8 @@ function CreateRfiDialog({
     mutationFn: async () => {
       const body = { name: name.trim(), sheets: chosenSheets, items: chosen.map(([elementId, questionIds]) => ({ elementId, questionIds })) };
       const made = edit ? await api.editRfiSet(projectId, edit.id, body) : await api.createRfiSet(projectId, body);
-      // Price it at once: one plan per element, no AI call. Start is a separate press.
-      return api.planRfiSet(projectId, made.id);
+      // Price it at once: one plan per element, no AI call (an edit re-prices only what changed). Start is a separate press.
+      return api.planRfiSet(projectId, made.id, edit ? { onlyMissing: true } : undefined);
     },
     onSuccess: (detail) => {
       queryClient.setQueryData(["rfi-set", projectId, detail.id], detail);
@@ -946,10 +946,46 @@ function RfiSetDialog({
     refetchInterval: (q) => (q.state.data?.reviews.some((r) => ACTIVE.includes(r.status)) ? 3000 : false),
   });
   const library = useQuery({ queryKey: ["rfi-library", projectId], queryFn: () => api.rfiLibrary(projectId) });
-  const names = useMemo(
-    () => new Map((library.data?.packages ?? []).flatMap((p) => p.elements).map((e) => [e.id, e.name])),
-    [library.data],
-  );
+  const outOfScope = useRfiSettings(projectId).scope.outOfScope;
+  const libElements = useMemo(() => {
+    const lib = library.data ? withinScope(library.data, outOfScope).library : null;
+    return new Map((lib?.packages ?? []).flatMap((p) => p.elements).map((e) => [e.id, e]));
+  }, [library.data, outOfScope]);
+  const names = useMemo(() => new Map([...libElements].map(([id, e]) => [id, e.name])), [libElements]);
+
+  // Ticking and unticking questions here edits the RFI; once the clicking pauses it is
+  // saved and the changed elements are priced again for real (a plan, no AI call).
+  const [draft, setDraft] = useState<Picks | null>(null);
+  const [openElement, setOpenElement] = useState<string | null>(null);
+  const order = useRef<string[]>([]);
+  const saved: Picks = useMemo(() => Object.fromEntries((detail.data?.items ?? []).map((i) => [i.elementId, i.questionIds])), [detail.data]);
+  for (const id of Object.keys(saved)) if (!order.current.includes(id)) order.current.push(id);
+  const picks = draft ?? saved;
+  const same = (a: Picks, b: Picks) =>
+    JSON.stringify(Object.entries(a).filter(([, v]) => v.length).map(([k, v]) => [k, [...v].sort()]).sort()) ===
+    JSON.stringify(Object.entries(b).filter(([, v]) => v.length).map(([k, v]) => [k, [...v].sort()]).sort());
+  const settledDraft = useSettled(draft, 800);
+  const reprice = useMutation({
+    mutationFn: async (next: Picks) => {
+      const d0 = detail.data!;
+      const items = order.current.filter((id) => next[id]?.length).map((id) => ({ elementId: id, questionIds: next[id]! }));
+      await api.editRfiSet(projectId, setId, { name: d0.name, sheets: d0.sheets, items });
+      return { detail: await api.planRfiSet(projectId, setId, { onlyMissing: true }), sent: next };
+    },
+    onSuccess: ({ detail: fresh, sent }) => {
+      refresh(fresh);
+      // Ticks made while this was saving stay in the draft and are saved next.
+      setDraft((cur) => (cur && same(cur, sent) ? null : cur));
+    },
+  });
+  useEffect(() => {
+    if (!settledDraft || reprice.isPending || same(settledDraft, saved)) return;
+    if (!Object.values(settledDraft).some((v) => v.length)) return; // an RFI keeps at least one question
+    reprice.mutate(settledDraft);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settledDraft, reprice.isPending]);
+  const setPick = (elementId: string, ids: string[]) =>
+    setDraft((prev) => ({ ...(prev ?? saved), [elementId]: ids.slice(0, QUESTIONS_PER_ELEMENT) }));
 
   const refresh = (d?: RfiSetDetailDto) => {
     if (d) {
@@ -985,7 +1021,9 @@ function RfiSetDialog({
   const aloneCost = d?.readTogether ? usd(d.separateLowUsd, d.separateHighUsd) : null;
   const pending = d?.candidates.filter((c) => c.status === "pending") ?? [];
   const errorOf = (elementId: string) => errors.find((e) => e.elementId === elementId)?.error;
-  const busy = plan.isPending || start.isPending || remove.isPending;
+  const editing = reprice.isPending || (draft !== null && !same(draft, saved));
+  const empty = draft !== null && !Object.values(draft).some((v) => v.length);
+  const busy = plan.isPending || start.isPending || remove.isPending || editing;
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -1020,7 +1058,14 @@ function RfiSetDialog({
                   <Trash2Icon /> Delete RFI
                 </Button>
               </div>
-              {planned.length > 0 && (
+              {editing && !empty && (
+                <p className="text-muted-foreground -mt-3 flex items-center gap-2 text-sm" role="status">
+                  <Spinner /> Updating the price for your changes…
+                </p>
+              )}
+              {empty && <Notice tone="error">Keep at least one question ticked, or delete the RFI.</Notice>}
+              {reprice.error && <Notice tone="error">{(reprice.error as Error).message}</Notice>}
+              {planned.length > 0 && !editing && (
                 <p className="text-muted-foreground -mt-3 text-sm">
                   Nothing has been sent to the AI yet. The price is a range because token counts are estimated.
                   {aloneCost && ` The sheets are read once for all ${planned.length} elements (${aloneCost} if each read them alone); the prices beside each element are for reading alone.`}
@@ -1031,25 +1076,56 @@ function RfiSetDialog({
               )}
 
               <section className="flex flex-col gap-2">
-                <h4 className="text-sm font-semibold">Elements ({d.items.length})</h4>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h4 className="text-sm font-semibold">Elements ({Object.values(picks).filter((v) => v.length).length})</h4>
+                  {active === 0 && (
+                    <span className="text-muted-foreground text-xs">
+                      Open an element to tick or untick its questions; the price updates by itself.
+                    </span>
+                  )}
+                </div>
                 <ul className="flex flex-col divide-y rounded-lg border">
-                  {d.items.map((item) => {
-                    const run = newestPerElement(d.reviews).find((r) => r.library?.element.id === item.elementId);
+                  {order.current.map((elementId) => {
+                    const item = { elementId, questionIds: picks[elementId] ?? [] };
+                    const element = libElements.get(elementId);
+                    const total = element ? allQuestions(element).length : item.questionIds.length;
+                    const changed = (saved[elementId] ?? []).join("|") !== item.questionIds.join("|");
+                    const run = changed ? undefined : newestPerElement(d.reviews).find((r) => r.library?.element.id === item.elementId);
                     const err = errorOf(item.elementId) ?? (run?.status === "failed" || run?.status === "stale" ? run.error : null);
                     const cost = run?.estimate ? usd(run.estimate.costLowUsd, run.estimate.costHighUsd) : null;
+                    const isOpen = openElement === elementId;
                     return (
-                      <li key={item.elementId} className="flex flex-col gap-1.5 p-3">
+                      <li key={item.elementId} className={cn("flex flex-col gap-1.5 p-3", !item.questionIds.length && "bg-muted/30")}>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-medium">{run?.library?.element.name ?? names.get(item.elementId) ?? item.elementId}</span>
-                          <span className="text-muted-foreground text-xs">{item.questionIds.length} questions</span>
+                          {active === 0 && element && (
+                            <AllBox label="" count={item.questionIds.length} total={total}
+                              onChange={(on) => setPick(elementId, on ? allQuestions(element) : [])} />
+                          )}
+                          <button type="button" disabled={!element || active > 0}
+                            className="flex items-center gap-1.5 text-left disabled:cursor-default"
+                            onClick={() => setOpenElement(isOpen ? null : elementId)}>
+                            {element && active === 0 && (isOpen ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />)}
+                            <span className="text-sm font-medium">{run?.library?.element.name ?? names.get(item.elementId) ?? item.elementId}</span>
+                          </button>
+                          <span className="text-muted-foreground text-xs">
+                            {item.questionIds.length ? `${item.questionIds.length} of ${total} questions` : "left out"}
+                          </span>
                           <span className="ml-auto flex items-center gap-2 text-xs">
                             {cost && run?.status === "planned" && <span className="text-muted-foreground">est. {cost}</span>}
                             {run && run.candidates > 0 && <span>{run.candidates} found</span>}
-                            <Badge variant={run ? (run.status === "failed" ? "destructive" : "outline") : "secondary"}>
-                              {run ? REVIEW_LABEL[run.status] : "Not priced"}
-                            </Badge>
+                            {item.questionIds.length > 0 && (
+                              <Badge variant={run ? (run.status === "failed" ? "destructive" : "outline") : "secondary"}>
+                                {run ? REVIEW_LABEL[run.status] : editing ? "Pricing…" : "Not priced"}
+                              </Badge>
+                            )}
                           </span>
                         </div>
+                        {isOpen && element && active === 0 && (
+                          <div className="mt-1 rounded-md border px-4 py-3">
+                            <QuestionTree projectId={projectId} element={element} selected={item.questionIds}
+                              onSelect={(ids) => setPick(elementId, ids)} roomy />
+                          </div>
+                        )}
                         {run && ACTIVE.includes(run.status) && (
                           <JobProgress
                             text={

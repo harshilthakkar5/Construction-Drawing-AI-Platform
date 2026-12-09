@@ -800,8 +800,9 @@ export const api = {
   /** A rough price while choosing: per element, what including it costs and what each question adds. No AI call. */
   estimateRfiSet: (projectId: string, items: RfiSetItem[]) =>
     request<RfiSetEstimate>(`/projects/${projectId}/rfis/sets/estimate`, { method: "POST", body: JSON.stringify({ items }) }),
-  planRfiSet: (projectId: string, setId: string) =>
-    request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}/plan`, { method: "POST" }),
+  /** `onlyMissing`: price just the elements without a price (after an edit), keeping the others. */
+  planRfiSet: (projectId: string, setId: string, opts?: { onlyMissing?: boolean }) =>
+    request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}/plan`, { method: "POST", body: JSON.stringify(opts ?? {}) }),
   startRfiSet: (projectId: string, setId: string) =>
     request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}/start`, { method: "POST" }),
   deleteRfiSet: (projectId: string, setId: string) =>

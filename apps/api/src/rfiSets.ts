@@ -99,3 +99,14 @@ export function typicalScope(depth: RfiReviewDepth, avgChunkTokens: number): Rev
  * catalogue questions they link to, plus the library questions themselves at
  * about three to a check's prompt weight — the planner's own count. Pure. */
 export const pricedChecks = (catalogue: number, questions: number) => catalogue + Math.ceil(questions / 3);
+
+/** The elements an edit changes the price of: "all" when the sheets changed,
+ * else those removed or whose questions changed. Order does not count. Pure. */
+export function changedElements(
+  oldSheets: string[], oldItems: RfiSetItem[], sheets: string[], items: RfiSetItem[],
+): "all" | Set<string> {
+  const same = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join("|") === [...b].sort().join("|");
+  if (!same([...new Set(oldSheets)], [...new Set(sheets)])) return "all";
+  const now = new Map(items.map((i) => [i.elementId, i.questionIds]));
+  return new Set(oldItems.filter((i) => !now.has(i.elementId) || !same(i.questionIds, now.get(i.elementId)!)).map((i) => i.elementId));
+}
