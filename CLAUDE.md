@@ -2557,6 +2557,7 @@ said once. A refusal, or a timeout/5xx/unreachable on all 3 tries (`ocr.GOOGLE_R
 once lost pages 118-119 of a real upload to a ~25 s drop), is an `OcrError` (the page stays unmarked), never an empty
 reading; such a page is tried once more when the rest of its document is done (`processing._retry_failed_ocr`, which
 stops at the first page that fails again).
+Where a full pass spends its time is logged once per document (`processing.StepTimes`: "stage 2/6 time a page: Google Vision wait 6.4s, OCR (our side) 5.8s, tables 1.0s …"; `ocr.take_google_wait` splits Google's answer time from ours). Measured on the UT Law structural set (Dec 2026): the page threads share Python's one lock, so 6 threads do the CPU work one page at a time and the wall time is the SUM of it (~2.5 s a page here, ~5 s on a laptop). 0.9 s of it was `get_image_info(xrefs=True)` decoding and fingerprinting all 90 picture tiles twice just to learn their ids; `page_ocr.image_infos` matches them by MuPDF's placement order instead (exact way as fallback; same ids on 570 pages): 36 pages at 6 threads 117 s → 90 s. What is left is the 200-DPI render for Google (~0.7 s), the table finder (~1 s) and the black-and-white encode (~0.4 s).
 Chunks keep `sourceModel = "ocr:paddleocr"` (what the checks and `replace_page_ocr` key on) with
 `sourceSettings.engine = "google"`. Measured earlier on UT Law S 129–131: 95–97% of words, against 92–97% local.
 An NVIDIA card runs PaddleOCR through `deploy/docker-compose.gpu.yml` (an add-on to the local file) and

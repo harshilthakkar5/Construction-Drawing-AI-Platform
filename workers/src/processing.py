@@ -15,6 +15,7 @@ Stages (each logged, errors logged with the failing stage/page):
   6/6 finalize   — mark completed, invalidate caches
 """
 
+import contextlib
 import io
 import math
 import os
@@ -117,6 +118,7 @@ def _process_page(
     quick: bool = True,
     full: bool = True,
     ocr_failed: list | None = None,
+    times: "StepTimes | None" = None,
 ) -> bool:
     """One page. The QUICK pass (picture, thumbnail, text layer) makes it
     viewable and lets the title block be read; the FULL pass (OCR, chunks, grid
@@ -124,17 +126,19 @@ def _process_page(
     chose to process. Returns True when the page needed OCR; a page whose OCR
     failed is appended to `ocr_failed`."""
     page_number = index + 1
-    page = pdf.load_page(index)
-    # A reviewer's markup is not the drawing: a stamp's words come back from
-    # get_text, and every note and cloud is drawn into the page render that OCR,
-    # the vision pass and the grid reader see. Removed on this in-memory copy
-    # only; the stored original keeps them.
-    grid.without_markup(page)
-    # strip_nul: PostgreSQL rejects NUL (0x00) bytes, which PDF extraction
-    # can produce with unusual font encodings.
-    text = chunker.strip_nul(page.get_text("text")).strip()
+    times = times or StepTimes()
+    with times.step("open page"):
+        page = pdf.load_page(index)
+        # A reviewer's markup is not the drawing: a stamp's words come back from
+        # get_text, and every note and cloud is drawn into the page render that OCR,
+        # the vision pass and the grid reader see. Removed on this in-memory copy
+        # only; the stored original keeps them.
+        grid.without_markup(page)
+        # strip_nul: PostgreSQL rejects NUL (0x00) bytes, which PDF extraction
+        # can produce with unusual font encodings.
+        text = chunker.strip_nul(page.get_text("text")).strip()
     if quick:
-        _quick_page(project_id, document_id, page, page_number, offset, text)
+        _quick_page(project_id, document_id, page, page_number, offset, text, times)
     if not full:
         return False
 
@@ -145,7 +149,9 @@ def _process_page(
         # Planned even with OCR off: a page that NEEDS OCR then comes back
         # unread (ran=False) and stays unmarked, so a later scan on a worker
         # with OCR on reads it. Skipping the plan marked it "nothing to read".
-        reading = page_ocr.read_page(page, "upload")
+        ocr.take_google_wait()
+        with times.step("OCR (our side)"):
+            reading = page_ocr.read_page(page, "upload")
     except ocr.OcrError as exc:
         # A broken OCR engine must not fail the page. Not marked examined
         # (ran=False), so the next RFI scan reads it on a working engine.
@@ -153,6 +159,10 @@ def _process_page(
         reading = page_ocr.PageOcr(reason="ocr failed")
         if ocr_failed is not None:
             ocr_failed.append(index)
+    finally:
+        waited = ocr.take_google_wait()
+        times.add("Google Vision wait", waited)
+        times.add("OCR (our side)", -waited)
     used_ocr = bool(reading.reason) and reading.ran
     if not text and reading.lines:
         # A page with no text layer: what OCR read becomes its text.
@@ -168,17 +178,22 @@ def _process_page(
     # grouped spatially and packed into token windows — each with its own bbox.
     # The page size drives both the clustering threshold and the bbox area cap,
     # so a D-size sheet and a letter-size page are treated proportionally.
-    page_chunks = chunker.chunk_page(
-        page.get_text("blocks"),
-        page_width=page.rect.width,
-        page_height=page.rect.height,
-        tables=tables.find_page_tables(page, document_id),
-    )
+    with times.step("tables"):
+        found_tables = tables.find_page_tables(page, document_id)
+    with times.step("chunking"):
+        page_chunks = chunker.chunk_page(
+            page.get_text("blocks"),
+            page_width=page.rect.width,
+            page_height=page.rect.height,
+            tables=found_tables,
+        )
     # OCR lines carry their own boxes, so they chunk like the text layer;
     # marked with their source so a finding resting on one can say so.
     page_chunks = page_chunks + page_ocr.to_chunks(reading, page)
-    page_chunks = page_chunks + _grid_marks(page, page_number)
-    description = _describe_page(page, project_id, page_number, spend)
+    with times.step("grid marks"):
+        page_chunks = page_chunks + _grid_marks(page, page_number)
+    with times.step("vision pass"):
+        description = _describe_page(page, project_id, page_number, spend)
     if description:
         # Whole-page bbox: the description is about the whole sheet, so
         # clicking its citation should land on the sheet rather than on some
@@ -197,44 +212,78 @@ def _process_page(
             source_settings=vlm.settings_snapshot(),
         )
 
-    db.replace_page_chunks(document_id, page_number, page_chunks)
-    if reading.ran or reading.reason is None:
-        # Examined: the scan need not read this page again. A page that needed
-        # OCR on a worker without an engine is left unmarked for one that has it.
-        db.set_page_ocr(document_id, page_number, reading.as_json(), page_ocr.OCR_VERSION)
-    db.set_page_fully_processed(document_id, page_number)
+    with times.step("saving"):
+        db.replace_page_chunks(document_id, page_number, page_chunks)
+        if reading.ran or reading.reason is None:
+            # Examined: the scan need not read this page again. A page that needed
+            # OCR on a worker without an engine is left unmarked for one that has it.
+            db.set_page_ocr(document_id, page_number, reading.as_json(), page_ocr.OCR_VERSION)
+        db.set_page_fully_processed(document_id, page_number)
     log.debug("page %d done: %d chars, %d chunks", page_number, len(text), len(page_chunks))
     return used_ocr
 
 
 def _quick_page(project_id: str, document_id: str, page, page_number: int, offset: int,
-                text: str) -> None:
+                text: str, times: "StepTimes | None" = None) -> None:
     """Picture, thumbnail and text layer: enough to view the page and read its
     title block. No OCR and nothing a search can find."""
-    png = _page_png(page)
-    storage.put_bytes(
-        storage.page_image_key(project_id, document_id, page_number), png, "image/png"
-    )
-    storage.put_bytes(
-        storage.page_thumb_key(project_id, document_id, page_number),
-        _thumbnail_jpg(page),
-        "image/jpeg",
-    )
-    storage.put_bytes(
-        storage.page_text_key(project_id, document_id, page_number),
-        text.encode("utf-8"),
-        "text/plain; charset=utf-8",
-    )
-    db.upsert_page(
-        document_id,
-        page_number,
-        offset + page_number,
-        storage.page_image_key(project_id, document_id, page_number),
-        text,
-        pdf_width=page.rect.width,
-        pdf_height=page.rect.height,
-        rotation=page.rotation,
-    )
+    times = times or StepTimes()
+    with times.step("page picture"):
+        png = _page_png(page)
+        thumb = _thumbnail_jpg(page)
+    with times.step("upload to storage"):
+        storage.put_bytes(
+            storage.page_image_key(project_id, document_id, page_number), png, "image/png"
+        )
+        storage.put_bytes(
+            storage.page_thumb_key(project_id, document_id, page_number), thumb, "image/jpeg"
+        )
+        storage.put_bytes(
+            storage.page_text_key(project_id, document_id, page_number),
+            text.encode("utf-8"),
+            "text/plain; charset=utf-8",
+        )
+    with times.step("saving"):
+        db.upsert_page(
+            document_id,
+            page_number,
+            offset + page_number,
+            storage.page_image_key(project_id, document_id, page_number),
+            text,
+            pdf_width=page.rect.width,
+            pdf_height=page.rect.height,
+            rotation=page.rotation,
+        )
+
+
+class StepTimes:
+    """Seconds stage 2 spent in each step, summed over the page threads, so the
+    log says where a document's time went: a 158-page full pass took 30 s a page
+    with nothing to say whether that was Google, the table finder or the machine."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self.seconds: dict[str, float] = {}
+
+    @contextlib.contextmanager
+    def step(self, name: str):
+        started = time.monotonic()
+        try:
+            yield
+        finally:
+            self.add(name, time.monotonic() - started)
+
+    def add(self, name: str, seconds: float) -> None:
+        with self._lock:
+            self.seconds[name] = self.seconds.get(name, 0.0) + seconds
+
+    def report(self, doc_tag: str, pages: int, wall: float, threads: int) -> None:
+        if not pages:
+            return
+        parts = [f"{name} {s / pages:.1f}s" for name, s in
+                 sorted(self.seconds.items(), key=lambda kv: -kv[1]) if s / pages >= 0.05]
+        log.info("[doc %s] stage 2/6 time a page: %s (%.1fs a page in all, %d threads at once)",
+                 doc_tag, ", ".join(parts) or "nothing measured", wall * threads / pages, threads)
 
 
 class DocumentSpend:
@@ -438,6 +487,8 @@ def _extract_pages(
     # it survived: an unlinked open file is legal there.
     opened: list = []
     failed: list[int] = []  # pages whose OCR failed (list.append is thread-safe)
+    times = StepTimes()
+    started = time.monotonic()
 
     def handle(index: int) -> None:
         pdf = getattr(local, "pdf", None)
@@ -448,7 +499,8 @@ def _extract_pages(
         quick, full, discipline = (modes or {}).get(index, (True, True, None))
         # The vision pass is billed to the discipline it was run for.
         with usage.tagged(None, process_stage(discipline)):
-            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full, failed)
+            used_ocr = _process_page(project_id, document_id, pdf, index, offset, spend, quick, full, failed,
+                                     times)
         with lock:
             counters["processed"] += 1
             if used_ocr:
@@ -488,6 +540,7 @@ def _extract_pages(
                     page_count,
                 )
                 raise
+        times.report(doc_tag, counters["processed"], time.monotonic() - started, workers)
         if failed:
             _retry_failed_ocr(project_id, document_id, pdf_path, sorted(failed), offset, spend, modes,
                               counters, opened, doc_tag)
