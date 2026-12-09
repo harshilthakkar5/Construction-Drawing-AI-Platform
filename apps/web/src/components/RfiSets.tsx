@@ -1050,66 +1050,46 @@ function RfiSetDialog({
   const empty = draft !== null && !Object.values(draft).some((v) => v.length);
   const busy = plan.isPending || start.isPending || remove.isPending || editing;
 
+  const elementCount = Object.values(picks).filter((v) => v.length).length;
+  const questionTotal = Object.values(picks).reduce((n, v) => n + v.length, 0);
+
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-4xl">
-        <DialogHeader className="border-b px-6 py-4">
-          <DialogTitle className="text-xl">{d?.name ?? "RFI"}</DialogTitle>
-          <DialogDescription className="text-sm">
-            {d ? `Sheets: ${d.sheets.join(", ")}` : "Loading…"}
-          </DialogDescription>
+      <DialogContent className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-5xl">
+        <DialogHeader className="border-b px-6 pt-5 pb-4">
+          <div className="flex items-start gap-3">
+            <span className="bg-primary text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-xl">
+              <MessageCircleQuestionIcon className="size-6" />
+            </span>
+            <div className="flex flex-col gap-1">
+              <DialogTitle className="text-xl">{d?.name ?? "RFI"}</DialogTitle>
+              <DialogDescription className="text-sm">
+                {active > 0
+                  ? "Its reviews are running. Findings appear below as each element finishes."
+                  : "Check the price, tick or untick questions, then press Start. Nothing is sent to the AI until you do."}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
-        <div className="flex flex-col gap-6 overflow-y-auto px-6 py-5">
+        <div className="bg-muted/30 flex flex-col gap-4 overflow-y-auto px-6 py-5">
           {detail.isLoading || !d ? (
             <Spinner />
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-2">
-                {planned.length > 0 && (
-                  <Button disabled={busy} onClick={() => start.mutate()}>
-                    {start.isPending ? <Spinner /> : <PlayIcon />}
-                    Start {planned.length} review{planned.length === 1 ? "" : "s"}
-                    {plannedCost ? ` · est. ${plannedCost}` : ""}
-                  </Button>
-                )}
-                {active === 0 && (
-                  <Button variant="outline" disabled={busy} onClick={() => plan.mutate()}>
-                    {plan.isPending ? <Spinner /> : <RefreshCwIcon />}
-                    {planned.length ? "Price again" : "Price it again"}
-                  </Button>
-                )}
-                <Button variant="ghost" className="ml-auto" disabled={busy} onClick={() => remove.mutate()}>
-                  <Trash2Icon /> Delete RFI
-                </Button>
-              </div>
-              {editing && !empty && (
-                <p className="text-muted-foreground -mt-3 flex items-center gap-2 text-sm" role="status">
-                  <Spinner /> Updating the price for your changes…
-                </p>
-              )}
-              {empty && <Notice tone="error">Keep at least one question ticked, or delete the RFI.</Notice>}
-              {reprice.error && <Notice tone="error">{(reprice.error as Error).message}</Notice>}
-              {planned.length > 0 && !editing && (
-                <p className="text-muted-foreground -mt-3 text-sm">
-                  Nothing has been sent to the AI yet. The price is a range because token counts are estimated.
-                  {aloneCost && ` The sheets are read once for all ${planned.length} elements (${aloneCost} if each read them alone); the prices beside each element are for reading alone.`}
-                </p>
-              )}
-              {(plan.error || start.error || remove.error) && (
-                <Notice tone="error">{((plan.error ?? start.error ?? remove.error) as Error).message}</Notice>
-              )}
+              <Step n={1} title={<>Sheets to read <span className="text-muted-foreground font-normal">({d.sheets.length})</span></>}>
+                <ul className="flex flex-wrap gap-2">
+                  {d.sheets.map((n) => (
+                    <li key={n} className="sheet-reference bg-muted rounded-md border px-2 py-1 text-xs font-medium">{n}</li>
+                  ))}
+                </ul>
+              </Step>
 
-              <section className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h4 className="text-sm font-semibold">Elements ({Object.values(picks).filter((v) => v.length).length})</h4>
-                  {active === 0 && (
-                    <span className="text-muted-foreground text-xs">
-                      Open an element to tick or untick its questions; the price updates by itself.
-                    </span>
-                  )}
-                </div>
-                <ul className="flex flex-col divide-y rounded-lg border">
+              <Step n={2} title={<>Questions to check <span className="text-muted-foreground font-normal">({elementCount} element{elementCount === 1 ? "" : "s"})</span></>}
+                note={active === 0 ? "Open an element to tick or untick its questions; the price updates by itself." : undefined}>
+                {empty && <Notice tone="error">Keep at least one question ticked, or delete the RFI.</Notice>}
+                {reprice.error && <Notice tone="error">{(reprice.error as Error).message}</Notice>}
+                <ul className="flex flex-col gap-1.5">
                   {order.current.map((elementId) => {
                     const item = { elementId, questionIds: picks[elementId] ?? [] };
                     const element = libElements.get(elementId);
@@ -1119,26 +1099,29 @@ function RfiSetDialog({
                     const err = errorOf(item.elementId) ?? (run?.status === "failed" || run?.status === "stale" ? run.error : null);
                     const cost = run?.estimate ? usd(run.estimate.costLowUsd, run.estimate.costHighUsd) : null;
                     const isOpen = openElement === elementId;
+                    const name = run?.library?.element.name ?? names.get(item.elementId) ?? item.elementId;
+                    const Icon = elementIcon(name, item.elementId);
                     return (
-                      <li key={item.elementId} className={cn("flex flex-col gap-1.5 p-3", !item.questionIds.length && "bg-muted/30")}>
-                        <div className="flex flex-wrap items-center gap-2">
+                      <li key={item.elementId}
+                        className={cn("rounded-lg border shadow-xs", item.questionIds.length ? "border-primary/40 bg-primary/5" : "bg-card")}>
+                        <div className="flex items-center gap-3 px-3 py-2.5">
                           {active === 0 && element && (
                             <AllBox label="" count={item.questionIds.length} total={total}
                               onChange={(on) => setPick(elementId, on ? allQuestions(element) : [])} />
                           )}
                           <button type="button" disabled={!element || active > 0}
-                            className="flex items-center gap-1.5 text-left disabled:cursor-default"
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                             onClick={() => setOpenElement(isOpen ? null : elementId)}>
-                            {element && active === 0 && (isOpen ? <ChevronDownIcon className="size-4" /> : <ChevronRightIcon className="size-4" />)}
-                            {(() => { const Icon = elementIcon(names.get(item.elementId) ?? "", item.elementId); return <Icon className="text-primary size-4 shrink-0" aria-hidden />; })()}
-                            <span className="text-sm font-medium">{run?.library?.element.name ?? names.get(item.elementId) ?? item.elementId}</span>
+                            {element && active === 0 && (isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />)}
+                            <Icon className="text-primary size-5 shrink-0" aria-hidden />
+                            <span className="truncate text-sm font-medium sm:text-base">{name}</span>
                           </button>
-                          <span className="text-muted-foreground text-xs">
+                          {run && run.candidates > 0 && <Badge variant="outline">{run.candidates} found</Badge>}
+                          {item.questionIds.length > 0 && cost && run?.status === "planned" && (
+                            <span className="bg-primary/10 text-primary shrink-0 rounded-full px-3 py-1 text-xs font-semibold">≈ {cost}</span>
+                          )}
+                          <span className="text-muted-foreground flex w-36 shrink-0 flex-col items-end gap-1 border-l pl-3 text-right text-xs leading-tight">
                             {item.questionIds.length ? `${item.questionIds.length} of ${total} questions` : "left out"}
-                          </span>
-                          <span className="ml-auto flex items-center gap-2 text-xs">
-                            {cost && run?.status === "planned" && <span className="text-muted-foreground">est. {cost}</span>}
-                            {run && run.candidates > 0 && <span>{run.candidates} found</span>}
                             {item.questionIds.length > 0 && (
                               <Badge variant={run ? (run.status === "failed" ? "destructive" : "outline") : "secondary"}>
                                 {run ? REVIEW_LABEL[run.status] : editing ? "Pricing…" : "Not priced"}
@@ -1147,42 +1130,78 @@ function RfiSetDialog({
                           </span>
                         </div>
                         {isOpen && element && active === 0 && (
-                          <div className="mt-1 rounded-md border px-4 py-3">
+                          <div className="border-t px-4 py-3">
                             <QuestionTree projectId={projectId} element={element} selected={item.questionIds}
                               onSelect={(ids) => setPick(elementId, ids)} roomy />
                           </div>
                         )}
                         {run && ACTIVE.includes(run.status) && (
-                          <JobProgress
-                            text={
-                              run.status === "queued"
-                                ? "Waiting for a free slot…"
-                                : `${RFI_REVIEW_STAGE_LABELS[run.stage ?? "discovery"]}…`
-                            }
-                            percent={run.progress}
-                            label={`${run.library?.element.name ?? "Element"} review`}
-                          />
+                          <div className="px-3 pb-3">
+                            <JobProgress
+                              text={run.status === "queued" ? "Waiting for a free slot…" : `${RFI_REVIEW_STAGE_LABELS[run.stage ?? "discovery"]}…`}
+                              percent={run.progress}
+                              label={`${name} review`}
+                            />
+                          </div>
                         )}
                         {run?.status === "failed" && !errorOf(item.elementId) ? (
-                          <ProblemNotice detail={run.error} />
+                          <div className="px-3 pb-3"><ProblemNotice detail={run.error} /></div>
                         ) : (
-                          err && <span className="text-destructive text-xs">{userMessage(err)}</span>
+                          err && <p className="text-destructive px-3 pb-3 text-xs">{userMessage(err)}</p>
                         )}
                       </li>
                     );
                   })}
                 </ul>
-              </section>
+              </Step>
 
-              <section className="flex flex-col gap-2">
-                <h4 className="text-sm font-semibold">
-                  Findings {pending.length > 0 && <span className="text-muted-foreground font-normal">({pending.length} to review)</span>}
-                </h4>
+              <Step n={3} title={<>Findings {pending.length > 0 && <span className="text-muted-foreground font-normal">({pending.length} to review)</span>}</>}>
                 <SetFindings projectId={projectId} setId={setId} onFinished={onFinished} showRuns={false} />
-              </section>
+              </Step>
             </>
           )}
         </div>
+
+        {d && (
+          <DialogFooter className="flex-col items-stretch gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <span className="bg-muted/60 text-muted-foreground flex items-center gap-2 rounded-lg px-3 py-2 text-sm" role="status">
+              {editing && !empty ? <Spinner /> : <InfoIcon className="text-primary size-4 shrink-0" />}
+              {editing && !empty ? (
+                "Updating the price for your changes…"
+              ) : (
+                <span>
+                  {elementCount} element{elementCount === 1 ? "" : "s"} · {questionTotal} question{questionTotal === 1 ? "" : "s"} ·{" "}
+                  {d.sheets.length} sheet{d.sheets.length === 1 ? "" : "s"}
+                  {planned.length > 0 && " · nothing sent to the AI yet"}
+                  {aloneCost && ` · read once for all (${aloneCost} if each read alone)`}
+                </span>
+              )}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="ghost" disabled={busy} onClick={() => remove.mutate()}>
+                <Trash2Icon /> Delete RFI
+              </Button>
+              {active === 0 && (
+                <Button variant="outline" disabled={busy} onClick={() => plan.mutate()}>
+                  {plan.isPending ? <Spinner /> : <RefreshCwIcon />}
+                  {planned.length ? "Price again" : "Price it again"}
+                </Button>
+              )}
+              {planned.length > 0 && (
+                <Button disabled={busy} onClick={() => start.mutate()}>
+                  {start.isPending ? <Spinner /> : <PlayIcon />}
+                  Start {planned.length} review{planned.length === 1 ? "" : "s"}
+                  {plannedCost ? ` · est. ${plannedCost}` : ""}
+                </Button>
+              )}
+            </div>
+          </DialogFooter>
+        )}
+        {(plan.error || start.error || remove.error) && (
+          <div className="px-6 pb-4">
+            <Notice tone="error">{((plan.error ?? start.error ?? remove.error) as Error).message}</Notice>
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );
