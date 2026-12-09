@@ -1066,7 +1066,9 @@ function RfiSetDialog({
               <DialogDescription className="text-sm">
                 {active > 0
                   ? "Its reviews are running. Findings appear below as each element finishes."
-                  : "Check the price, tick or untick questions, then press Start. Nothing is sent to the AI until you do."}
+                  : planned.length || !d?.reviews.length
+                    ? "Check the price, tick or untick questions, then press Start. Nothing is sent to the AI until you do."
+                    : "Its reviews have finished. Accept the findings you want as RFIs, or price it again to run it once more."}
               </DialogDescription>
             </div>
           </div>
