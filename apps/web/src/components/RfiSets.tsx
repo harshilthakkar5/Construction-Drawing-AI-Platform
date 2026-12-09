@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { userMessage,
   RFI_REVIEW_STAGE_LABELS,
@@ -136,6 +136,7 @@ export function RfiSetsSection({ projectId, onFinished }: { projectId: string; o
   });
   const queryClient = useQueryClient();
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const [open, setOpen] = useState<{ id: string; errors: RfiSetDetailDto["planErrors"] } | null>(null);
   const [deleting, setDeleting] = useState<RfiSetDto | null>(null);
   const openId = useAppStore((s) => s.openRfiSetId);
@@ -192,10 +193,18 @@ export function RfiSetsSection({ projectId, onFinished }: { projectId: string; o
         <div className="flex flex-col gap-3">
           <SetSummary set={current} />
           <SetSheets projectId={projectId} sheets={current.sheets} />
-          <Button size="sm" variant="outline" className="self-start"
-            onClick={() => setOpen({ id: current.id, errors: [] })}>
-            {current.runs.planned ? <><PlayIcon /> See the price and start</> : <>Elements and progress</>}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline"
+              onClick={() => setOpen({ id: current.id, errors: [] })}>
+              {current.runs.planned ? <><PlayIcon /> See the price and start</> : <>Elements and progress</>}
+            </Button>
+            <Button size="sm" variant="outline"
+              disabled={ACTIVE.some((a) => current.runs[a])}
+              title={ACTIVE.some((a) => current.runs[a]) ? "It is being checked right now. Edit it once its reviews finish." : "Change its name, sheets or questions"}
+              onClick={() => setEditing({ id: current.id, name: current.name, sheets: current.sheets, items: current.items })}>
+              <PencilIcon /> Edit
+            </Button>
+          </div>
           <SetFindings projectId={projectId} setId={current.id} onFinished={onFinished} />
         </div>
       ) : sets.isLoading ? (
@@ -245,6 +254,21 @@ export function RfiSetsSection({ projectId, onFinished }: { projectId: string; o
             if (made.length === 1) {
               const d = queryClient.getQueryData<RfiSetDetailDto>(["rfi-set", projectId, made[0]!]);
               setOpen({ id: made[0]!, errors: d?.planErrors ?? [] });
+            }
+          }}
+        />
+      )}
+      {editing && (
+        <CreateRfiDialog
+          projectId={projectId}
+          existingNames={(sets.data ?? []).map((x) => x.name)}
+          edit={editing}
+          onClose={(saved) => {
+            setEditing(null);
+            // Saved: open its new price and Start, as after creating.
+            if (saved.length) {
+              const d = queryClient.getQueryData<RfiSetDetailDto>(["rfi-set", projectId, saved[0]!]);
+              setOpen({ id: saved[0]!, errors: d?.planErrors ?? [] });
             }
           }}
         />
@@ -311,11 +335,7 @@ function SetSummary({ set: s, title }: { set: RfiSetDto; title?: boolean }) {
 }
 
 type StageOutcome = { kind: "created"; id: string; name: string; cost: string | null } | { kind: "skipped" };
-const STEPS = ["Stage", "Sheets and name", "Questions"] as const;
 
-/** Create RFI, guided: the library's stages in order, each one either skipped or
- * taken through three steps (the stage, its sheets and name, its questions) into a
- * named RFI of its own, named after the stage. */
 /** The sheets a named RFI reads, each one opening its page in the viewer. */
 function SetSheets({ projectId, sheets }: { projectId: string; sheets: string[] }) {
   const library = useLibrarySheets(projectId);
@@ -335,15 +355,40 @@ function SetSheets({ projectId, sheets }: { projectId: string; sheets: string[] 
   );
 }
 
+/** The value, once it has stopped changing for `ms`: a price asked per pause, not per tick. */
+function useSettled<T>(value: T, ms = 400): T {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return settled;
+}
+
+const money = (n: number | null | undefined) =>
+  n == null ? null : n >= 0.01 ? `$${n.toFixed(2)}` : n > 0 ? `$${Number(n.toPrecision(1))}` : "$0";
+
+/** An RFI being edited: its saved name, sheets and elements. */
+type Editing = { id: string; name: string; sheets: string[]; items: { elementId: string; questionIds: string[] }[] };
+
+/**
+ * Create RFI on one page: the library's stages as chips (wrapping, no scroll);
+ * picking one shows its name, sheets and questions together, every question
+ * unticked, with a rough price per element and per question as they are ticked.
+ * Each stage used becomes its own RFI. With `edit`, the same page edits a saved
+ * RFI: its elements listed, its choice ticked, saved over it.
+ */
 function CreateRfiDialog({
   projectId,
   existingNames,
   onClose,
+  edit,
 }: {
   projectId: string;
   existingNames: string[];
-  /** The RFIs made in this dialog, in the order they were made. */
+  /** The RFIs made (or the one edited) in this dialog, in order. */
   onClose: (created: string[]) => void;
+  edit?: Editing;
 }) {
   const queryClient = useQueryClient();
   const libraryQuery = useQuery({ queryKey: ["rfi-library", projectId], queryFn: () => api.rfiLibrary(projectId) });
@@ -355,40 +400,50 @@ function CreateRfiDialog({
   const packages = library.data?.packages ?? [];
 
   const [stageIdx, setStageIdx] = useState(0);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [outcomes, setOutcomes] = useState<Record<string, StageOutcome>>({});
   const [finished, setFinished] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(edit?.name ?? "");
   const autoName = useRef("");
-  const [chosenSheets, setChosenSheets] = useState<string[]>([]);
+  const [chosenSheets, setChosenSheets] = useState<string[]>(edit?.sheets ?? []);
   const [levels, setLevels] = useState<string[]>([]);
   const [levelsLabel, setLevelsLabel] = useState("");
-  const [picks, setPicks] = useState<Picks>({});
-  const [openPackage, setOpenPackage] = useState<string | null>(null);
+  const [picks, setPicks] = useState<Picks>(() => Object.fromEntries((edit?.items ?? []).map((i) => [i.elementId, i.questionIds])));
+  const [expanded, setExpanded] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [newElement, setNewElement] = useState("");
 
   const stage = packages[stageIdx];
+  // The elements on the page: a stage's, or when editing, every stage the RFI has elements in.
+  const elements = useMemo(() => {
+    if (!edit) return stage?.elements ?? [];
+    const ids = new Set(edit.items.map((i) => i.elementId));
+    return packages.filter((p) => p.elements.some((e) => ids.has(e.id))).flatMap((p) => p.elements);
+  }, [edit, stage, packages]);
   const created = Object.values(outcomes).flatMap((o) => (o.kind === "created" ? [o] : []));
-  const taken = [...existingNames, ...created.map((o) => o.name)];
+  const taken = [...existingNames.filter((n) => n !== edit?.name), ...created.map((o) => o.name)];
   const chosen = Object.entries(picks).filter(([, ids]) => ids.length > 0);
   const questionCount = chosen.reduce((n, [, ids]) => n + ids.length, 0);
   const close = () => onClose(created.map((o) => o.id));
 
-  // The name follows the stage (and, for a name already used, the levels) until the person types their own.
-  const follow = (next: string) => {
+  // A stage's name until the person types their own (and, for a name already used, the levels).
+  useEffect(() => {
+    if (edit || !stage) return;
+    const next = stageRfiName(stage.name, levelsLabel, taken);
     if (!name.trim() || name === autoName.current) setName(next);
     autoName.current = next;
-  };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage?.id, levelsLabel, edit]);
 
   /** Start a stage afresh: nothing ticked, no sheets, the stage's own name. */
   const openStage = (i: number) => {
     setStageIdx(i);
-    setStep(1);
+    setFinished(false);
     setPicks({});
     setChosenSheets([]);
     setLevels([]);
     setLevelsLabel("");
     setQuery("");
+    setExpanded(null);
     setName("");
     autoName.current = "";
   };
@@ -404,15 +459,6 @@ function CreateRfiDialog({
     setOutcomes(next);
     nextStage(stageIdx, next);
   };
-  const useStage = () => {
-    if (!stage) return;
-    // Every element and question of the stage, unless the person already ticked some (from the search).
-    if (!stage.elements.some((e) => picks[e.id]?.length)) setPicks(setStage(stage, true));
-    autoName.current = "";
-    setName(stageRfiName(stage.name, levelsLabel, taken));
-    autoName.current = stageRfiName(stage.name, levelsLabel, taken);
-    setStep(2);
-  };
 
   // Every sheet the chosen elements need on the chosen floor (or each element's own:
   // foundations on the lowest level, roof items on the roof), each with why.
@@ -420,11 +466,11 @@ function CreateRfiDialog({
     const reasons: Record<string, string[]> = {};
     const assumed = new Map<string, string[]>();
     for (const [id] of chosen) {
-      const e = stage?.elements.find((x) => x.id === id);
+      const e = elements.find((x) => x.id === id);
       if (!e) continue;
-      // Each ticked level is suggested on its own and the sheets merged; none ticked lets the element pick its floor.
+      const pkgName = packages.find((p) => p.elements.some((x) => x.id === id))?.name;
       for (const level of levels.length ? levels : [null]) {
-        const r = suggestForElement(e, sheets, { stageName: stage?.name, level });
+        const r = suggestForElement(e, sheets, { stageName: pkgName, level });
         for (const s of r.suggestions) reasons[s.sheetNumber] = [...new Set([...(reasons[s.sheetNumber] ?? []), ...s.reasons])];
         if (r.level && r.levelChosenBy === "element") assumed.set(r.level, [...(assumed.get(r.level) ?? []), e.name]);
       }
@@ -437,7 +483,7 @@ function CreateRfiDialog({
       reasons,
       note: note ? `Assumed floor: ${note}. Pick a level above to change it.` : undefined,
     };
-  }, [picks, stage, sheets, levels]);
+  }, [picks, elements, sheets, levels]);
 
   // Before anything is priced: the schedules, sections and details the chosen
   // elements ask for that are not among the sheets to read.
@@ -446,25 +492,34 @@ function CreateRfiDialog({
     const reading = chosenSheets.flatMap((n) => by.get(n) ?? []);
     const out: { element: string; entry: string; inProject: string | null }[] = [];
     for (const [id] of chosen) {
-      const e = stage?.elements.find((x) => x.id === id);
+      const e = elements.find((x) => x.id === id);
       if (e) for (const g of missingSheetKinds(e, reading, sheets)) out.push({ element: e.name, ...g });
     }
     return out;
-  }, [picks, stage, sheets, chosenSheets]);
+  }, [picks, elements, sheets, chosenSheets]);
 
-  const create = useMutation({
+  // A rough price per element and per question, asked once the ticking pauses. No AI call.
+  const priceItems = useSettled(useMemo(() => elements.map((e) => ({ elementId: e.id, questionIds: picks[e.id] ?? [] })), [elements, picks]));
+  const price = useQuery({
+    queryKey: ["rfi-set-estimate", projectId, priceItems],
+    queryFn: () => api.estimateRfiSet(projectId, priceItems),
+    enabled: priceItems.length > 0,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+  });
+  const priceOf = new Map((price.data?.elements ?? []).map((e) => [e.elementId, e]));
+
+  const save = useMutation({
     mutationFn: async () => {
-      const made = await api.createRfiSet(projectId, {
-        name: name.trim(),
-        sheets: chosenSheets,
-        items: chosen.map(([elementId, questionIds]) => ({ elementId, questionIds })),
-      });
+      const body = { name: name.trim(), sheets: chosenSheets, items: chosen.map(([elementId, questionIds]) => ({ elementId, questionIds })) };
+      const made = edit ? await api.editRfiSet(projectId, edit.id, body) : await api.createRfiSet(projectId, body);
       // Price it at once: one plan per element, no AI call. Start is a separate press.
       return api.planRfiSet(projectId, made.id);
     },
     onSuccess: (detail) => {
       queryClient.setQueryData(["rfi-set", projectId, detail.id], detail);
       void queryClient.invalidateQueries({ queryKey: ["rfi-sets", projectId] });
+      if (edit) return onClose([detail.id]);
       if (!stage) return;
       const next = { ...outcomes, [stage.id]: { kind: "created", id: detail.id, name: detail.name, cost: usd(detail.costLowUsd, detail.costHighUsd) } as const };
       setOutcomes(next);
@@ -472,53 +527,68 @@ function CreateRfiDialog({
     },
   });
 
-  // Search (step 1): which stage, element and question each match is in. Ticking a hit
-  // moves to its stage with just that ticked.
-  const hits = useMemo(() => searchLibrary(packages, query), [packages, query]);
-  const goTo = (pkgId: string) => {
-    const i = packages.findIndex((p) => p.id === pkgId);
-    if (i >= 0 && i !== stageIdx) openStage(i);
-  };
+  const addElement = useMutation({
+    mutationFn: () => api.addLibraryElement(projectId, { packageId: stage!.id, name: newElement.trim() }),
+    onSuccess: async (row) => {
+      await queryClient.invalidateQueries({ queryKey: ["rfi-library", projectId] });
+      setExpanded(row.id);
+      setNewElement("");
+    },
+  });
+  const removeElement = useMutation({
+    mutationFn: (id: string) => api.deleteLibraryElement(projectId, id),
+    onSuccess: async (_r, id) => {
+      setPicks((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id)));
+      await queryClient.invalidateQueries({ queryKey: ["rfi-library", projectId] });
+    },
+  });
+
+  // Search: which stage, element and question each match is in. Ticking a hit in
+  // another stage moves to that stage with just that ticked.
+  const hits = useMemo(() => searchLibrary(edit ? packages.filter((p) => p.elements.some((e) => elements.includes(e))) : packages, query), [packages, elements, edit, query]);
   const inStage = (elementId: string) => packages.find((p) => p.elements.some((e) => e.id === elementId));
   const tickFromSearch = (elementId: string, ids: string[] | ((had: string[]) => string[])) => {
     const pkg = inStage(elementId);
     if (!pkg) return;
-    const fresh = pkg.id !== stage?.id;
-    if (fresh) goTo(pkg.id);
+    const fresh = !edit && pkg.id !== stage?.id;
+    if (fresh) openStage(packages.indexOf(pkg));
     setPicks((prev) => {
       const base = fresh ? {} : prev;
       return { ...base, [elementId]: typeof ids === "function" ? ids(base[elementId] ?? []) : ids };
     });
   };
   const tooMany = chosen.length > RFI_SET_MAX_ELEMENTS;
-  const sheetsReady = name.trim().length > 0 && chosenSheets.length > 0;
   const stillProcessing = chosenSheets.filter((n) => sheets.find((x) => x.sheetNumber === n)?.processed === false);
-  const ready = sheetsReady && chosen.length > 0 && !tooMany;
+  const ready = name.trim().length > 0 && chosenSheets.length > 0 && chosen.length > 0 && !tooMany;
+  const missing = !name.trim() ? "Give it a name" : !chosenSheets.length ? "Pick at least one sheet" : !chosen.length ? "Tick at least one question" : null;
+  const showForm = edit ? true : !finished && !!stage;
+  const total = usd(price.data?.costLowUsd ?? null, price.data?.costHighUsd ?? null);
 
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="flex max-h-[92vh] flex-col gap-0 p-0 sm:max-w-5xl">
+      <DialogContent className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-5xl">
         <DialogHeader className="border-b px-6 pt-4 pb-3">
-          <DialogTitle className="text-xl">Create RFI</DialogTitle>
+          <DialogTitle className="text-xl">{edit ? `Edit "${edit.name}"` : "Create RFI"}</DialogTitle>
           <DialogDescription className="text-sm">
-            Go through the stages in order. Skip the ones you don&apos;t need; each stage you choose becomes its own RFI,
-            named after the stage. You see the price before anything is sent to the AI.
+            {edit
+              ? "Change the name, the sheets or the questions. Its price is worked out again when you save; nothing is sent to the AI."
+              : "Pick a stage, then its sheets and the questions you want checked. Each stage becomes its own RFI. You see the price before anything is sent to the AI."}
           </DialogDescription>
-          {packages.length > 0 && (
-            <ol aria-label="Stages" className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {!edit && packages.length > 0 && (
+            <ol aria-label="Stages" className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
               {packages.map((p, i) => {
                 const o = outcomes[p.id];
                 const current = !finished && i === stageIdx;
                 return (
-                  <li key={p.id} className="shrink-0">
+                  <li key={p.id} className="flex">
                     <button
                       type="button"
-                      disabled={o?.kind === "created" || create.isPending}
-                      onClick={() => { setFinished(false); openStage(i); }}
+                      disabled={o?.kind === "created" || save.isPending}
+                      onClick={() => openStage(i)}
                       aria-current={current ? "step" : undefined}
                       title={`Stage ${p.id} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
                       className={cn(
-                        "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors",
+                        "flex w-full items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left text-xs leading-tight transition-colors",
                         current ? "border-primary bg-primary text-primary-foreground"
                           : o?.kind === "created" ? "border-success/40 bg-success/10 text-foreground"
                             : o?.kind === "skipped" ? "text-muted-foreground border-dashed"
@@ -539,7 +609,7 @@ function CreateRfiDialog({
           <div className="p-6"><Spinner /></div>
         ) : library.error ? (
           <div className="p-6"><Notice tone="error">{(library.error as Error).message}</Notice></div>
-        ) : finished || !stage ? (
+        ) : !showForm ? (
           <div className="flex flex-col gap-3 overflow-y-auto px-6 py-5">
             <p className="text-base font-semibold">
               {created.length ? `${created.length} RFI${created.length === 1 ? "" : "s"} created` : "No RFI created"}
@@ -564,212 +634,215 @@ function CreateRfiDialog({
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-5 overflow-y-auto px-6 py-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-col gap-6 overflow-y-auto px-6 py-5">
+            {!edit && created.length > 0 && (
+              <Notice tone="ok">
+                &ldquo;{created[created.length - 1]!.name}&rdquo; created
+                {created[created.length - 1]!.cost ? `, est. ${created[created.length - 1]!.cost}` : ""}. Nothing is sent
+                to the AI until you press Start on it.
+              </Notice>
+            )}
+            {!edit && stage && (
               <p className="text-lg font-semibold">
                 <span className="text-muted-foreground font-mono text-sm">Stage {stage.id}</span> {stage.name}
               </p>
-              <ol aria-label="Steps" className="flex items-center gap-1 text-sm">
-                {STEPS.map((label, i) => (
-                  <li key={label} className="flex items-center gap-1">
-                    {i > 0 && <ChevronRightIcon className="text-muted-foreground size-3.5" />}
-                    <span aria-current={step === i + 1 ? "step" : undefined}
-                      className={cn("rounded-md px-1.5 py-0.5", step === i + 1 ? "bg-primary/10 text-primary font-semibold" : step > i + 1 ? "text-foreground" : "text-muted-foreground")}>
-                      {i + 1} · {label}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            )}
 
-            {step === 1 && (
-              <section className="flex flex-col gap-3">
-                {created.length > 0 && (
-                  <Notice tone="ok">
-                    &ldquo;{created[created.length - 1]!.name}&rdquo; created
-                    {created[created.length - 1]!.cost ? `, est. ${created[created.length - 1]!.cost}` : ""}. Nothing is sent
-                    to the AI until you press Start on it.
-                  </Notice>
-                )}
-                <p className="text-muted-foreground text-sm">
-                  {stage.elements.length} element{stage.elements.length === 1 ? "" : "s"} in this stage. Use it to make an RFI named
-                  &ldquo;{stage.name}&rdquo;, or skip to the next stage.
+            <section className="flex flex-col gap-2">
+              <label className="text-sm font-semibold" htmlFor="rfi-name">1 · Name</label>
+              <Input
+                id="rfi-name"
+                value={name}
+                maxLength={RFI_SET_NAME_CHARS}
+                className="h-10 text-base"
+                onChange={(e) => setName(e.target.value)}
+              />
+            </section>
+
+            <section className="flex flex-col gap-2">
+              <p className="text-sm font-semibold">2 · Levels and sheets to read</p>
+              <LevelChooser
+                sheets={sheets}
+                onPick={({ levels: picked, added, removed, name: label }) => {
+                  setLevels(picked);
+                  setLevelsLabel(label);
+                  setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
+                }}
+              />
+              <SheetPicker
+                projectId={projectId}
+                sheets={sheets}
+                value={chosenSheets}
+                suggested={suggestion.sheets}
+                reasons={suggestion.reasons}
+                suggestNote={suggestion.note}
+                onChange={setChosenSheets}
+                roomy
+              />
+              {stillProcessing.length > 0 && (
+                <p className="text-warning-foreground bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
+                  Still being processed: {stillProcessing.join(", ")}. You can save this RFI now; its price and Start are
+                  ready once processing finishes.
                 </p>
-                <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  {stage.elements.map((e) => (
-                    <li key={e.id} className="bg-card flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                      <span className="truncate">{e.name}</span>
-                      <span className="text-muted-foreground shrink-0 text-xs">
-                        {picks[e.id]?.length ? `${picks[e.id]!.length} ticked` : `${allQuestions(e).length} questions`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {!!scoped?.removed && (
-                  <p className="text-muted-foreground text-xs">
-                    {scoped.removed} question{scoped.removed === 1 ? " is" : "s are"} left out:{" "}
-                    {RFI_SCOPE_TOPICS.filter((t) => outOfScope.includes(t.id)).map((t) => t.label.toLowerCase()).join(", ")} is not in
-                    this project&apos;s scope. Change it in Settings, Project scope.
-                  </p>
-                )}
-                <SearchBox value={query} onChange={setQuery}
-                  placeholder="Looking for something? Search every stage, e.g. elevator pit, dowel, top of slab" />
-                {query.trim() && (
-                  <SearchResults
-                    hits={hits.out}
-                    more={hits.more}
-                    query={query}
-                    picks={picks}
-                    onElement={(e, on) => tickFromSearch(e.id, on ? allQuestions(e) : [])}
-                    onQuestion={(elementId, id, on) =>
-                      tickFromSearch(elementId, (had) => (on ? [...new Set([...had, id])] : had.filter((x) => x !== id)))}
-                    onOpenStage={goTo}
-                  />
-                )}
-              </section>
-            )}
+              )}
+              {chosenSheets.length > 0 && gaps.length > 0 && (
+                <div className="bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
+                  <p className="font-medium">Missing from the sheets to read</p>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {gaps.map((g) => (
+                      <li key={`${g.element}:${g.entry}`} className="flex flex-wrap items-center gap-x-2">
+                        <span>
+                          {g.element}: no {g.entry}.{" "}
+                          {g.inProject ? `${g.inProject} is in the project.` : "None is uploaded, so those questions will come back unanswered."}
+                        </span>
+                        {g.inProject && (
+                          <button type="button" className="text-primary text-xs hover:underline"
+                            onClick={() => setChosenSheets((v) => [...new Set([...v, g.inProject!])])}>
+                            Add {g.inProject}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
 
-            {step === 2 && (
-              <section className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2">
-                  <label className="text-sm font-semibold" htmlFor="rfi-name">Name</label>
-                  <Input
-                    id="rfi-name"
-                    autoFocus
-                    value={name}
-                    maxLength={RFI_SET_NAME_CHARS}
-                    className="h-10 text-base"
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-                <div className="flex flex-col gap-2">
-                  <p className="text-sm font-semibold">Levels and sheets to read</p>
-                  <LevelChooser
-                    sheets={sheets}
-                    onPick={({ levels: picked, added, removed, name: label }) => {
-                      setLevels(picked);
-                      setLevelsLabel(label);
-                      setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
-                      follow(stageRfiName(stage.name, label, taken));
-                    }}
-                  />
-                  <SheetPicker
-                    projectId={projectId}
-                    sheets={sheets}
-                    value={chosenSheets}
-                    suggested={suggestion.sheets}
-                    reasons={suggestion.reasons}
-                    suggestNote={suggestion.note}
-                    onChange={setChosenSheets}
-                    roomy
-                  />
-                </div>
-              </section>
-            )}
-
-            {step === 3 && (
-              <section className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-muted-foreground text-sm">Every element and question of the stage is ticked. Untick what you don&apos;t need.</p>
-                  <Button variant="outline" size="sm" onClick={() => setOpenPackage(stage.id)}>Choose questions</Button>
-                </div>
-                <ul className="flex flex-col divide-y rounded-lg border">
-                  {stage.elements.map((e) => {
+            <section className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold">3 · Questions to check</p>
+                <span className="text-muted-foreground text-xs">
+                  Tick what you need. Each element is read on its own, so most of the price is per element; each question adds a little.
+                </span>
+              </div>
+              <SearchBox value={query} onChange={setQuery}
+                placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
+              {query.trim() ? (
+                <SearchResults
+                  hits={hits.out}
+                  more={hits.more}
+                  query={query}
+                  picks={picks}
+                  onElement={(e, on) => tickFromSearch(e.id, on ? allQuestions(e) : [])}
+                  onQuestion={(elementId, id, on) =>
+                    tickFromSearch(elementId, (had) => (on ? [...new Set([...had, id])] : had.filter((x) => x !== id)))}
+                  onOpenStage={edit ? undefined : (id) => openStage(packages.findIndex((p) => p.id === id))}
+                />
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {elements.map((e) => {
                     const n = picks[e.id]?.length ?? 0;
+                    const all = allQuestions(e).length;
+                    const isOpen = expanded === e.id;
+                    const p = priceOf.get(e.id);
+                    const each = money(p?.perQuestionUsd);
                     return (
-                      <li key={e.id} className="flex items-center gap-3 px-3 py-2">
-                        <AllBox label="" count={n} total={allQuestions(e).length}
-                          onChange={(on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))} />
-                        <span className="text-sm">{e.name}</span>
-                        <span className="text-muted-foreground ml-auto text-xs">{n} of {allQuestions(e).length} questions</span>
+                      <li key={e.id} className={cn("rounded-lg border", n ? "bg-card" : "bg-muted/30")}>
+                        <div className="flex items-center gap-3 px-3 py-2">
+                          <AllBox label="" count={n} total={all}
+                            onChange={(on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))} />
+                          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            onClick={() => setExpanded(isOpen ? null : e.id)}>
+                            {isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />}
+                            <span className="truncate text-sm font-medium">{e.name}</span>
+                            {e.custom && <Badge variant="outline">yours</Badge>}
+                          </button>
+                          <span className="text-muted-foreground shrink-0 text-right text-xs leading-tight">
+                            {n} of {all} questions
+                            {p && (
+                              <span className="block">
+                                {n ? (
+                                  <span className="text-foreground font-medium">≈ {usd(p.costLowUsd, p.costHighUsd)}</span>
+                                ) : (
+                                  <>+{money(p.baseUsd)} to include</>
+                                )}
+                                {each && <> · {each} a question</>}
+                              </span>
+                            )}
+                          </span>
+                          {e.custom && !edit && (
+                            <button type="button" className="text-muted-foreground hover:text-destructive"
+                              title="Delete this element and its questions" disabled={removeElement.isPending}
+                              onClick={() => removeElement.mutate(e.id)}>
+                              <Trash2Icon className="size-4" />
+                            </button>
+                          )}
+                        </div>
+                        {isOpen && (
+                          <div className="border-t px-4 py-3">
+                            <QuestionTree
+                              projectId={projectId}
+                              element={e}
+                              selected={picks[e.id] ?? []}
+                              onSelect={(ids) => setPicks((prev) => ({ ...prev, [e.id]: ids.slice(0, QUESTIONS_PER_ELEMENT) }))}
+                              roomy
+                            />
+                          </div>
+                        )}
                       </li>
                     );
                   })}
                 </ul>
-              </section>
-            )}
+              )}
+              {!edit && stage && !query.trim() && (
+                <div className="flex gap-2">
+                  <Input value={newElement} maxLength={120} placeholder={`Add your own element to ${stage.name}`} className="h-9 text-sm"
+                    onChange={(e) => setNewElement(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && newElement.trim() && addElement.mutate()} />
+                  <Button variant="outline" disabled={!newElement.trim() || addElement.isPending} onClick={() => addElement.mutate()}>
+                    {addElement.isPending ? <Spinner /> : <PlusIcon />} Add element
+                  </Button>
+                </div>
+              )}
+              {(addElement.error || removeElement.error) && (
+                <Notice tone="error">{((addElement.error ?? removeElement.error) as Error).message}</Notice>
+              )}
+              {!!scoped?.removed && (
+                <p className="text-muted-foreground text-xs">
+                  {scoped.removed} question{scoped.removed === 1 ? " is" : "s are"} left out:{" "}
+                  {RFI_SCOPE_TOPICS.filter((t) => outOfScope.includes(t.id)).map((t) => t.label.toLowerCase()).join(", ")} is not in
+                  this project&apos;s scope. Change it in Settings, Project scope.
+                </p>
+              )}
+            </section>
           </div>
         )}
 
-        {!finished && stage && step >= 2 && stillProcessing.length > 0 && (
-          <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
-            Still being processed: {stillProcessing.join(", ")}. You can create this RFI now; its price and Start
-            are ready once processing finishes (open the RFI and press See the price and start).
-          </div>
-        )}
-        {!finished && stage && step >= 2 && chosenSheets.length > 0 && gaps.length > 0 && (
-          <div className="border-warning/30 bg-warning/8 border-t px-6 py-3 text-sm" role="status">
-            <p className="font-medium">Missing from the sheets to read</p>
-            <ul className="mt-1 flex flex-col gap-1">
-              {gaps.map((g) => (
-                <li key={`${g.element}:${g.entry}`} className="flex flex-wrap items-center gap-x-2">
-                  <span>
-                    {g.element}: no {g.entry}.{" "}
-                    {g.inProject ? `${g.inProject} is in the project.` : "None is uploaded, so those questions will come back unanswered."}
-                  </span>
-                  {g.inProject && (
-                    <button type="button" className="text-primary text-xs hover:underline"
-                      onClick={() => setChosenSheets((v) => [...new Set([...v, g.inProject!])])}>
-                      Add {g.inProject}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         <DialogFooter className="flex-col items-stretch gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <span className={cn("text-sm", tooMany ? "text-destructive" : "text-muted-foreground")}>
-            {finished || !stage ? (
+            {!showForm ? (
               `${created.length} created · ${Object.values(outcomes).filter((o) => o.kind === "skipped").length} skipped`
             ) : (
               <>
                 {chosen.length} element{chosen.length === 1 ? "" : "s"} · {questionCount} question{questionCount === 1 ? "" : "s"} ·{" "}
                 {chosenSheets.length} sheet{chosenSheets.length === 1 ? "" : "s"}
-                {tooMany ? ` · at most ${RFI_SET_MAX_ELEMENTS} elements in one RFI` : created.length ? ` · ${created.length} RFI${created.length === 1 ? "" : "s"} created` : ""}
+                {chosen.length > 0 && total && <> · <strong className="text-foreground">about {total}</strong></>}
+                {tooMany ? ` · at most ${RFI_SET_MAX_ELEMENTS} elements in one RFI` : ""}
               </>
             )}
           </span>
           <div className="flex gap-2">
-            {finished || !stage ? (
+            {!showForm ? (
               <Button onClick={close}>Done</Button>
-            ) : step === 1 ? (
-              <>
-                <Button variant="outline" onClick={close}>{created.length ? "Finish" : "Cancel"}</Button>
-                <Button variant="outline" onClick={skip}>Skip stage</Button>
-                <Button onClick={useStage}>Use this stage <ChevronRightIcon /></Button>
-              </>
-            ) : step === 2 ? (
-              <>
-                <Button variant="outline" onClick={() => setStep(1)}>Back</Button>
-                <Button disabled={!sheetsReady} onClick={() => setStep(3)}>Next <ChevronRightIcon /></Button>
-              </>
             ) : (
               <>
-                <Button variant="outline" disabled={create.isPending} onClick={() => setStep(2)}>Back</Button>
-                <Button disabled={!ready || create.isPending} onClick={() => create.mutate()}>
-                  {create.isPending ? <Spinner /> : null}
-                  Create RFI
+                <Button variant="outline" onClick={close}>{!edit && created.length ? "Finish" : "Cancel"}</Button>
+                {!edit && <Button variant="outline" disabled={save.isPending} onClick={skip}>Skip stage</Button>}
+                <Button disabled={!ready || save.isPending} onClick={() => save.mutate()} title={missing ?? undefined}>
+                  {save.isPending ? <Spinner /> : null}
+                  {edit ? "Save changes" : "Create RFI"}
                 </Button>
               </>
             )}
           </div>
         </DialogFooter>
-        {create.error && (
-          <div className="px-6 pb-4">
-            <Notice tone="error">{(create.error as Error).message}</Notice>
-          </div>
+        {showForm && missing && (chosen.length > 0 || chosenSheets.length > 0) && (
+          <p className="text-muted-foreground -mt-2 px-6 pb-3 text-right text-xs">{missing} to continue.</p>
         )}
-
-        {openPackage && library.data && (
-          <PackageDialog
-            projectId={projectId}
-            library={library.data}
-            packageId={openPackage}
-            picks={picks}
-            onPicks={setPicks}
-            onClose={() => setOpenPackage(null)}
-          />
+        {save.error && (
+          <div className="px-6 pb-4">
+            <Notice tone="error">{(save.error as Error).message}</Notice>
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -848,167 +921,6 @@ function SearchResults({
       })}
       {more && <p className="text-muted-foreground text-sm">More results. Add a word to narrow the search.</p>}
     </div>
-  );
-}
-
-/** One stage's elements: include or leave out each, narrow its questions, add
- * questions, follow-ups and elements of the project's own. */
-function PackageDialog({
-  projectId,
-  library,
-  packageId,
-  picks,
-  onPicks,
-  onClose,
-}: {
-  projectId: string;
-  library: RfiLibraryDto;
-  packageId: string;
-  picks: Picks;
-  onPicks: (update: (prev: Picks) => Picks) => void;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const pkg = library.packages.find((p) => p.id === packageId)!;
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [newElement, setNewElement] = useState("");
-  const [query, setQuery] = useState("");
-  const hits = useMemo(() => searchLibrary([pkg], query), [pkg, query]);
-  const setFor = (id: string, ids: string[]) => onPicks((prev) => ({ ...prev, [id]: ids }));
-
-  const addElement = useMutation({
-    mutationFn: () => api.addLibraryElement(projectId, { packageId, name: newElement.trim() }),
-    onSuccess: async (row) => {
-      await queryClient.invalidateQueries({ queryKey: ["rfi-library", projectId] });
-      const fresh = queryClient.getQueryData<RfiLibraryDto>(["rfi-library", projectId]);
-      const element = fresh?.packages.flatMap((p) => p.elements).find((e) => e.id === row.id);
-      setFor(row.id, element ? allQuestions(element) : []);
-      setExpanded(row.id);
-      setNewElement("");
-    },
-  });
-  const removeElement = useMutation({
-    mutationFn: (id: string) => api.deleteLibraryElement(projectId, id),
-    onSuccess: async (_r, id) => {
-      onPicks((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => k !== id)));
-      await queryClient.invalidateQueries({ queryKey: ["rfi-library", projectId] });
-    },
-  });
-
-  const onCount = pkg.elements.filter((e) => picks[e.id]?.length).length;
-  const allOn = onCount === pkg.elements.length;
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex max-h-[88vh] flex-col gap-0 p-0 sm:max-w-3xl">
-        <DialogHeader className="border-b px-6 py-4">
-          <DialogTitle className="text-lg">
-            Stage {pkg.id} · {pkg.name}
-          </DialogTitle>
-          <DialogDescription className="text-sm">
-            Untick what this RFI should not check. Open an element to choose its questions or add your own.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-2 overflow-y-auto px-6 py-4">
-          <SearchBox value={query} onChange={setQuery} placeholder={`Search ${pkg.name}: elements and questions`} />
-          {query.trim() ? (
-            <SearchResults
-              hits={hits.out}
-              more={hits.more}
-              query={query}
-              picks={picks}
-              onElement={(e, on) => setFor(e.id, on ? allQuestions(e) : [])}
-              onQuestion={(elementId, id, on) => {
-                const had = picks[elementId] ?? [];
-                setFor(elementId, on ? [...new Set([...had, id])] : had.filter((x) => x !== id));
-              }}
-            />
-          ) : (
-          <>
-          <AllBox
-            className="text-muted-foreground px-3 pb-1 text-sm font-medium [&_input]:size-4"
-            label={`All elements (${onCount} of ${pkg.elements.length})`}
-            count={onCount}
-            total={pkg.elements.length}
-            onChange={(on) => onPicks((prev) => ({ ...prev, ...setStage(pkg, on) }))}
-          />
-          {pkg.elements.map((e) => {
-            const total = flat(e.questions).length;
-            const on = picks[e.id]?.length ?? 0;
-            const isOpen = expanded === e.id;
-            return (
-              <div key={e.id} className={cn("rounded-lg border", on ? "bg-card" : "bg-muted/30")}>
-                <div className="flex items-center gap-3 p-3">
-                  <Checkbox
-                    checked={on > 0}
-                    aria-label={`Include ${e.name}`}
-                    onCheckedChange={(v) => setFor(e.id, v === true ? allQuestions(e) : [])}
-                  />
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                    onClick={() => setExpanded(isOpen ? null : e.id)}
-                  >
-                    {isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />}
-                    <span className="truncate text-sm font-medium">{e.name}</span>
-                    {e.custom && <Badge variant="outline">yours</Badge>}
-                    <span className="text-muted-foreground ml-auto shrink-0 text-xs">
-                      {on} of {total} questions
-                    </span>
-                  </button>
-                  {e.custom && (
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-destructive"
-                      title="Delete this element and its questions"
-                      disabled={removeElement.isPending}
-                      onClick={() => removeElement.mutate(e.id)}
-                    >
-                      <Trash2Icon className="size-4" />
-                    </button>
-                  )}
-                </div>
-                {isOpen && (
-                  <div className="border-t px-4 py-3">
-                    <QuestionTree
-                      projectId={projectId}
-                      element={e}
-                      selected={picks[e.id] ?? []}
-                      onSelect={(ids) => setFor(e.id, ids.slice(0, QUESTIONS_PER_ELEMENT))}
-                      roomy
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          </>
-          )}
-          <div className="mt-2 flex gap-2">
-            <Input
-              value={newElement}
-              maxLength={120}
-              placeholder={`Add an element to ${pkg.name}`}
-              className="h-9 text-sm"
-              onChange={(e) => setNewElement(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && newElement.trim() && addElement.mutate()}
-            />
-            <Button variant="outline" disabled={!newElement.trim() || addElement.isPending} onClick={() => addElement.mutate()}>
-              {addElement.isPending ? <Spinner /> : <PlusIcon />} Add element
-            </Button>
-          </div>
-          {(addElement.error || removeElement.error) && (
-            <Notice tone="error">{((addElement.error ?? removeElement.error) as Error).message}</Notice>
-          )}
-        </div>
-        <DialogFooter className="border-t px-6 py-4 sm:justify-between">
-          <Button variant="outline" onClick={() => onPicks((prev) => ({ ...prev, ...setStage(pkg, !allOn) }))}>
-            {allOn ? "Unselect all" : "Select all"}
-          </Button>
-          <Button onClick={onClose}>Done</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

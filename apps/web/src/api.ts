@@ -213,6 +213,23 @@ export interface ComparisonSheetDto {
   changes: ComparisonChangeDto[];
 }
 
+export interface RfiSetEstimate {
+  model: string;
+  depth: string;
+  elements: {
+    elementId: string;
+    questions: number;
+    /** Including the element at all: its review reads the sheets. */
+    baseUsd: number | null;
+    /** What one more ticked question adds. */
+    perQuestionUsd: number | null;
+    costLowUsd: number | null;
+    costHighUsd: number | null;
+  }[];
+  costLowUsd: number | null;
+  costHighUsd: number | null;
+}
+
 export const api = {
   register: (body: {
     email: string;
@@ -778,6 +795,11 @@ export const api = {
   getRfiSet: (projectId: string, setId: string) => request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}`),
   createRfiSet: (projectId: string, body: { name: string; sheets: string[]; items: RfiSetItem[] }) =>
     request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets`, { method: "POST", body: JSON.stringify(body) }),
+  editRfiSet: (projectId: string, setId: string, body: { name: string; sheets: string[]; items: RfiSetItem[] }) =>
+    request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}`, { method: "PATCH", body: JSON.stringify(body) }),
+  /** A rough price while choosing: per element, what including it costs and what each question adds. No AI call. */
+  estimateRfiSet: (projectId: string, items: RfiSetItem[]) =>
+    request<RfiSetEstimate>(`/projects/${projectId}/rfis/sets/estimate`, { method: "POST", body: JSON.stringify({ items }) }),
   planRfiSet: (projectId: string, setId: string) =>
     request<RfiSetDetailDto>(`/projects/${projectId}/rfis/sets/${setId}/plan`, { method: "POST" }),
   startRfiSet: (projectId: string, setId: string) =>

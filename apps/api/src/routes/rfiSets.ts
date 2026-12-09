@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import {
+  libraryCatalogueIds,
   RFI_REVIEW_INPUT_LIMITS,
   RFI_REVIEW_SHEETS_GUARD,
   RFI_SET_MAX_ELEMENTS,
@@ -19,9 +20,9 @@ import { currentUser } from "../auth.js";
 import { prisma } from "../db.js";
 import { summaryLimiter } from "../rateLimit.js";
 import { buildLibrary, library } from "../rfiLibrary.js";
-import { planReview, reviewModelOptions, toReviewDto } from "../rfiReviewPlanner.js";
+import { PlanError, estimateFor, planReview, resolveSettings, reviewModelOptions, toReviewDto } from "../rfiReviewPlanner.js";
 import { estimateSharedReading, type ReviewScope } from "../rfiReviewRules.js";
-import { setCost, setPlanRequest } from "../rfiSets.js";
+import { pricedChecks, setCost, setPlanRequest, typicalScope } from "../rfiSets.js";
 import { estimateCostUsd } from "../usage.js";
 import { toCandidateDto } from "../rfiStore.js";
 import { customElementsOf } from "./rfiLibrary.js";
@@ -50,6 +51,15 @@ const createBody = z.object({
     .min(1)
     .max(RFI_SET_MAX_ELEMENTS),
 });
+
+/** A quick price: any library elements, with or without questions ticked yet. */
+const estimateBody = z.object({
+  items: z
+    .array(z.object({ elementId: z.string().min(1).max(40), questionIds: z.array(z.string().min(1).max(60)).max(60) }))
+    .max(200),
+});
+/** Same shape as create; an edit replaces the RFI's name, sheets and elements. */
+const editBody = createBody;
 
 type SetRow = { id: string; name: string; sheets: unknown; items: unknown; createdAt: Date };
 
@@ -195,6 +205,97 @@ rfiSetsRouter.post("/", async (req, res) => {
     data: { projectId, name: body.name, createdById: currentUser(req).id, sheets: [...new Set(body.sheets)], items: body.items },
   });
   res.status(201).json(await detail(projectId, set.id));
+});
+
+/**
+ * What each element would roughly cost while a person is still choosing, with
+ * no plan, no search and nothing stored: its review priced at the depth's
+ * typical scope (`typicalScope`), split into what including the element costs
+ * (reading its sheets, `baseUsd`) and what each ticked question adds. The exact
+ * price is the plan's, made on Create.
+ */
+rfiSetsRouter.post("/estimate", async (req, res) => {
+  const { projectId } = projectParam.parse(req.params);
+  const body = estimateBody.parse(req.body ?? {});
+  const project = await prisma.project.findUniqueOrThrow({ where: { id: projectId }, select: { rfiSettings: true } });
+  const review = rfiSettingsOf(project.rfiSettings as Parameters<typeof rfiSettingsOf>[0]).review;
+  const models = reviewModelOptions();
+  const provider = review.provider && review.model ? review.provider : models.default.provider;
+  const model = review.provider && review.model ? review.model : models.default.model;
+  let settings;
+  try {
+    settings = resolveSettings({
+      provider,
+      model,
+      depth: review.depth,
+      thinking: review.thinking as RfiReviewThinking,
+      maxInputTokens: review.maxInputTokens ?? undefined,
+      maxThinkingTokens: reviewThinkingCapability(provider, model).budget ? review.maxThinkingTokens ?? undefined : undefined,
+      useBatch: review.useBatch || undefined,
+    });
+  } catch (err) {
+    if (err instanceof PlanError) return void res.status(400).json({ error: err.message });
+    throw err;
+  }
+  const [lib, avg] = await Promise.all([
+    libraryFor(projectId),
+    prisma.chunk.aggregate({ where: { kind: "text", page: { document: { projectId, supersededAt: null } } }, _avg: { tokenCount: true } }),
+  ]);
+  const scope = typicalScope(review.depth, avg._avg.tokenCount ?? 500);
+  const elements = lib.packages.flatMap((p) => p.elements);
+  const flatQs = (qs: (typeof elements)[number]["questions"]): (typeof elements)[number]["questions"] => qs.flatMap((q) => [q, ...flatQs(q.children)]);
+  const mid = (e: { costLowUsd: number | null; costHighUsd: number | null }) =>
+    e.costLowUsd == null || e.costHighUsd == null ? null : (e.costLowUsd + e.costHighUsd) / 2;
+  const out = body.items.flatMap((item) => {
+    const element = elements.find((e) => e.id === item.elementId);
+    if (!element) return [];
+    const all = flatQs(element.questions);
+    const chosen = all.filter((q) => item.questionIds.includes(q.id));
+    const catalogue = libraryCatalogueIds(element, chosen.length ? chosen : all).length;
+    const price = (n: number) => estimateFor(scope, settings, review.depth, pricedChecks(catalogue, n), { tokens: 0, costUsd: null });
+    const base = price(0);
+    const many = price(30);
+    const full = price(chosen.length);
+    const baseMid = mid(base);
+    const manyMid = mid(many);
+    return [{
+      elementId: element.id,
+      questions: chosen.length,
+      baseUsd: baseMid,
+      perQuestionUsd: baseMid == null || manyMid == null ? null : (manyMid - baseMid) / 30,
+      costLowUsd: chosen.length ? full.costLowUsd : 0,
+      costHighUsd: chosen.length ? full.costHighUsd : 0,
+    }];
+  });
+  const total = setCost(out.filter((e) => e.questions > 0));
+  res.json({ model: settings.model, depth: review.depth, elements: out, costLowUsd: total.costLowUsd, costHighUsd: total.costHighUsd });
+});
+
+/**
+ * Edit an RFI: its name, sheets and elements. Refused while a review of it is
+ * queued or running (it reads the old choice). Unstarted plans are cancelled;
+ * the caller plans again to see the new price. Findings already made stay.
+ */
+rfiSetsRouter.patch("/:setId", async (req, res) => {
+  const { projectId, setId } = setParams.parse(req.params);
+  const body = editBody.parse(req.body ?? {});
+  await prisma.rfiSet.findFirstOrThrow({ where: { id: setId, projectId } });
+  const elementIds = body.items.map((i) => i.elementId);
+  if (new Set(elementIds).size !== elementIds.length) return void res.status(400).json({ error: "an element is listed twice" });
+  const lib = await libraryFor(projectId);
+  const review = rfiSettingsOf(null).review;
+  try {
+    for (const item of body.items) setPlanRequest(body.sheets, item, lib, review, false);
+  } catch (err) {
+    return void res.status(400).json({ error: (err as Error).message });
+  }
+  const busy = await prisma.rfiReviewRun.count({ where: { setId, status: { in: ["queued", "running"] } } });
+  if (busy) return void res.status(409).json({ error: "This RFI is being checked right now. Edit it once its reviews finish." });
+  await prisma.$transaction([
+    prisma.rfiReviewRun.updateMany({ where: { setId, status: "planned" }, data: { status: "cancelled" } }),
+    prisma.rfiSet.update({ where: { id: setId }, data: { name: body.name, sheets: [...new Set(body.sheets)], items: body.items } }),
+  ]);
+  res.json(await detail(projectId, setId));
 });
 
 rfiSetsRouter.get("/:setId", async (req, res) => {

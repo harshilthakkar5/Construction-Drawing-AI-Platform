@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { RFI_SETTINGS_DEFAULTS, sheetTitleFrom } from "@cdip/shared";
 import { buildLibrary, library, questionIdsOf, resolveLibraryChoice } from "./rfiLibrary.js";
-import { setCost, setPlanRequest } from "./rfiSets.js";
+import { pricedChecks, setCost, setPlanRequest, typicalScope } from "./rfiSets.js";
+import { estimateReview } from "./rfiReviewRules.js";
 
 const { file, version } = library();
 const mine = [{ id: "11111111-1111-4111-8111-111111111111", packageId: "03", name: "Helical piles" }];
@@ -75,5 +76,34 @@ describe("sheetTitleFrom", () => {
   });
   it("keeps the whole reading when the box has no SHEET TITLE label", () => {
     expect(sheetTitleFrom("S2.105\n FORMING PLAN -  LEVEL 5", "S2.105")).toBe("FORMING PLAN - LEVEL 5");
+  });
+});
+
+describe("the quick price while choosing (typicalScope)", () => {
+  const settings = (checkCount: number) => ({
+    provider: "claude" as const, model: "claude-sonnet-5-5", depth: "standard" as const, maxInputTokens: 120_000,
+    thinkingEffort: "low" as const, maxThinkingTokens: null, checkCount, pricingVersion: "t", priced: true,
+    planning: { tokens: 0, costUsd: null },
+  });
+  const perMillion = ({ inputTokens, outputTokens }: { inputTokens: number; outputTokens: number }) => (inputTokens * 3 + outputTokens * 15) / 1e6;
+  it("fills the depth's caps, so the price does not hang on which sheets were picked", () => {
+    const scope = typicalScope("standard", 500);
+    expect(scope.pages).toHaveLength(8);
+    expect(scope.pages.every((p) => p.visual && p.crops.length === 3)).toBe(true);
+    expect(scope.chunks).toHaveLength(48);
+    expect(scope.chunks.every((c) => c.tokenCount === 500)).toBe(true);
+  });
+  it("a question costs a small part of what reading the sheets costs", () => {
+    const scope = typicalScope("standard", 500);
+    const base = estimateReview(scope, settings(pricedChecks(4, 0)), perMillion).costUsd!;
+    const more = estimateReview(scope, settings(pricedChecks(4, 30)), perMillion).costUsd!;
+    const perQuestion = (more - base) / 30;
+    expect(perQuestion).toBeGreaterThan(0);
+    expect(perQuestion * 20).toBeLessThan(base);
+  });
+  it("prices library questions at three to a check, as the planner does", () => {
+    expect(pricedChecks(4, 0)).toBe(4);
+    expect(pricedChecks(4, 1)).toBe(5);
+    expect(pricedChecks(4, 6)).toBe(6);
   });
 });

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightIcon, CornerDownRightIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CornerDownRightIcon, PlusIcon, SearchIcon, Trash2Icon, XIcon, ZoomInIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   RFI_CHECK_LABELS,
@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** What a person picked in the library: one element, its questions, the sheets to read. */
 export interface LibraryChoice {
@@ -410,6 +411,57 @@ export function QuestionTree({
 /** Most sheets listed under a search at once. */
 const SHEET_HITS = 40;
 
+/** A sheet's thumbnail that opens the sheet large, so a person can check what is
+ * on it without leaving the dialog. A button, not part of the row's label: a
+ * click on it must never tick the sheet. */
+function SheetThumb({ projectId, sheet, className }: { projectId: string; sheet: LibrarySheet; className: string }) {
+  const [open, setOpen] = useState(false);
+  const [actual, setActual] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        title={`View ${sheet.sheetNumber} large`}
+        aria-label={`View ${sheet.sheetNumber} large`}
+        className={`group relative shrink-0 overflow-hidden rounded-sm border ${className}`}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(true);
+        }}
+      >
+        <img src={api.pageThumbUrl(projectId, sheet.combinedPageNumber)} alt="" loading="lazy" className="size-full object-cover" />
+        <span className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
+          <ZoomInIcon className="size-4 text-white" />
+        </span>
+      </button>
+      {open && (
+        <Dialog open onOpenChange={(o) => !o && (setOpen(false), setActual(false))}>
+          <DialogContent className="flex max-h-[94vh] flex-col gap-2 p-4 sm:max-w-6xl">
+            <DialogHeader>
+              <DialogTitle className="sheet-reference">{sheet.sheetNumber}</DialogTitle>
+              <DialogDescription>
+                {[sheet.title ?? (sheet.titleBlock ? sheetTitleFrom(sheet.titleBlock, sheet.sheetNumber) : null), sheet.level]
+                  .filter(Boolean)
+                  .join(" · ") || "Click the drawing to see it at full size."}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="bg-muted min-h-0 flex-1 overflow-auto rounded-md border">
+              <img
+                src={api.pageImageUrl(projectId, sheet.combinedPageNumber)}
+                alt={`Sheet ${sheet.sheetNumber}`}
+                title={actual ? "Click to fit" : "Click to see full size"}
+                onClick={() => setActual((v) => !v)}
+                className={actual ? "max-w-none cursor-zoom-out" : "mx-auto max-h-[78vh] w-auto max-w-full cursor-zoom-in object-contain"}
+              />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 export function SheetPicker({
   projectId,
   sheets,
@@ -467,14 +519,7 @@ export function SheetPicker({
             const s = bySheet.get(sheetNumber.toUpperCase());
             return (
               <li key={sheetNumber} className={`bg-card flex items-center gap-1.5 rounded-md border p-1 pr-1.5 ${t}`}>
-                {s && (
-                  <img
-                    src={api.pageThumbUrl(projectId, s.combinedPageNumber)}
-                    alt=""
-                    className={`${roomy ? "h-12 w-16" : "h-9 w-12"} rounded-sm border object-cover`}
-                    loading="lazy"
-                  />
-                )}
+                {s && <SheetThumb projectId={projectId} sheet={s} className={roomy ? "h-12 w-16" : "h-9 w-12"} />}
                 <span className="font-medium">{sheetNumber}</span>
                 <button
                   type="button"
@@ -518,8 +563,7 @@ export function SheetPicker({
                 <li key={s.sheetNumber}>
                   <label className={`hover:bg-accent/50 flex cursor-pointer items-center gap-2.5 px-2.5 py-1.5 ${on ? "bg-primary/5" : ""}`}>
                     <Checkbox checked={on} onCheckedChange={() => toggleSheet(s.sheetNumber)} />
-                    <img src={api.pageThumbUrl(projectId, s.combinedPageNumber)} alt="" loading="lazy"
-                      className={`${roomy ? "h-10 w-14" : "h-8 w-11"} shrink-0 rounded-sm border object-cover`} />
+                    <SheetThumb projectId={projectId} sheet={s} className={roomy ? "h-10 w-14" : "h-8 w-11"} />
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium">
                         {s.sheetNumber}
@@ -569,10 +613,7 @@ export function SheetPicker({
                 <li key={n}>
                   <label className={`hover:bg-accent/50 flex cursor-pointer items-center gap-2.5 px-1 py-1.5 ${on ? "bg-primary/5" : ""}`}>
                     <Checkbox checked={on} onCheckedChange={() => toggleSheet(n)} />
-                    {s && (
-                      <img src={api.pageThumbUrl(projectId, s.combinedPageNumber)} alt="" loading="lazy"
-                        className={`${roomy ? "h-10 w-14" : "h-8 w-11"} shrink-0 rounded-sm border object-cover`} />
-                    )}
+                    {s && <SheetThumb projectId={projectId} sheet={s} className={roomy ? "h-10 w-14" : "h-8 w-11"} />}
                     <span className="flex min-w-0 flex-col">
                       <span className="font-medium">
                         {n}
