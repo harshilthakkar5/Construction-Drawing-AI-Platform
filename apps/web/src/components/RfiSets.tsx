@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ArrowDownToLineIcon, ArrowLeftIcon, BoxIcon, ChartNoAxesColumnIncreasingIcon, CheckIcon, Columns3Icon, ContainerIcon, FileTextIcon, GemIcon, InfoIcon, LandmarkIcon, LayersIcon, LinkIcon, MessageCircleQuestionIcon, RectangleHorizontalIcon, SparklesIcon, TruckIcon, ChevronDownIcon, ChevronRightIcon, ClipboardListIcon, FileQuestionIcon, PencilIcon, PlayIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { userMessage,
   RFI_REVIEW_STAGE_LABELS,
@@ -378,6 +378,29 @@ type Editing = { id: string; name: string; sheets: string[]; items: { elementId:
  * Each stage used becomes its own RFI. With `edit`, the same page edits a saved
  * RFI: its elements listed, its choice ticked, saved over it.
  */
+/** One picture per library stage, by its number ("01".."12"). */
+const STAGE_ICONS: Record<string, typeof BoxIcon> = {
+  "01": FileTextIcon, "02": LayersIcon, "03": ArrowDownToLineIcon, "04": BoxIcon, "05": ContainerIcon,
+  "06": RectangleHorizontalIcon, "07": Columns3Icon, "08": LandmarkIcon, "09": ChartNoAxesColumnIncreasingIcon,
+  "10": TruckIcon, "11": GemIcon, "12": LinkIcon,
+};
+
+/** A numbered section of the Create RFI page. */
+function Step({ n, title, note, children }: { n: number; title: React.ReactNode; note?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2.5 text-base font-semibold">
+          <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs">{n}</span>
+          {title}
+        </h3>
+        {note && <span className="text-muted-foreground text-xs">{note}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function CreateRfiDialog({
   projectId,
   existingNames,
@@ -567,15 +590,22 @@ function CreateRfiDialog({
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="flex max-h-[94vh] flex-col gap-0 p-0 sm:max-w-5xl">
-        <DialogHeader className="border-b px-6 pt-4 pb-3">
-          <DialogTitle className="text-xl">{edit ? `Edit "${edit.name}"` : "Create RFI"}</DialogTitle>
-          <DialogDescription className="text-sm">
-            {edit
-              ? "Change the name, the sheets or the questions. Its price is worked out again when you save; nothing is sent to the AI."
-              : "Pick a stage, then its sheets and the questions you want checked. Each stage becomes its own RFI. You see the price before anything is sent to the AI."}
-          </DialogDescription>
+        <DialogHeader className="border-b px-6 pt-5 pb-4">
+          <div className="flex items-start gap-3">
+            <span className="bg-primary text-primary-foreground flex size-11 shrink-0 items-center justify-center rounded-xl">
+              <MessageCircleQuestionIcon className="size-6" />
+            </span>
+            <div className="flex flex-col gap-1">
+              <DialogTitle className="text-xl">{edit ? `Edit "${edit.name}"` : "Create RFI"}</DialogTitle>
+              <DialogDescription className="text-sm">
+                {edit
+                  ? "Change the name, the sheets or the questions. Its price is worked out again when you save; nothing is sent to the AI."
+                  : "Pick a stage, then its sheets and the questions you want checked. Each stage becomes its own RFI. You see the price before anything is sent to the AI."}
+              </DialogDescription>
+            </div>
+          </div>
           {!edit && packages.length > 0 && (
-            <ol aria-label="Stages" className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
+            <ol aria-label="Stages" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
               {packages.map((p, i) => {
                 const o = outcomes[p.id];
                 const current = !finished && i === stageIdx;
@@ -588,15 +618,19 @@ function CreateRfiDialog({
                       aria-current={current ? "step" : undefined}
                       title={`Stage ${p.id} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
                       className={cn(
-                        "flex w-full items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left text-xs leading-tight transition-colors",
-                        current ? "border-primary bg-primary text-primary-foreground"
+                        "flex min-h-12 w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs leading-tight shadow-xs transition-colors",
+                        current ? "border-primary bg-primary text-primary-foreground shadow-md"
                           : o?.kind === "created" ? "border-success/40 bg-success/10 text-foreground"
                             : o?.kind === "skipped" ? "text-muted-foreground border-dashed"
                               : "bg-card hover:bg-accent/50",
                       )}
                     >
-                      {o?.kind === "created" ? <CheckIcon className="text-success size-3.5" /> : <span className="font-mono">{p.id}</span>}
-                      <span className={cn(o?.kind === "skipped" && !current && "line-through")}>{p.name}</span>
+                      <span className={cn("font-mono text-[0.7rem]", !current && "text-muted-foreground")}>{p.id}</span>
+                      {(() => { const Icon = STAGE_ICONS[p.id] ?? BoxIcon; return <Icon className={cn("size-5 shrink-0", !current && "text-primary")} />; })()}
+                      <span className={cn("min-w-0 flex-1 font-medium", o?.kind === "skipped" && !current && "line-through")}>{p.name}</span>
+                      {(current || o?.kind === "created") && (
+                        <CheckIcon className={cn("size-4 shrink-0 rounded-full p-0.5", current ? "bg-primary-foreground text-primary" : "text-success")} />
+                      )}
                     </button>
                   </li>
                 );
@@ -634,7 +668,7 @@ function CreateRfiDialog({
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-6 overflow-y-auto px-6 py-5">
+          <div className="bg-muted/30 flex flex-col gap-4 overflow-y-auto px-6 py-5">
             {!edit && created.length > 0 && (
               <Notice tone="ok">
                 &ldquo;{created[created.length - 1]!.name}&rdquo; created
@@ -642,25 +676,25 @@ function CreateRfiDialog({
                 to the AI until you press Start on it.
               </Notice>
             )}
-            {!edit && stage && (
-              <p className="text-lg font-semibold">
-                <span className="text-muted-foreground font-mono text-sm">Stage {stage.id}</span> {stage.name}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {!edit && stage && (
+                <p className="text-lg font-semibold">
+                  <span className="text-muted-foreground font-mono text-sm">Stage {stage.id}</span> {stage.name}
+                </p>
+              )}
+              <label className="ml-auto flex min-w-64 flex-1 items-center gap-2 text-sm font-medium sm:max-w-md" htmlFor="rfi-name">
+                RFI name
+                <Input
+                  id="rfi-name"
+                  value={name}
+                  maxLength={RFI_SET_NAME_CHARS}
+                  className="h-9 flex-1 text-sm"
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+            </div>
 
-            <section className="flex flex-col gap-2">
-              <label className="text-sm font-semibold" htmlFor="rfi-name">1 · Name</label>
-              <Input
-                id="rfi-name"
-                value={name}
-                maxLength={RFI_SET_NAME_CHARS}
-                className="h-10 text-base"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </section>
-
-            <section className="flex flex-col gap-2">
-              <p className="text-sm font-semibold">2 · Levels and sheets to read</p>
+            <Step n={1} title="Levels to read">
               <LevelChooser
                 sheets={sheets}
                 onPick={({ levels: picked, added, removed, name: label }) => {
@@ -669,6 +703,9 @@ function CreateRfiDialog({
                   setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
                 }}
               />
+            </Step>
+
+            <Step n={2} title={<>Sheets to read <span className="text-muted-foreground font-normal">(as many as you need)</span></>}>
               <SheetPicker
                 projectId={projectId}
                 sheets={sheets}
@@ -677,6 +714,7 @@ function CreateRfiDialog({
                 reasons={suggestion.reasons}
                 suggestNote={suggestion.note}
                 onChange={setChosenSheets}
+                heading=""
                 roomy
               />
               {stillProcessing.length > 0 && (
@@ -706,15 +744,10 @@ function CreateRfiDialog({
                   </ul>
                 </div>
               )}
-            </section>
+            </Step>
 
-            <section className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">3 · Questions to check</p>
-                <span className="text-muted-foreground text-xs">
-                  Tick what you need. Each element is read on its own, so most of the price is per element; each question adds a little.
-                </span>
-              </div>
+            <Step n={3} title="Questions to check"
+              note="Tick what you need. Each element is read on its own, so most of the price is per element; each question adds a little.">
               <SearchBox value={query} onChange={setQuery}
                 placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
               {query.trim() ? (
@@ -737,28 +770,24 @@ function CreateRfiDialog({
                     const p = priceOf.get(e.id);
                     const each = money(p?.perQuestionUsd);
                     return (
-                      <li key={e.id} className={cn("rounded-lg border", n ? "bg-card" : "bg-muted/30")}>
-                        <div className="flex items-center gap-3 px-3 py-2">
+                      <li key={e.id} className={cn("rounded-lg border shadow-xs", n ? "border-primary/40 bg-primary/5" : "bg-card")}>
+                        <div className="flex items-center gap-3 px-3 py-2.5">
                           <AllBox label="" count={n} total={all}
                             onChange={(on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))} />
                           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
                             onClick={() => setExpanded(isOpen ? null : e.id)}>
                             {isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />}
-                            <span className="truncate text-sm font-medium">{e.name}</span>
+                            <span className="truncate text-sm font-medium sm:text-base">{e.name}</span>
                             {e.custom && <Badge variant="outline">yours</Badge>}
                           </button>
-                          <span className="text-muted-foreground shrink-0 text-right text-xs leading-tight">
+                          {p && (
+                            <span className="bg-primary/10 text-primary shrink-0 rounded-full px-3 py-1 text-xs font-semibold">
+                              {n ? `≈ ${usd(p.costLowUsd, p.costHighUsd)}` : `+${money(p.baseUsd)} to include`}
+                            </span>
+                          )}
+                          <span className="text-muted-foreground w-36 shrink-0 border-l pl-3 text-right text-xs leading-tight whitespace-nowrap">
                             {n} of {all} questions
-                            {p && (
-                              <span className="block">
-                                {n ? (
-                                  <span className="text-foreground font-medium">≈ {usd(p.costLowUsd, p.costHighUsd)}</span>
-                                ) : (
-                                  <>+{money(p.baseUsd)} to include</>
-                                )}
-                                {each && <> · {each} a question</>}
-                              </span>
-                            )}
+                            {each && <span className="block">{each} a question</span>}
                           </span>
                           {e.custom && !edit && (
                             <button type="button" className="text-muted-foreground hover:text-destructive"
@@ -804,12 +833,13 @@ function CreateRfiDialog({
                   this project&apos;s scope. Change it in Settings, Project scope.
                 </p>
               )}
-            </section>
+            </Step>
           </div>
         )}
 
         <DialogFooter className="flex-col items-stretch gap-2 border-t px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <span className={cn("text-sm", tooMany ? "text-destructive" : "text-muted-foreground")}>
+          <span className={cn("bg-muted/60 flex items-center gap-2 rounded-lg px-3 py-2 text-sm", tooMany ? "text-destructive" : "text-muted-foreground")}>
+            <InfoIcon className="text-primary size-4 shrink-0" />
             {!showForm ? (
               `${created.length} created · ${Object.values(outcomes).filter((o) => o.kind === "skipped").length} skipped`
             ) : (
@@ -829,7 +859,7 @@ function CreateRfiDialog({
                 <Button variant="outline" onClick={close}>{!edit && created.length ? "Finish" : "Cancel"}</Button>
                 {!edit && <Button variant="outline" disabled={save.isPending} onClick={skip}>Skip stage</Button>}
                 <Button disabled={!ready || save.isPending} onClick={() => save.mutate()} title={missing ?? undefined}>
-                  {save.isPending ? <Spinner /> : null}
+                  {save.isPending ? <Spinner /> : <SparklesIcon />}
                   {edit ? "Save changes" : "Create RFI"}
                 </Button>
               </>
