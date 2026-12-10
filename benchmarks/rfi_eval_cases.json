@@ -1859,7 +1859,8 @@
           "what": "Pier near grid D is drawn off the grid with no dimension to locate it",
           "checkTypes": [
             "F04",
-            "C03"
+            "C03",
+            "pier_off_grid"
           ],
           "sheets": [
             "S-101A"
@@ -1873,7 +1874,8 @@
           "what": "Top of pier 93'-3\" is above the bottom of grade beam 92'-6\"",
           "checkTypes": [
             "F04",
-            "B03"
+            "B03",
+            "pier_above_grade_beam"
           ],
           "sheets": [
             "S-101A"

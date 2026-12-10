@@ -2721,6 +2721,16 @@ false one is a question someone has to answer:
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
     (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04.
+  * `pier_off_grid` and `pier_above_grade_beam` (`workers/src/pier_geometry.py`, foundation plans only) — Denver
+    RFI 001 Q2 and Q3. Piers are RINGS 1'-6"–5'-0" across at the printed scale (a dashed circle of short pieces or
+    curves; each piece votes for a centre one radius along its normal; a ring with a word inside is a section
+    symbol or bubble). Q2: a ring 3"–12" off its nearest grid line, with no length written ALONG that direction
+    within 9 ft (an elevation is not one) — further off is placed by something else. Q3: a box tag (mark over
+    elevation, "DP24B-8'" / 93'-3") names the nearest ring's top; a "B/GB=" note whose leader dot lands on that ring
+    gives the beam bottom; a top matching no landing and above the lowest is flagged (S-101A: 3 of 4 such piers
+    match exactly). Over 968 pages (Denver S+A, UT Law S+A, Victaulic, two more) each fires once, on the RFI's pier.
+    The foundation-plan gate carries Q2's precision: run on every page it also fires on three UT Law framing plans.
+    Linked to F04, C03 / B03.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks

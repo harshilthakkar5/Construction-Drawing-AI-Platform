@@ -1355,6 +1355,10 @@ export const RFI_CHECK_LABELS = {
   missing_detail: "Detail referenced but not on its sheet",
   // workers/src/tag_lengths.py: "DP24B" once where the sheet's other copies say "DP24B-8'".
   tag_missing_length: "Tag printed without its length",
+  // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
+  pier_off_grid: "Pier drawn off its grid line with no dimension",
+  // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
+  pier_above_grade_beam: "Pier top above the bottom of its grade beam",
   // workers/src/schedule_loops.py: a schedule row says SEE PLAN, the plan says SEE SCHEDULE.
   schedule_plan_loop: "Schedule and plan point at each other for a value",
   // Both measured on the sheet pairs the scan lines up (workers/src/geometry_checks.py).
@@ -3117,10 +3121,12 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop"],
   F02: ["schedule_plan_loop"],
-  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length"],
+  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
+    "pier_off_grid", "pier_above_grade_beam"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop"],
   B01: ["schedule_plan_loop"],
-  C03: ["column_mismatch"],
+  B03: ["pier_above_grade_beam"],
+  C03: ["column_mismatch", "pier_off_grid"],
 };
 
 /** The whole-project text checks — run when `projectChecks` is ticked. */
@@ -3138,6 +3144,8 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "missing_detail",
   "schedule_plan_loop",
   "tag_missing_length",
+  "pier_off_grid",
+  "pier_above_grade_beam",
 ];
 
 /**

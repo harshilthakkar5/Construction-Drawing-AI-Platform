@@ -1243,6 +1243,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import detail_map
         import element_marks
         import pier_caps
+        import pier_geometry
         import schedule_loops
         import tag_lengths
 
@@ -1254,6 +1255,8 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("missing_detail", detail_map, "details referred to that their sheet does not have"),
             ("schedule_plan_loop", schedule_loops, "schedules and plans pointing at each other"),
             ("tag_missing_length", tag_lengths, "tags printed without the length their other copies give"),
+            ("pier_off_grid", pier_geometry.OFF_GRID, "piers drawn a little off their grid line"),
+            ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM, "pier tops above their grade beam"),
         ):
             if check_type not in ran:
                 continue

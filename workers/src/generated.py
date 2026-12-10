@@ -246,6 +246,8 @@ RFI_CHECK_LABELS = {
     "untagged_pile_cap": "Pile cap drawn with no tag or size",
     "missing_detail": "Detail referenced but not on its sheet",
     "tag_missing_length": "Tag printed without its length",
+    "pier_off_grid": "Pier drawn off its grid line with no dimension",
+    "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "schedule_plan_loop": "Schedule and plan point at each other for a value",
     "column_mismatch": "Column drawn differently on two drawings",
     "grid_spacing": "Grid lines drawn a different distance apart on two drawings",
@@ -875,6 +877,8 @@ RFI_QUESTION_CODE_CHECKS = {
         "untagged_pile_cap",
         "schedule_plan_loop",
         "tag_missing_length",
+        "pier_off_grid",
+        "pier_above_grade_beam",
     ],
     "C01": [
         "column_mismatch",
@@ -884,8 +888,12 @@ RFI_QUESTION_CODE_CHECKS = {
     "B01": [
         "schedule_plan_loop",
     ],
+    "B03": [
+        "pier_above_grade_beam",
+    ],
     "C03": [
         "column_mismatch",
+        "pier_off_grid",
     ],
 }
 RFI_QUESTION_DISCIPLINES = {
@@ -960,6 +968,8 @@ RFI_PROJECT_CHECK_TYPES = [
     "missing_detail",
     "schedule_plan_loop",
     "tag_missing_length",
+    "pier_off_grid",
+    "pier_above_grade_beam",
 ]
 RFI_CUSTOM_QUESTION_IDS = [
     "Q1",
