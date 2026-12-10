@@ -314,6 +314,25 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
     return found
 
 
+# A callout bubble's text layer: the detail number on one line and its sheet
+# under it ("1" over "S8.13"), with no slash. Madison 9358's plans call out
+# 1/S8.13 a dozen times this way and S8.13 was never issued (bidder RFI, Add. 2
+# Q7). Used by the missing-sheet check only, never on the index page: a sheet
+# index of numbered rows ("1" over "G0.1") looks the same.
+_STACKED_CALLOUT = re.compile(r"(?m)^[ \t]*\d{1,2}[ \t]*\n[ \t]*" + _SHEET_TOKEN + r"[ \t]*$")
+
+
+def stacked_references(text: str) -> list[tuple[str, int, int]]:
+    """(token, start, end) of every stacked detail callout. Pure."""
+    # A bare token ("L5", "F2A") under a number is a tag or a mark; a sheet a
+    # callout points at is written with a dot or a hyphen.
+    return [
+        (m.group(1), m.start(1), m.end(1))
+        for m in _STACKED_CALLOUT.finditer(text.upper())
+        if "." in m.group(1) or "-" in m.group(1)
+    ]
+
+
 # A drawing list / sheet index heading. The index is the ISSUED SET: a sheet it
 # lists exists whether or not it was uploaded here.
 _INDEX_HEADING = re.compile(
@@ -426,6 +445,22 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         sig = signature(k)
         if sig:
             digits_by_prefix.setdefault(sig[0], set()).add(sig[1])
+    # A set that writes every sheet of a letter with a dot (S1.1A, S8.10) does
+    # not write "S174": that is a product code ("RUBBER SHEET / S174 SMOKE" in a
+    # finish legend), not a sheet the drawings point at.
+    dotted = {
+        prefix for prefix in prefixes
+        if all("." in p.sheet_number for p in live if (signature(normalize(p.sheet_number)) or ("",))[0] == prefix)
+    }
+    # How the set writes each letter's sheets: a stacked callout must use the
+    # same mark (S8.13 in a set of S8.10s; never "L-4", a sink tag, in a set
+    # of L1 and L 100).
+    marks_by_prefix: dict[str, set[str]] = {}
+    for p in live:
+        sig = signature(normalize(p.sheet_number))
+        if sig:
+            marks_by_prefix.setdefault(sig[0], set()).update(c for c in ".-" if c in p.sheet_number)
+    index_pages = index_page_ids(chunks)
     title_block_text = " ".join(normalize(p.region_text or "") for p in pages)
     unread = sum(1 for p in pages if not p.sheet_number)
 
@@ -445,12 +480,20 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             # on JETRIGHT). Counted, so the note can say it was left out.
             ocr_only += len(sheet_references(chunk.text))
             continue
-        for token, start, end in sheet_references(chunk.text):
+        refs = [(*r, False) for r in sheet_references(chunk.text)]
+        if chunk.page_id not in index_pages:
+            taken = {end for _, _, end, _ in refs}
+            refs += [(*r, True) for r in stacked_references(chunk.text) if r[2] not in taken]
+        for token, start, end, stacked in refs:
             ref = normalize(token)
             sig = signature(ref)
             if sig is None or ref in known:
                 continue
             prefix, digits, trailing = sig
+            if prefix in dotted and "." not in token:
+                continue
+            if stacked and not any(c in token for c in marks_by_prefix.get(prefix, ".-")):
+                continue
             # The shape guard: "5/C3" is a column mark in a set numbered
             # S-101, not a missing sheet C3 — the DIGIT COUNT is what tells a
             # sheet from a mark. A trailing letter that differs ("S-501" in a

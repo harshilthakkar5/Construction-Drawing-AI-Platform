@@ -1952,6 +1952,42 @@
       "elements": [
         "CE-07-02"
       ]
+    },
+    {
+      "id": "madison-9358-s813",
+      "source": "City of Madison contract 9358 (Bartillon Shelter, public bid), Addendum 2 Q7: 'Sheet S1.2A calls out detail 1/S8.13. Sheet S8.13 is not provided in the drawing set.'",
+      "pdf": "9358 Exhibit-A Bartillon Shelter Drawings 3-1-2024 updated.pdf (public, not in this repository)",
+      "target": {
+        "type": "scan",
+        "values": []
+      },
+      "checks": [],
+      "expected": [
+        {
+          "what": "Plans call out details on S8.13 (stacked '1' over 'S8.13', no slash); the set ends at S8.12",
+          "checkTypes": [
+            "dangling_reference"
+          ],
+          "sheets": [
+            "S1.2A"
+          ],
+          "mentions": [
+            "S8.13"
+          ]
+        }
+      ],
+      "rejected": [
+        {
+          "what": "Sheet S174 missing",
+          "why": "'RUBBER SHEET / S174 SMOKE' on A9.0C is a flooring colour code; the set writes every S sheet with a dot.",
+          "checkTypes": [
+            "dangling_reference"
+          ],
+          "mentions": [
+            "S174"
+          ]
+        }
+      ]
     }
   ]
 }

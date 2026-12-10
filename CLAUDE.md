@@ -2628,6 +2628,11 @@ false one is a question someone has to answer:
     (`classify.PREFIX_TO_DISCIPLINE`, not a second table), and it must not appear in any page's
     scraped title-block text (the sheet may be there with its number misread). A callout number
     must stand alone: without that lookbehind `ASTM A36/A572` is detail 36 on sheet A572.
+    A STACKED callout counts too ("1" on one line, "S8.13" on the next — Madison 9358's bidder RFI,
+    Add. 2 Q7), never on the index page, and only when the sheet is written with the mark (dot or
+    hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). In a set
+    writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
+    S174 SMOKE"). Over every set here it adds S8.13 only.
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered

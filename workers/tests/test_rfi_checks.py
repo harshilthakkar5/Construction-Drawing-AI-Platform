@@ -188,6 +188,44 @@ def test_with_no_sheet_index_a_missing_sheet_is_a_note_not_an_rfi():
     assert any("No sheet index" in n and "S-514" in n for n in notes)
 
 
+# A dotted set (S1.1A .. S8.12), as Madison 9358 numbers its structural sheets.
+DOTTED = [page("p1", "S1.2A"), page("p2", "S8.10"), page("p3", "S8.12")]
+
+
+def dotted_index(pid="p3"):
+    return chunk("index", pid, "SHEET INDEX\n" + "\n".join(
+        f"{s} TITLE" for s in ("S0.01", "S1.2A", "S8.10", "S8.11", "S8.12", "L1", "L2")))
+
+
+def test_a_stacked_callout_to_a_missing_sheet_is_found():
+    # The callout bubble's text layer: "1" over "S8.13", no slash (Madison bidder RFI).
+    plan = chunk("c1", "p1", "W16x31\n1\nS8.13\nSIM")
+    findings, _ = dangling_references(DOTTED, [plan, dotted_index()])
+    assert [f.facts["missingSheet"] for f in findings] == ["S8.13"]
+
+
+def test_a_stacked_tag_written_unlike_the_sets_sheets_is_not_a_sheet():
+    # "2" over "L-4" is a sink tag in a fixture schedule; the set writes L1, L2.
+    sets = DOTTED + [page("p4", "L1"), page("p5", "L2")]
+    table = chunk("c1", "p1", "3/4\"\n2\nL-4\n1/2\"\n4\nL5")
+    findings, _ = dangling_references(sets, [table, dotted_index()])
+    assert findings == []
+
+
+def test_a_product_code_with_no_dot_in_a_dotted_set_is_not_a_sheet():
+    # "RUBBER SHEET / S174 SMOKE" in a finish legend: SHEET is a material.
+    legend = chunk("c1", "p1", "ENVIRE RUBBER SHEET\nS174 SMOKE")
+    findings, _ = dangling_references(DOTTED, [legend, dotted_index()])
+    assert findings == []
+
+
+def test_numbered_index_rows_are_not_stacked_callouts():
+    rows = chunk("index", "p3", "SHEET INDEX\n" + "\n".join(
+        f"{i}\n{s}\nTITLE" for i, s in enumerate(("S0.01", "S1.2A", "S8.10", "S8.11", "S8.12", "S9.01"), 1)))
+    findings, _ = dangling_references(DOTTED, [rows])
+    assert findings == []
+
+
 def test_a_sheet_the_index_lists_was_issued_and_merely_not_uploaded():
     chunks = [chunk("c1", "p1", "SEE 5/S-104"), index()]  # S-104 is listed, not uploaded
     findings, notes = dangling_references(SET, chunks)
