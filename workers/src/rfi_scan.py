@@ -1244,6 +1244,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import element_marks
         import pier_caps
         import schedule_loops
+        import tag_lengths
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1252,6 +1253,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("untagged_pile_cap", cap_tags, "pile caps drawn with no tag"),
             ("missing_detail", detail_map, "details referred to that their sheet does not have"),
             ("schedule_plan_loop", schedule_loops, "schedules and plans pointing at each other"),
+            ("tag_missing_length", tag_lengths, "tags printed without the length their other copies give"),
         ):
             if check_type not in ran:
                 continue

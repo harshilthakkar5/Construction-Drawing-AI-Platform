@@ -245,6 +245,7 @@ RFI_CHECK_LABELS = {
     "twin_column_cap": "Pier cap carrying two columns with no detail called out",
     "untagged_pile_cap": "Pile cap drawn with no tag or size",
     "missing_detail": "Detail referenced but not on its sheet",
+    "tag_missing_length": "Tag printed without its length",
     "schedule_plan_loop": "Schedule and plan point at each other for a value",
     "column_mismatch": "Column drawn differently on two drawings",
     "grid_spacing": "Grid lines drawn a different distance apart on two drawings",
@@ -873,6 +874,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "twin_column_cap",
         "untagged_pile_cap",
         "schedule_plan_loop",
+        "tag_missing_length",
     ],
     "C01": [
         "column_mismatch",
@@ -957,6 +959,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "untagged_pile_cap",
     "missing_detail",
     "schedule_plan_loop",
+    "tag_missing_length",
 ]
 RFI_CUSTOM_QUESTION_IDS = [
     "Q1",

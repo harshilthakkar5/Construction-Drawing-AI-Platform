@@ -1826,6 +1826,126 @@
           ]
         }
       ]
+    },
+    {
+      "id": "denver-rfi-001",
+      "source": "Denver PD District 6 BIM RFI 001 (Pier depth, location & elevation, 12-04-2026). Answer key for the element review of CE-03-01 on S-101A.",
+      "pdf": "Denver Police District 6 (100% CD, 10-01-2026; architectural 115 + structural 74 sheets, not in this repository)",
+      "target": {
+        "type": "sheet",
+        "value": "S-101A"
+      },
+      "checks": [
+        "F04",
+        "C03",
+        "B03"
+      ],
+      "expected": [
+        {
+          "what": "Pier at grid 6 has no depth given (tag DP24B with no length)",
+          "checkTypes": [
+            "F04"
+          ],
+          "sheets": [
+            "S-101A"
+          ],
+          "mentions": [
+            "pier",
+            "depth|length"
+          ]
+        },
+        {
+          "what": "Pier near grid D is drawn off the grid with no dimension to locate it",
+          "checkTypes": [
+            "F04",
+            "C03"
+          ],
+          "sheets": [
+            "S-101A"
+          ],
+          "mentions": [
+            "pier",
+            "offset|dimension|locat|grid"
+          ]
+        },
+        {
+          "what": "Top of pier 93'-3\" is above the bottom of grade beam 92'-6\"",
+          "checkTypes": [
+            "F04",
+            "B03"
+          ],
+          "sheets": [
+            "S-101A"
+          ],
+          "mentions": [
+            "pier|grade beam",
+            "93'-3\"|92'-6\"|elevation|top"
+          ]
+        }
+      ],
+      "elements": [
+        "CE-03-01",
+        "CE-04-10"
+      ]
+    },
+    {
+      "id": "denver-rfi-002",
+      "source": "Denver PD District 6 BIM RFI 002 (Pilaster size & dimension, 12-04-2026). Answer key for the element review of CE-07-02 on S-101A, S-101B and S-323.",
+      "pdf": "Denver Police District 6 (100% CD, 10-01-2026; architectural 115 + structural 74 sheets, not in this repository)",
+      "target": {
+        "type": "compare",
+        "values": [
+          "S-101A",
+          "S-323"
+        ]
+      },
+      "checks": [
+        "C01"
+      ],
+      "expected": [
+        {
+          "what": "Corner pilaster sizes at 1/A and 7/A are not given (6/S-323 says SEE PLAN, the plan gives none)",
+          "checkTypes": [
+            "C01"
+          ],
+          "sheets": [
+            "S-323|S-101A"
+          ],
+          "mentions": [
+            "pilaster",
+            "1/A|7/A|corner|size"
+          ]
+        },
+        {
+          "what": "Pilaster size at 8/C is not clear",
+          "checkTypes": [
+            "C01"
+          ],
+          "sheets": [
+            "S-101A|S-101B"
+          ],
+          "mentions": [
+            "pilaster",
+            "8/C|8-C"
+          ]
+        },
+        {
+          "what": "Pilaster at 4/D: 6/S-323 gives 2'-6\" but the plan draws 3'-0\"",
+          "checkTypes": [
+            "C01"
+          ],
+          "sheets": [
+            "S-101B|S-323"
+          ],
+          "mentions": [
+            "pilaster",
+            "4/D|2'-6\"|3'-0\""
+          ]
+        }
+      ],
+      "elements": [
+        "CE-07-02"
+      ]
     }
   ]
 }

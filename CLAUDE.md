@@ -2716,6 +2716,10 @@ false one is a question someone has to answer:
     C01, B01. On Leland, UT Law, Victaulic and Concourse B (812 pages) it reads 51 deferring rows
     (Leland S9.01's PT beam forces, which the PT plans DO print) and raises nothing; the positive
     case is held by a drawing made in the test, so its real-set precision is unmeasured on a loop.
+  * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
+    5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
+    RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
+    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks

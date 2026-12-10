@@ -21,6 +21,7 @@ ITEM_FACT = {
     "unscheduled_mark": "mark",
     "schedule_plan_loop": "mark",
     "tag_value_conflict": "tag",
+    "tag_missing_length": "mark",
     "dangling_reference": "missingSheet",
 }
 FAMILY_CHECKS = ("unscheduled_mark", "schedule_plan_loop")

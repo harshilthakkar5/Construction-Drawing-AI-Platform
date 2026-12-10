@@ -62,6 +62,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "missing_detail",
                # schedule_loops.py: a schedule row and a plan pointing at each other
                "schedule_plan_loop",
+               # tag_lengths.py: one copy of a tag printed without the length the others carry
+               "tag_missing_length",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -69,7 +71,7 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
 PAIR_CHECK_TYPES = ("grid_spacing", "column_mismatch")
 # Read off one sheet's PDF by rfi_scan (element_marks.py), not by run_all.
 PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
-                   "schedule_plan_loop")
+                   "schedule_plan_loop", "tag_missing_length")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()

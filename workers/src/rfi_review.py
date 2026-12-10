@@ -823,7 +823,7 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
 # the one to four sheets a review picked.
 SET_CODE_CHECKS = ("missing_plan_level",)
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
-                   "schedule_plan_loop")
+                   "schedule_plan_loop", "tag_missing_length")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -837,6 +837,7 @@ CODE_CHECK_WORDS = {
     "untagged_pile_cap": "a pile cap drawn with no tag or size",
     "missing_detail": "a detail referred to that its sheet does not have",
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
+    "tag_missing_length": "one copy of a tag printed without the length its other copies give",
 }
 
 
@@ -983,9 +984,11 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import element_marks
     import pier_caps
     import schedule_loops
+    import tag_lengths
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
-                               ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops)):
+                               ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
+                               ("tag_missing_length", tag_lengths)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.

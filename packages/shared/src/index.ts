@@ -1353,6 +1353,8 @@ export const RFI_CHECK_LABELS = {
   untagged_pile_cap: "Pile cap drawn with no tag or size",
   // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24.
   missing_detail: "Detail referenced but not on its sheet",
+  // workers/src/tag_lengths.py: "DP24B" once where the sheet's other copies say "DP24B-8'".
+  tag_missing_length: "Tag printed without its length",
   // workers/src/schedule_loops.py: a schedule row says SEE PLAN, the plan says SEE SCHEDULE.
   schedule_plan_loop: "Schedule and plan point at each other for a value",
   // Both measured on the sheet pairs the scan lines up (workers/src/geometry_checks.py).
@@ -3115,7 +3117,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop"],
   F02: ["schedule_plan_loop"],
-  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop"],
+  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop"],
   B01: ["schedule_plan_loop"],
   C03: ["column_mismatch"],
@@ -3135,6 +3137,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "untagged_pile_cap",
   "missing_detail",
   "schedule_plan_loop",
+  "tag_missing_length",
 ];
 
 /**
