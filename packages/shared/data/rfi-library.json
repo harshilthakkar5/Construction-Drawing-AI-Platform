@@ -3323,7 +3323,10 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": []
+   "codeChecks": [
+    "pier_above_grade_beam",
+    "tag_missing_length"
+   ]
   },
   {
    "id": "CE-03-01-Q04",
@@ -3353,7 +3356,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": []
+   "codeChecks": [
+    "pier_off_grid"
+   ]
   },
   {
    "id": "CE-03-01-Q06",

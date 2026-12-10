@@ -76,6 +76,8 @@ export const LINKS: Record<string, Link> = {
   "CE-03-03": { catalogue: ["F04"] },
   "CE-03-04": { catalogue: ["F04"] },
   "CE-03-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
+  "CE-03-01-Q03": { codeChecks: ["pier_above_grade_beam", "tag_missing_length"] },
+  "CE-03-01-Q05": { codeChecks: ["pier_off_grid"] },
   "CE-03-05-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "CE-03-05-Q02": { codeChecks: ["twin_column_cap", "untagged_pile_cap"] },
   "CE-04-01": { catalogue: ["F01"] },
