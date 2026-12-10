@@ -6372,7 +6372,8 @@
    "catalogue": [],
    "codeChecks": [
     "pilaster_width",
-    "detail_location"
+    "detail_location",
+    "deferred_at_grid"
    ]
   },
   {

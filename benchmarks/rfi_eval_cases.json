@@ -1909,14 +1909,15 @@
         {
           "what": "Corner pilaster sizes at 1/A and 7/A are not given (6/S-323 says SEE PLAN, the plan gives none)",
           "checkTypes": [
-            "C01"
+            "C01",
+            "deferred_at_grid"
           ],
           "sheets": [
             "S-323|S-101A"
           ],
           "mentions": [
             "pilaster",
-            "1/A|7/A|corner|size"
+            "1/A|7/A|corner"
           ]
         },
         {

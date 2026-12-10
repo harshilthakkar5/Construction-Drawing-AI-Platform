@@ -1244,6 +1244,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import element_marks
         import pier_caps
         import pier_geometry
+        import deferred_at_grid
         import detail_location
         import pilaster_width
         import schedule_loops
@@ -1261,6 +1262,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM, "pier tops above their grade beam"),
             ("pilaster_width", pilaster_width, "pilasters drawn a different width from their detail"),
             ("detail_location", detail_location, "details titled at a grid the plan does not have"),
+            ("deferred_at_grid", deferred_at_grid, "details for grid crossings that say SEE PLAN where the plan gives nothing"),
         ):
             if check_type not in ran:
                 continue

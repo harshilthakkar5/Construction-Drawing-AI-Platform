@@ -2748,6 +2748,13 @@ false one is a question someone has to answer:
     CE-07-02-Q02; a review passes it every project page (`every=`). Over 654 pages (Denver S + A, UT Law S + A,
     Victaulic) it fires once, on the RFI's detail — but only ONE detail in those sets is titled at a grid pair, so its
     precision on other sets is unmeasured.
+  * `deferred_at_grid` (`workers/src/deferred_at_grid.py`) — Denver RFI 002 Q1 (corner pilaster sizes at 1/A and 7/A): 6/S-323
+    has a view titled "CORNER PILASTER AT 1/A & 7/A" whose only distances read SEE PLAN, and S-101A/B print no length
+    there. A view title is a BOLD line "<element> AT a/b [& c/d]" (notes are not bold; underlines were tried and leaders
+    run under notes too); the view is what lies above it with no bold title nearer below, and counts only with a bare
+    SEE PLAN and no length ≥ 12". On every plan pointing at the detail whose grid has the names, a crossing with no length
+    within 4 ft is unanswered; one plan dimensioning every crossing answers it. Linked to C01 and CE-07-02-Q02. Over 654
+    pages (Denver S + A, UT Law S + A, Victaulic) it fires once, on the RFI's corner pilasters — the only such view there.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks
