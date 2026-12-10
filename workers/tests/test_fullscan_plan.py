@@ -188,6 +188,16 @@ def test_pages_kept_out_say_why_and_what_to_do():
     assert fp.kept_out_note({"superseded": 0, "excludedFromRfi": 0, "notProcessed": 0}, read=50) is None
 
 
+def test_out_of_scope_sheets_are_left_out_before_pairing_and_said():
+    """Victaulic's A5.1 interior casework elevations: never paired, never priced, and the plan says why."""
+    a, b = facts("p1", "A1.01", "architectural"), facts("p2", "A5.1", "architectural")
+    kept, excluded = fp.in_project_scope([a, b], {"superseded": 1}, {(b.document_id, b.page_number): "Interiors"})
+    assert kept == [a] and excluded == {"superseded": 1, "outOfScope": 1}
+    assert fp.in_project_scope([a], {"superseded": 0}, {}) == ([a], {"superseded": 0})
+    note = fp.kept_out_note(excluded, read=1)
+    assert "1 sheet(s) are work outside this project's scope (Settings, Project scope)" in note
+
+
 def test_an_excluded_document_is_named_with_who_switched_it_off():
     """A 103-page drawing set was off for RFI analysis though neither its name
     nor its first pages look like an RFI; the count alone could not say why."""
