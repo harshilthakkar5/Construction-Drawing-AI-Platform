@@ -618,6 +618,9 @@ def _page_processes(modes, indices) -> bool:
 
 def _page_process_start(pdf_path: str) -> None:
     global _child_pdf
+    import pdftext
+
+    pdftext.install()  # a spawned process does not run worker.py
     _child_pdf = fitz.open(pdf_path)  # closed when the process ends with the pool
     # The parent already said these once; six processes said each again, plus a line per Google call.
     ocr._google_noted.update({("upload", "ready"), ("upload", "missing")})

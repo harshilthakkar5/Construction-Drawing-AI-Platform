@@ -327,6 +327,12 @@ projects/{projectId}/
   project (no fixed count limit); document version management (revisions of the same drawing).
 - FR-6: PDFs merged VIRTUALLY, not physically — see page manifest, above.
 - FR-7: OCR applied automatically when a page lacks a text layer.
+  A text layer can also be SCRAMBLED: some CAD exports embed symbolic fonts and PyMuPDF reports every
+  letter as U+F000 + its code ("A1.2A" → "\uf041\uf031…"). Madison's Bartillon Shelter bid set (public, contract 9358)
+  had 246 of 247 sheets so — no sheet number, chunk or check worked. `workers/src/pdftext.install()` wraps
+  `fitz.Page.get_text` (worker.py, the page processes, refresh_gridmarks.py) and decodes a page only when ALL its
+  private-use codes lie in U+F020–U+F0FF; Denver's glyph-numbered codes (U+F001…) are left untouched. Over every cached
+  set it changes Madison's 246 pages and Victaulic's one "NORTH" only. `search_for` is not covered.
 - FR-8: Per page, extract text, images, tables, title-block metadata, page number.
 - FR-9: Per-document processing status visible to the user: `uploaded → processing →
   completed / failed`.
