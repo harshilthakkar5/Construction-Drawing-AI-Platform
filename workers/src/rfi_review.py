@@ -2789,6 +2789,67 @@ def off_floor(candidate: dict, decision: dict, evidence: dict[str, Evidence], fl
     return dict(candidate, evidenceIds=kept), None
 
 
+_FEET_INCHES_BARE = re.compile(r"(?<![\d./])(\d+)\s*'\s*-\s*(\d+)(?:\s+(\d+)/(\d+))?(?![\d/\"])")
+
+
+def unprinted_lengths(candidate: dict, decision: dict, evidence: dict[str, Evidence], printed: dict,
+                      drawn: set) -> str | None:
+    """Why a kept CONFLICT quotes a length none of its sheets print, or None. Pure.
+    A conflict is two printed values that differ, so each length its wording
+    states must be printed somewhere it cites. Denver PD: a review read A-101's
+    whole-sheet picture as "26'-0\"" for the 5-4 bay and raised it against
+    S-101A's 26'-6\" — A-101's own text prints 26'-6\" and never 26'-0\".
+    Only applied when every cited sheet has words of its own (`printed`: text
+    layer + OCR lines per page); a sheet drawn as lines can only be read off its
+    picture, and there the rule says nothing."""
+    if candidate["kind"] not in ("conflict", "inconsistency"):
+        return None
+    cited = [ev for e in candidate["evidenceIds"] if (ev := evidence.get(e)) and ev.kind not in WEAK_KINDS]
+    texts = [printed.get((ev.document_id, ev.page_number)) for ev in cited]
+    if not cited or not all(texts) or any(ev.sheet_number in drawn for ev in cited):
+        return None
+    words = "\n".join(texts)
+    have = {round(v, 3) for _, _, v in _dimensions(words)}
+    # Printed without the inch mark too: Victaulic's OCR lines give 26'-6 as often as 26'-6".
+    have |= {round(int(ft) * 12 + int(i) + (int(n) / int(d) if n and int(d) else 0), 3)
+             for ft, i, n, d in _FEET_INCHES_BARE.findall(words.translate(_QUOTES))}
+    wording = f"{decision.get('subject') or ''}\n{decision.get('question') or ''}"
+    missing: list[str] = []
+    for a, b, v in _dimensions(wording):
+        quoted = wording[a:b].strip()
+        if round(v, 3) in have or quoted in missing:
+            continue
+        # An inch value (8") may be printed as a bare number on a dimension line: then it is not ruled out.
+        bare = re.escape(quoted.translate(_QUOTES).rstrip('"').strip())
+        if v < 12 and re.search(r"(?<![\d./])" + bare + r"(?![\d/])", words):
+            continue
+        missing.append(quoted)
+    if not missing:
+        return None
+    sheets = ", ".join(sorted({ev.sheet_number or ev.where for ev in cited}))
+    return (f"it quotes {', '.join(missing)}, which none of its sheets ({sheets}) prints in its own text: "
+            "a value read off a picture against the sheet's own words")
+
+
+def page_words(keys: set) -> dict:
+    """(documentId, pageNumber) → the page's own words (text layer + OCR lines), read
+    once. A read failure returns nothing, and then no finding is changed by it."""
+    if not keys:
+        return {}
+    try:
+        with db.connect() as conn:
+            rows = conn.execute(
+                'SELECT g."documentId", g."pageNumber", string_agg(c.text, E\'\\n\') FROM pages g '
+                'JOIN chunks c ON c."pageId" = g.id AND c.kind = \'text\' '
+                'WHERE g."documentId" = ANY(%s) GROUP BY 1, 2',
+                (sorted({k[0] for k in keys}),),
+            ).fetchall()
+    except Exception as exc:  # noqa: BLE001 — a wording rule must never fail a review
+        log.warning("rfi review: could not read the pages' words (%s); conflicts are not checked against them", exc)
+        return {}
+    return {(d, n): t for d, n, t in rows if (d, n) in keys}
+
+
 def page_floors(keys: set) -> dict:
     """(documentId, pageNumber) → (floors drawn, sheet kind), read once. A read
     failure returns nothing, and then no finding is changed by floor."""
@@ -5281,6 +5342,7 @@ def _finish(p, discover) -> dict:
         scope_keys = {(p["documentId"], p["pageNumber"]) for p in scope.get("pages", [])}
         floors = page_floors(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
         floors_here = target_floors(scope, floors)
+        printed = page_words(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
 
         def accept(candidate: dict, decision: dict) -> None:
             """A kept verdict still has to pass the code's own rules."""
@@ -5290,6 +5352,12 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, why_not, "guard", decision)
                 diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
                                   reason=why_not, rule="plans of another floor")
+                return
+            why_not = unprinted_lengths(candidate, decision, evidence, printed, drawn_sheets)
+            if why_not:
+                set_aside(candidate, why_not, "guard", decision)
+                diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
+                                  reason=why_not, rule="length not printed on its sheets")
                 return
             why_not = guard(candidate, decision, evidence, observations)
             if why_not:

@@ -1079,3 +1079,56 @@ def test_same_content_refuses_dropped_items():
     raw = '{"a": ["one", "two", "three"] "b": "x"}'
     assert rfi_review._same_content(raw, {"a": ["one", "two", "three"], "b": "x"})
     assert not rfi_review._same_content(raw, {"a": ["one"], "b": "x"})
+
+
+# --- a conflict must quote lengths its sheets print --------------------------
+
+def _ev(i, doc, page, sheet, kind="page"):
+    return rfi_review.Evidence(id=f"ev{i}", kind=kind, document_id=doc, page_number=page, combined_page_number=None,
+                               sheet_number=sheet, side=None, bbox=None)
+
+
+_DENVER_EV = {"ev1": _ev(1, "s", 11, "S-101A"), "ev2": _ev(2, "a", 10, "A-101")}
+_DENVER_WORDS = {("s", 11): "10' - 3\" 24' - 0\" 22' - 6\" 26' - 6\" 175' - 6\"",
+                 ("a", 10): "10' - 3\" 24' - 0\" 22' - 6\" 26' - 6\" 175' - 6\""}
+_DENVER_Q = {"subject": "Grid 5-4 bay: 26'-6\" on S-101A vs 26'-0\" on A-101",
+             "question": "Is the grid 5 to 4 bay 26'-6\" as printed on S-101A, or 26'-0\" as printed on A-101?"}
+
+
+def test_a_conflict_quoting_a_length_no_cited_sheet_prints_is_rejected():
+    """Denver PD: A-101's picture read as 26'-0"; A-101's own text prints 26'-6"."""
+    cand = {"kind": "conflict", "evidenceIds": ["ev1", "ev2"]}
+    why = rfi_review.unprinted_lengths(cand, _DENVER_Q, _DENVER_EV, _DENVER_WORDS, set())
+    assert why and "26'-0\"" in why and "26'-6" not in why
+
+
+@pytest.mark.parametrize("change", [
+    "printed",        # the value really is on a cited sheet
+    "bare",           # printed without the inch mark (OCR lines)
+    "missing_kind",   # not a conflict: a missing value may be derived
+    "drawn",          # a sheet drawn as lines has no words to check against
+    "no_words",       # a cited page whose words could not be read
+])
+def test_a_conflict_is_kept_when_the_rule_cannot_tell(change):
+    cand = {"kind": "conflict", "evidenceIds": ["ev1", "ev2"]}
+    words, drawn = dict(_DENVER_WORDS), set()
+    if change == "printed":
+        words[("a", 10)] += " 26' - 0\""
+    elif change == "bare":
+        words[("a", 10)] += " 26'-0"
+    elif change == "missing_kind":
+        cand["kind"] = "missing"
+    elif change == "drawn":
+        drawn = {"A-101"}
+    elif change == "no_words":
+        del words[("a", 10)]
+    assert rfi_review.unprinted_lengths(cand, _DENVER_Q, _DENVER_EV, words, drawn) is None
+
+
+def test_an_inch_value_printed_as_a_bare_number_is_not_ruled_out():
+    cand = {"kind": "conflict", "evidenceIds": ["ev1", "ev2"]}
+    q = {"subject": "Slab 8\" vs 1'-4\"", "question": "Is the pit slab 8\" or 1'-4\"?"}
+    words = {("s", 11): "PIT SLAB 8 THICK", ("a", 10): "1'-4\""}
+    assert rfi_review.unprinted_lengths(cand, q, _DENVER_EV, words, set()) is None
+    words[("s", 11)] = "PIT SLAB THICK"
+    assert "8\"" in rfi_review.unprinted_lengths(cand, q, _DENVER_EV, words, set())
