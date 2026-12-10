@@ -2691,7 +2691,8 @@ false one is a question someone has to answer:
     trusted only with ≥ `MIN_TITLED` (3) titles read, and a number printed ≥ `LARGE_SHARE` of its
     detail numbers' size is a title the reader missed, never a missing detail. A sheet not in the set
     is `dangling_reference`'s. Linked to library U-07. Measured before shipping: 2 on Leland
-    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. Tried and rejected at the same time: saving one AI
+    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), and a number BESIDE the
+    sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
     needed, ran ~1,350 tokens, and at that length saves 7–10% on a whole-library run and costs more
     on one package.

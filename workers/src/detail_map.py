@@ -26,7 +26,7 @@ import statistics
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 1
+MAP_VERSION = 2
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3
@@ -102,13 +102,13 @@ def missing_details(sources, targets) -> list[dict]:
         if not page.sheet_number:
             continue
         t = by_sheet.setdefault(page.sheet_number.upper(), {"page": page, "details": {}, "printed": {}})
-        t["details"].update(entry.get("details") or {})
+        t["details"].update({_key(k): v for k, v in (entry.get("details") or {}).items()})
         for k, v in (entry.get("printed") or {}).items():
-            t["printed"][k] = max(t["printed"].get(k, 0.0), v)
+            t["printed"][_key(k)] = max(t["printed"].get(_key(k), 0.0), v)
     found: dict[tuple[str, str], dict] = {}
     for page, entry in sources:
         for link in entry.get("links") or []:
-            num, sheet = link["detail"].upper(), link["sheet"].upper()
+            num, sheet = _key(link["detail"]), link["sheet"].upper()
             t = by_sheet.get(sheet)
             # A sheet not in the set is dangling_reference's finding.
             if t is None or len(t["details"]) < MIN_TITLED or num in t["details"]:
@@ -120,6 +120,12 @@ def missing_details(sources, targets) -> list[dict]:
                                                 "details": sorted(t["details"], key=_order), "places": []})
             f["places"].append((page, link["bbox"]))
     return list(found.values())
+
+
+def _key(n: str) -> str:
+    """'01' and '1' are one detail: a callout may pad the number its title does not."""
+    n = n.upper()
+    return n.lstrip("0") or "0"
 
 
 def _order(n: str):

@@ -58,6 +58,8 @@ def test_a_symbol_to_a_detail_the_sheet_lacks_is_found():
     ("the number is printed as big as a detail number: its title was missed", _set(untitled_big="24")),
     ("too few titles read to know the sheet's details", _set(target_details=("6", "11"))),
     ("the sheet is not in the set: dangling_reference's finding", _set(note="T.O.C. SEE 24/S9.99")),
+    ("01 is detail 1: a callout may pad its number (Denver A-421)",
+     _set(target_details=("1", "6", "11"), note="T.O.C. SEE 01/S4.02")),
 ])
 def test_left_alone(why, doc):
     assert dm.missing_details(_entries(doc), _entries(doc)) == [], why

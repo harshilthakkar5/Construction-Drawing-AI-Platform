@@ -1844,13 +1844,14 @@
         {
           "what": "Pier at grid 6 has no depth given (tag DP24B with no length)",
           "checkTypes": [
-            "F04"
+            "F04",
+            "tag_missing_length"
           ],
           "sheets": [
             "S-101A"
           ],
           "mentions": [
-            "pier",
+            "pier|DP24B",
             "depth|length"
           ]
         },
