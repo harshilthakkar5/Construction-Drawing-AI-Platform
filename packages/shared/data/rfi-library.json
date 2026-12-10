@@ -6370,7 +6370,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": []
+   "codeChecks": [
+    "pilaster_width"
+   ]
   },
   {
    "id": "CE-07-02-Q03",

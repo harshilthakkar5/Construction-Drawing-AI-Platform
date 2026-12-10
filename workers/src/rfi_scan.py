@@ -1244,6 +1244,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import element_marks
         import pier_caps
         import pier_geometry
+        import pilaster_width
         import schedule_loops
         import tag_lengths
 
@@ -1257,6 +1258,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("tag_missing_length", tag_lengths, "tags printed without the length their other copies give"),
             ("pier_off_grid", pier_geometry.OFF_GRID, "piers drawn a little off their grid line"),
             ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM, "pier tops above their grade beam"),
+            ("pilaster_width", pilaster_width, "pilasters drawn a different width from their detail"),
         ):
             if check_type not in ran:
                 continue

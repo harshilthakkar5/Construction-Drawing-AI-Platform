@@ -66,6 +66,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "tag_missing_length",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
+               # pilaster_width.py: a pilaster drawn a different width from its detail
+               "pilaster_width",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -73,7 +75,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
 PAIR_CHECK_TYPES = ("grid_spacing", "column_mismatch")
 # Read off one sheet's PDF by rfi_scan (element_marks.py), not by run_all.
 PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
-                   "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam")
+                   "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
+                   "pilaster_width")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()

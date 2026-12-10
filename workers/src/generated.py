@@ -248,6 +248,7 @@ RFI_CHECK_LABELS = {
     "tag_missing_length": "Tag printed without its length",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
+    "pilaster_width": "Pilaster drawn a different width from its detail",
     "schedule_plan_loop": "Schedule and plan point at each other for a value",
     "column_mismatch": "Column drawn differently on two drawings",
     "grid_spacing": "Grid lines drawn a different distance apart on two drawings",
@@ -884,6 +885,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "column_mismatch",
         "unsized_column",
         "schedule_plan_loop",
+        "pilaster_width",
     ],
     "B01": [
         "schedule_plan_loop",
@@ -970,6 +972,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "tag_missing_length",
     "pier_off_grid",
     "pier_above_grade_beam",
+    "pilaster_width",
 ]
 RFI_CUSTOM_QUESTION_IDS = [
     "Q1",

@@ -23,6 +23,7 @@ ITEM_FACT = {
     "tag_value_conflict": "tag",
     "tag_missing_length": "mark",
     "pier_above_grade_beam": "mark",
+    "pilaster_width": "detail",
     "dangling_reference": "missingSheet",
 }
 FAMILY_CHECKS = ("unscheduled_mark", "schedule_plan_loop")

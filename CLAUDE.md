@@ -2731,6 +2731,15 @@ false one is a question someone has to answer:
     match exactly). Over 968 pages (Denver S+A, UT Law S+A, Victaulic, two more) each fires once, on the RFI's pier.
     The foundation-plan gate carries Q2's precision: run on every page it also fires on three UT Law framing plans.
     Linked to F04, C03 / B03.
+  * `pilaster_width` (`workers/src/pilaster_width.py`) — Denver RFI 002 Q3: S-101B draws the pilaster at 4/D 3'-0"
+    wide and its symbol (TYP 6/S-323) sends the reader to a TYPICAL PILASTER view dimensioned 1'-3" + 1'-3" = 2'-6". Plan
+    side: a dashed outline 1'-0"–6'-0" across on a wall that runs on past both sides (a corner pilaster has its own view),
+    the one nearest the symbol within 8 ft and clearly nearer than the next. Detail side: the cell above the detail's big
+    number, only a view titled TYPICAL … PILASTER (never corner/end/section/"AT"), and its one row of lengths along the
+    view's wall (one row only; two that disagree say nothing). Flags a difference ≥ 3". Every typical pilaster on S-101A/B
+    is drawn 3'-0", so an odd-one-out rule would not see it. Linked to C01 and CE-07-02-Q02. A review passes it every
+    project page (`every=`) since the detail sheet need not be reviewed. Over 654 pages (Denver S + A, UT Law S + A,
+    Victaulic) it fires once, on the RFI's pilaster.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks
