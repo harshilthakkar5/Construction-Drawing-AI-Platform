@@ -2740,6 +2740,14 @@ false one is a question someone has to answer:
     is drawn 3'-0", so an odd-one-out rule would not see it. Linked to C01 and CE-07-02-Q02. A review passes it every
     project page (`every=`) since the detail sheet need not be reviewed. Over 654 pages (Denver S + A, UT Law S + A,
     Victaulic) it fires once, on the RFI's pilaster.
+  * `detail_location` (`workers/src/detail_location.py`) — Denver RFI 002 Q2 ("verify pilaster size at grid 8/C"): the
+    symbol at 8/C on S-101B points to 10/S-323, titled "PILASTER AT 8/B.7", and S-101B has no grid B.7 (the detail prints
+    no pilaster size either). A detail's title is the text on its big number's row; only "AT <a>/<b>" with grid-shaped
+    names counts ("AT 3/S-201" is a sheet). A name must be on NEITHER axis of ANY plan pointing at the detail, each read
+    with ≥3 names a way — a partial plan not reaching the line is the false finding this guards. Linked to C01 and
+    CE-07-02-Q02; a review passes it every project page (`every=`). Over 654 pages (Denver S + A, UT Law S + A,
+    Victaulic) it fires once, on the RFI's detail — but only ONE detail in those sets is titled at a grid pair, so its
+    precision on other sets is unmeasured.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks

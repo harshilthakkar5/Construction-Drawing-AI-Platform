@@ -6371,7 +6371,8 @@
    "active": true,
    "catalogue": [],
    "codeChecks": [
-    "pilaster_width"
+    "pilaster_width",
+    "detail_location"
    ]
   },
   {

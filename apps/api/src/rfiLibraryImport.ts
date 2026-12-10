@@ -80,7 +80,7 @@ export const LINKS: Record<string, Link> = {
   "CE-03-01-Q05": { codeChecks: ["pier_off_grid"] },
   "CE-03-05-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "CE-03-05-Q02": { codeChecks: ["twin_column_cap", "untagged_pile_cap"] },
-  "CE-07-02-Q02": { codeChecks: ["pilaster_width"] },
+  "CE-07-02-Q02": { codeChecks: ["pilaster_width", "detail_location"] },
   "CE-04-01": { catalogue: ["F01"] },
   "CE-04-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "CE-04-04": { catalogue: ["F02"] },

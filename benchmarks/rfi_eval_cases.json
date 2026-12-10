@@ -1922,7 +1922,8 @@
         {
           "what": "Pilaster size at 8/C is not clear",
           "checkTypes": [
-            "C01"
+            "C01",
+            "detail_location"
           ],
           "sheets": [
             "S-101A|S-101B"

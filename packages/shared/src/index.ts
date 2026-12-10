@@ -1361,6 +1361,8 @@ export const RFI_CHECK_LABELS = {
   pier_above_grade_beam: "Pier top above the bottom of its grade beam",
   // workers/src/pilaster_width.py: a pilaster drawn wider or narrower than its detail's TYPICAL view.
   pilaster_width: "Pilaster drawn a different width from its detail",
+  // workers/src/detail_location.py: a detail titled "… AT 8/B.7" where the plan pointing at it has no grid B.7.
+  detail_location: "Detail titled at a grid the plan does not have",
   // workers/src/schedule_loops.py: a schedule row says SEE PLAN, the plan says SEE SCHEDULE.
   schedule_plan_loop: "Schedule and plan point at each other for a value",
   // Both measured on the sheet pairs the scan lines up (workers/src/geometry_checks.py).
@@ -3125,7 +3127,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   F02: ["schedule_plan_loop"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
     "pier_off_grid", "pier_above_grade_beam"],
-  C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width"],
+  C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location"],
   B01: ["schedule_plan_loop"],
   B03: ["pier_above_grade_beam"],
   C03: ["column_mismatch", "pier_off_grid"],
@@ -3149,6 +3151,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",
+  "detail_location",
 ];
 
 /**
