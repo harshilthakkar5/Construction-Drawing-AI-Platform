@@ -248,6 +248,7 @@ RFI_CHECK_LABELS = {
     "tag_missing_length": "Tag printed without its length",
     "undefined_tag": "Tag used but never named on the drawings",
     "door_not_on_plan": "Door in the schedule but not tagged on any plan",
+    "footing_size_conflict": "Footing detail sized differently from its schedule mark",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "pilaster_width": "Pilaster drawn a different width from its detail",
@@ -875,6 +876,7 @@ RFI_QUESTION_CODE_CHECKS = {
     ],
     "F02": [
         "schedule_plan_loop",
+        "footing_size_conflict",
     ],
     "F04": [
         "unmarked_element",
@@ -978,6 +980,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "tag_missing_length",
     "undefined_tag",
     "door_not_on_plan",
+    "footing_size_conflict",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

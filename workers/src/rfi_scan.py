@@ -1249,6 +1249,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import pilaster_width
         import schedule_loops
         import tag_lengths
+        import footing_sizes
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1263,6 +1264,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("pilaster_width", pilaster_width, "pilasters drawn a different width from their detail"),
             ("detail_location", detail_location, "details titled at a grid the plan does not have"),
             ("deferred_at_grid", deferred_at_grid, "details for grid crossings that say SEE PLAN where the plan gives nothing"),
+            ("footing_size_conflict", footing_sizes, "footing details sized differently from the schedule mark the plan gives them"),
         ):
             if check_type not in ran:
                 continue

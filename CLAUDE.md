@@ -2745,6 +2745,12 @@ false one is a question someone has to answer:
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a
     schedule page; a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
     every local set it raises 105D-4 and Bartillon's 114B (drawn on A1.1A to the staff patio, untagged), nothing else.
+  * `footing_size_conflict` (`workers/src/footing_sizes.py`, PDF) — the plan puts a footing mark right beside a detail
+    symbol (≤ `NEAR_PT`, no other mark within `MARGIN_PT` more), a WALL / CONTINUOUS footing schedule with a WIDTH
+    column gives that mark one width, and the detail prints one footing size ("20\"x12\" FTG", "2'-0\" WIDE FOOTING",
+    attributed by its title) at least 2" different. Warner Park (9502) bidder Q38: W24 = 2'-4" on S002 beside 2/S800,
+    whose TYPICAL STOOP prints 20"x12". Linked to F02; a review passes it every project page (`every=`). Over every
+    local set it fires once, on that stoop — only Warner Park and Bartillon have a wall footing schedule it can read.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

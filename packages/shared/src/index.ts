@@ -1359,6 +1359,8 @@ export const RFI_CHECK_LABELS = {
   undefined_tag: "Tag used but never named on the drawings",
   // workers/src/door_tags.py: 105D-4 in the door schedule, tagged on no floor plan.
   door_not_on_plan: "Door in the schedule but not tagged on any plan",
+  // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
+  footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
   pier_off_grid: "Pier drawn off its grid line with no dimension",
   // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
@@ -3130,7 +3132,7 @@ export function libraryCatalogueIds(
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop"],
-  F02: ["schedule_plan_loop"],
+  F02: ["schedule_plan_loop", "footing_size_conflict"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
     "pier_off_grid", "pier_above_grade_beam"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
@@ -3156,6 +3158,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "tag_missing_length",
   "undefined_tag",
   "door_not_on_plan",
+  "footing_size_conflict",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",
