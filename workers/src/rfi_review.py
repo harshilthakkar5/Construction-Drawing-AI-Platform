@@ -603,6 +603,40 @@ def grid_strip_regions(page, limit: int) -> list[fitz.Rect]:
     return [fitz.Rect(win * page.derotation_matrix).normalize() for *_, win in windows[:limit]]
 
 
+def unpointed_detail_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str]]:
+    """(reviewed page, hint) for the titled details on a reviewed sheet that no
+    symbol in the set points to (detail_map.unpointed_hint). Only when every
+    live page of the project is already in the project map — a sheet not read
+    yet may hold the symbol, and reading the whole set here took a review's
+    preparation to 22 minutes once. A hint never decides anything."""
+    import detail_map
+
+    reviewed = [p for p in scope.get("pages", []) if p.get("pageId") and p.get("sheetNumber")]
+    if not reviewed:
+        return []
+    with db.connect() as conn:
+        rows = conn.execute(
+            'SELECT p.id, p."documentId", p."pageNumber" FROM pages p JOIN documents d ON d.id = p."documentId" '
+            'WHERE d."projectId" = %s AND d."supersededAt" IS NULL', (project_id,)).fetchall()
+    every = [rfi_checks.Page(id=i, document_id=d, page_number=n, combined_page_number=None, sheet_number=None)
+             for i, d, n in rows]
+    mine = [rfi_checks.Page(id=p["pageId"], document_id=p["documentId"], page_number=p["pageNumber"],
+                            combined_page_number=p.get("combinedPageNumber"), sheet_number=p["sheetNumber"])
+            for p in reviewed]
+    entries = detail_map.ensure(every, open_page, read=False) | detail_map.ensure(mine, open_page)
+    if len(entries) < len(every):
+        log.info("rfi review: %d of %d pages not in the project map yet; no unpointed-detail hint",
+                 len(every) - len(entries), len(every))
+        return []
+    out = []
+    for p in reviewed:
+        hint = detail_map.unpointed_hint(p["sheetNumber"], entries.get((p["documentId"], p["pageNumber"])) or {},
+                                         entries.values())
+        if hint:
+            out.append((p, hint))
+    return out
+
+
 def details_cut(scope: dict, open_page) -> dict[str, set[str]]:
     """Sheet -> the detail numbers the review's own pages call out on it, read
     from the project map (detail_map, saved per page; a page not yet mapped is
@@ -5077,6 +5111,14 @@ def _prepare(run: dict):
             if text:
                 aids.append(_aid(f"ev{n}", p, text))
                 n += 1
+        try:
+            unpointed = unpointed_detail_aids(project_id, scope, open_page)
+        except Exception:  # a hint is never worth a failed review
+            log.exception("rfi review: the unpointed-detail hint failed")
+            unpointed = []
+        for p, text in unpointed:
+            aids.append(_aid(f"ev{n}", p, text))
+            n += 1
     if "G02" in check_ids and scope.get("pages"):
         index = review_aids.level_index([(ev.where, ev.text) for ev in texts])
         if index:

@@ -157,3 +157,38 @@ def test_a_review_reads_only_its_sheets_and_the_sheets_they_point_at(monkeypatch
     [f], _ = dm.findings([src], [], open_page, every=[src, tgt, *others])
     assert f.fingerprint == dm.findings([src], [], lambda d, n: doc[n - 1], every=[src, tgt])[0][0].fingerprint
     assert sorted(fake.updates) == ["p1", "p2"] and sorted(opened) == [1, 2]
+
+
+def _entry(details=None, links=()):
+    return {"details": details or {}, "links": [{"detail": d, "sheet": s, "bbox": [0, 0, 1, 1]} for d, s in links],
+            "printed": {}}
+
+
+S810 = _entry({"1": "SHEAR WALL STRAP CONN", "2": "HOLD DOWN ANCHOR", "3": "TOP PLATE SPLICE",
+               "4": "SILL ANCHOR", "5": "TYP WALL BRACING"})
+
+
+def test_details_on_a_sheet_the_set_points_into_but_never_at_are_hinted():
+    plan = _entry(links=[("03", "S8.10"), ("4", "S8.10"), ("5", "s8.10"), ("9", "S8.11")])
+    assert dm.unpointed("S8.10", S810, [S810, plan]) == [("1", "SHEAR WALL STRAP CONN"), ("2", "HOLD DOWN ANCHOR")]
+    hint = dm.unpointed_hint("S8.10", S810, [S810, plan])
+    assert '1/S8.10 "SHEAR WALL STRAP CONN"' in hint and "TYP" not in hint and "look for a reference" in hint
+
+
+@pytest.mark.parametrize("why, sheet, entry, links", [
+    ("the set barely points into this sheet", "S8.10", S810, [("3", "S8.10")]),
+    ("too few titles read to trust", "S8.10", _entry({"1": "A", "2": "B"}), [("1", "S8.10")]),
+    ("every detail pointed to", "S8.10", _entry({"1": "A", "2": "B", "3": "C"}), [("1", "S8.10"), ("2", "S8.10"), ("3", "S8.10")]),
+    ("no sheet number", "", S810, [("3", "S8.10"), ("4", "S8.10"), ("1", "S8.10")]),
+])
+def test_unpointed_says_nothing(why, sheet, entry, links):
+    assert dm.unpointed(sheet, entry, [entry, _entry(links=links)]) == []
+    assert dm.unpointed_hint(sheet, entry, [entry, _entry(links=links)]) is None
+
+
+def test_ensure_without_reading_returns_only_stored_entries(monkeypatch):
+    fake = _FakeDb({"p1": (_entry(), dm.MAP_VERSION)})
+    monkeypatch.setitem(sys.modules, "db", fake)
+    opened = []
+    out = dm.ensure([_page("p1", "S1", 1), _page("p2", "S2", 2)], lambda d, n: opened.append(n), read=False)
+    assert len(out) == 1 and opened == [] and fake.updates == []

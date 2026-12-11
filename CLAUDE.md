@@ -2701,7 +2701,11 @@ false one is a question someone has to answer:
     printed at, read once per `MAP_VERSION` (~1 s a page) and saved on `pages.detailMap`. A sheet is
     trusted only with ≥ `MIN_TITLED` (3) titles read, and a number printed ≥ `LARGE_SHARE` of its
     detail numbers' size is a title the reader missed, never a missing detail. A sheet not in the set
-    is `dangling_reference`'s. Linked to library U-07. Measured before shipping: 2 on Leland
+    is `dangling_reference`'s. Linked to library U-07. Its reverse is a review HINT, never a finding
+    (`detail_map.unpointed_hint`, `rfi_review.unpointed_detail_aids`): titled details on a reviewed sheet that no
+    symbol in the set points to, when the set points to at least half that sheet's details (TYP/plan/elevation/
+    schedule titles skipped; only once every live page is in the map — nothing is read for it). Madison S8.10 details
+    1 and 2 (bidder Q5, "where do these apply?"); as an RFI it was ~1 real sheet in 20 (Madison 7, UT Law 12, Denver 1). Measured before shipping: 2 on Leland
     (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), and a number BESIDE the
     sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
