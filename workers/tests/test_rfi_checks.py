@@ -606,6 +606,7 @@ def test_the_cap_keeps_the_strongest_and_says_so(monkeypatch):
 
 
 def test_run_all_runs_every_check():
+    from dataclasses import replace as dataclasses_replace
     from rfi_grid import GridSystem
 
     pages, chunks = mark_project([("p1", "PC4 AT 7/D. SEE 5/S-509. PILE TIP TBD. EF-1 400 CFM", ["PC4"])])
@@ -618,6 +619,11 @@ def test_run_all_runs_every_check():
     chunks.append(chunk("fp4", "p5", "FORMING PLAN - LEVEL 4\nFORMING PLAN - LEVEL 5"))
     # Accessory tags named on the drawings, and TA-01 drawn with no name.
     chunks.append(chunk("ta", "p2", "GRAB BARS, TA-02\nMIRROR, TA-03\nCOAT HOOK, TA-04\nTA-01"))
+    # A door schedule listing 105D-4, and a plan tagging the room's other doors but not it.
+    pages.append(dataclasses_replace(page("p7", "A-101"), sheet_kind="plan"))
+    pages.append(page("p8", "A-601"))
+    chunks.append(chunk("ds", "p8", "DOOR SCHEDULE\n105D-1\n105D-2\n105D-3\n105D-4\n101A\n102A"))
+    chunks.append(chunk("dp", "p7", "105D-1\n105D-2\n105D-3\n101A\n102A"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

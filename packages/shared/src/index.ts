@@ -1357,6 +1357,8 @@ export const RFI_CHECK_LABELS = {
   tag_missing_length: "Tag printed without its length",
   // workers/src/undefined_tags.py: TA-01 drawn where TA-02, TA-03 ... are named and it is not.
   undefined_tag: "Tag used but never named on the drawings",
+  // workers/src/door_tags.py: 105D-4 in the door schedule, tagged on no floor plan.
+  door_not_on_plan: "Door in the schedule but not tagged on any plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
   pier_off_grid: "Pier drawn off its grid line with no dimension",
   // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
@@ -3153,6 +3155,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "schedule_plan_loop",
   "tag_missing_length",
   "undefined_tag",
+  "door_not_on_plan",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

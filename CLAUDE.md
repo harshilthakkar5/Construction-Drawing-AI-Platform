@@ -2740,6 +2740,11 @@ false one is a question someone has to answer:
     a sheet number, a SEE/REFER pointer, an R-value beside insulation words, or a bare use read by OCR. Medium: the
     specs may name it. Over every local set (1,723 pages) it raises TA-01/04/08 on A800 and Bartillon's GLT-9/GLT-12,
     which its own glass-type legend leaves out. `benchmarks/rfi_scorecard.py` scores it with the other checks.
+  * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
+    room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
+    ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a
+    schedule page; a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
+    every local set it raises 105D-4 and Bartillon's 114B (drawn on A1.1A to the staff patio, untagged), nothing else.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
