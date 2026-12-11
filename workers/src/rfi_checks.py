@@ -27,6 +27,8 @@ normal way, a false one is a question someone has to answer:
   tag_value_conflict   one equipment tag printed with two different ratings
                        on two sheets: RTU-3 at 80 MBH on the gas riser and the
                        mezzanine piping plan, 100 MBH on the roof piping plan.
+  undefined_tag        a tag (TA-01) drawn while its siblings are named on the
+                       drawings ("GRAB BARS, TA-02") and it is not (undefined_tags.py).
   illegible_schedule   a schedule pasted onto a sheet as a picture too coarse
                        to read (page_ocr.py measured it): its values cannot
                        be checked by anyone, so the question is a legible copy.
@@ -64,6 +66,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "schedule_plan_loop",
                # tag_lengths.py: one copy of a tag printed without the length the others carry
                "tag_missing_length",
+               # undefined_tags.py: a tag drawn with no label, legend or schedule naming it
+               "undefined_tag",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -1484,6 +1488,12 @@ def run_all(
             found, said = rfi_grid.grid_mismatches(pages, grids)
             findings.extend(found)
             notes.extend(said)
+    if wanted("undefined_tag"):
+        import undefined_tags
+
+        found, said = undefined_tags.undefined_tags(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
     if wanted("illegible_schedule"):
         findings.extend(illegible_schedules(pages))
     if wanted("missing_plan_level"):

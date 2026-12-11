@@ -616,6 +616,8 @@ def test_run_all_runs_every_check():
     # A forming-plan series with Level 3 missing, which the PT series shows.
     chunks.append(chunk("fp", "p2", "FORMING PLAN - LEVEL 2\nPT PLAN - LEVEL 2-5"))
     chunks.append(chunk("fp4", "p5", "FORMING PLAN - LEVEL 4\nFORMING PLAN - LEVEL 5"))
+    # Accessory tags named on the drawings, and TA-01 drawn with no name.
+    chunks.append(chunk("ta", "p2", "GRAB BARS, TA-02\nMIRROR, TA-03\nCOAT HOOK, TA-04\nTA-01"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

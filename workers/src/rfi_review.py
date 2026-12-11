@@ -850,7 +850,8 @@ _TRUST_RULES = (
 # Code checks a review can run on its own pages (rfi_checks text checks over the
 # project, filtered to the review's sheets; element_marks / column_schedule on
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
-TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level")
+TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
+                    "undefined_tag")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
@@ -865,6 +866,7 @@ CODE_CHECK_WORDS = {
     "unscheduled_mark": "a mark with no row in its schedule",
     "open_item_note": "a note left open (TBD / to be confirmed)",
     "tag_value_conflict": "one equipment tag with two ratings",
+    "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",

@@ -22,6 +22,7 @@ ITEM_FACT = {
     "schedule_plan_loop": "mark",
     "tag_value_conflict": "tag",
     "tag_missing_length": "mark",
+    "undefined_tag": "tag",
     "pier_above_grade_beam": "mark",
     "pilaster_width": "detail",
     "detail_location": "detail",

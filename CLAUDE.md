@@ -2734,6 +2734,12 @@ false one is a question someone has to answer:
     C01, B01. On Leland, UT Law, Victaulic and Concourse B (812 pages) it reads 51 deferring rows
     (Leland S9.01's PT beam forces, which the PT plans DO print) and raises nothing; the positive
     case is held by a drawing made in the test, so its real-set precision is unmeasured on a loop.
+  * `undefined_tag` (`workers/src/undefined_tags.py`, text) — a tag drawn while ≥3 of its family are NAMED on the
+    drawings ("GRAB BARS, TA-02", "TA-02: …", or in a legend) and it is not: Warner Park (Madison 9502) bidder Q42/Q46,
+    "what is TA-01?". Never a family with a SCHEDULE (`unscheduled_mark`'s), more bare tags than named (a numbering),
+    a sheet number, a SEE/REFER pointer, an R-value beside insulation words, or a bare use read by OCR. Medium: the
+    specs may name it. Over every local set (1,723 pages) it raises TA-01/04/08 on A800 and Bartillon's GLT-9/GLT-12,
+    which its own glass-type legend leaves out. `benchmarks/rfi_scorecard.py` scores it with the other checks.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
