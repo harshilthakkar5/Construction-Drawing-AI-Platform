@@ -156,7 +156,8 @@ def unpointed_hint(sheet: str, entry: dict, entries) -> str | None:
         return None
     listed = "; ".join(f"{k}/{sheet} \"{t}\"" for k, t in found)
     return (f"Measured by the app on {sheet}: no detail or section symbol found anywhere in the set points to "
-            f"{listed}, while the set does point to its other details. Where these apply may be unclear. "
+            f"{listed}, while the set does point to its other details. If one is about this element, the "
+            "question is WHERE it applies. "
             "The app can miss some symbol styles, so look for a reference on the plans before treating this as a problem.")
 
 
