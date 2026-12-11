@@ -2751,6 +2751,16 @@ false one is a question someone has to answer:
     attributed by its title) at least 2" different. Warner Park (9502) bidder Q38: W24 = 2'-4" on S002 beside 2/S800,
     whose TYPICAL STOOP prints 20"x12". Linked to F02; a review passes it every project page (`every=`). Over every
     local set it fires once, on that stoop — only Warner Park and Bartillon have a wall footing schedule it can read.
+  * `wall_without_section` (`workers/src/section_cuts.py`, PDF) — a foundation wall run no section symbol cuts, on a
+    foundation plan that cuts most of its walls. Warner Park (9502) bidder Q35/Q36: S200 cuts nearly every wall but not
+    the ones along line 1 between EH and EK and along EK. Walls are read from the RENDERED page (S200 draws them as
+    raster tiles): two long parallel lines 4"–24" apart at the printed scale, light between (a filled title-block band
+    is not a wall), merged into runs and split where another wall ends against them (a T). A run ≥ 12 ft is cut when a
+    symbol sits within 8 ft. Silent unless ≥ 3 symbols, ≥ 4 runs and ≥ 60% of runs cut — a plan relying on typical
+    sections owes nothing (Denver S-101A 5/18, Bartillon S1.1A 8/32, 8027 S101 13/35 cut: all silent). A wall with an
+    EXISTING label beside it, or at the end of that label's leader line, is skipped. Low confidence. Over every local
+    set it fires only on S200: Q35, Q36 and two more uncut runs (the W24 wall at the top, a short W30 return). Linked
+    to F02. Not read: 9782's foundation plans, whose titles are not in the text layer.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

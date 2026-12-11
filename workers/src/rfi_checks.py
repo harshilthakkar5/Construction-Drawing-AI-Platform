@@ -82,6 +82,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "deferred_at_grid",
                # footing_sizes.py: the plan's footing mark at a detail, a different width in that detail
                "footing_size_conflict",
+               # section_cuts.py: a foundation wall with no section cut, on a plan that cuts most of its walls
+               "wall_without_section",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -90,7 +92,8 @@ PAIR_CHECK_TYPES = ("grid_spacing", "column_mismatch")
 # Read off one sheet's PDF by rfi_scan (element_marks.py), not by run_all.
 PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
-                   "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict")
+                   "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
+                   "wall_without_section")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()

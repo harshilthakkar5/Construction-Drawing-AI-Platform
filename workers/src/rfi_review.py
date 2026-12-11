@@ -859,7 +859,8 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
 SET_CODE_CHECKS = ("missing_plan_level",)
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
-                   "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict")
+                   "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
+                   "wall_without_section")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -877,6 +878,7 @@ CODE_CHECK_WORDS = {
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
+    "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
     "pier_off_grid": "a round pier or column drawn a little off its grid line with no dimension",
     "pier_above_grade_beam": "a pier top above the bottom of the grade beam it carries",
     "pilaster_width": "a pilaster drawn on the plan a different width from the detail its symbol points to",
@@ -1034,13 +1036,15 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import detail_location
     import tag_lengths
     import footing_sizes
+    import section_cuts
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
                                ("tag_missing_length", tag_lengths), ("pier_off_grid", pier_geometry.OFF_GRID),
                                ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM),
                                ("pilaster_width", pilaster_width), ("detail_location", detail_location),
-                               ("deferred_at_grid", deferred_at_grid), ("footing_size_conflict", footing_sizes)):
+                               ("deferred_at_grid", deferred_at_grid), ("footing_size_conflict", footing_sizes),
+                               ("wall_without_section", section_cuts)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
