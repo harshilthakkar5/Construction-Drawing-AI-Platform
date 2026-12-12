@@ -515,6 +515,36 @@ def test_a_row_bubble_leader_moves_only_its_y():
     assert grid.leader_target(bubble, segs) == (None, 315)
 
 
+def test_a_square_jog_moves_the_bubble_onto_its_line():
+    # 8027 S102 grid A: stub right, a drop, then the line runs on.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 36, 300), (36, 300, 36, 318), (36, 318, 300, 318)]
+    assert grid.leader_target(bubble, segs) == (None, 318)
+
+
+def test_a_grid_line_met_by_a_dimension_line_is_not_a_jog():
+    # Ops: bubble "BL", its line straight down, an 8" dimension touching it 5pt below.
+    bubble = fitz.Rect(310, 100, 330, 120)
+    segs = [(320, 120, 320, 125), (320, 125, 284, 125), (284, 125, 284, 400),  # stub, dimension, extension line
+            (320, 128, 320, 160)]  # the grid line's next dash
+    assert grid.leader_target(bubble, segs) == (None, None)
+
+
+def test_a_diagonal_leader_wins_over_a_jog():
+    # A jog is only a fallback: a bubble the diagonal rule places never moves.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 36, 300), (36, 300, 36, 318), (36, 318, 300, 318),
+            (36, 300, 51, 315), (51, 315, 300, 315)]
+    assert grid.leader_target(bubble, segs) == (None, 315)
+
+
+def test_a_line_crossed_by_a_dimension_is_not_a_jog():
+    # B's own line runs 40pt then meets a dimension line that leads to A's line.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 70, 300), (70, 300, 70, 318), (70, 318, 300, 318)]
+    assert grid.leader_target(bubble, segs) == (None, None)
+
+
 @pytest.mark.parametrize(
     "segs",
     [

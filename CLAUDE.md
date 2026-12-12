@@ -3575,7 +3575,14 @@ DRAW X and Y the same distance apart at their printed scales — A3.34's 6'-1" e
 grid 3.5, a dimension to something else. The same run exposed two grid-READING bugs that also
 fed Project checks: a bubble pushed sideways on a kinked LEADER was placed where it is printed
 (S2.106's G.9/H 18pt off → "G.9 = H"); `grid.leader_target` now follows the drafter's leader
-shape (stub, one diagonal, parallel piece; across the stub only, ≤ 2 bubble widths). Bubbles are
+shape (stub, one diagonal, parallel piece; across the stub only, ≤ 2 bubble widths). Only when no
+diagonal fits may the middle piece be a square JOG, across a stub shorter than the bubble and never
+where the bubble's own line carries on past the bend (`carries_on`: a dimension line meeting a grid
+line 5pt below Ops S2's "BL" bubble is not a jog). 8027 S102's A, 8.1 and 13 sat 2-4 ft off their
+lines and A-B read 4'-11" against the 2'-11 1/2" both sheets print — a false `grid_spacing` finding.
+Over 1,287 local pages it moves lines on 7 sheets (8027 S101-S104, Ops S2 x2, Victaulic A-series
+14.6/14.7), each checked on the picture to be a bubble jogged onto its own line (`GRID_CACHE_VERSION` 9,
+`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). Bubbles are
 still GROUPED by printed position — grouping by the moved one chained A3.01's dense secondaries
 into false axes and hid RFI 002. And a line with two names (S2.105/S2.106 bubble one line 2.3 at
 one end and 2.4 at the other) matched the architectural 2.3 to "2.4"; `rfi_grid._match` now lets
