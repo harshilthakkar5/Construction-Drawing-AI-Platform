@@ -2936,16 +2936,7 @@ def page_floors(keys: set) -> dict:
     return floors_of_rows(rows, keys)
 
 
-_FOUNDATION_TITLE = re.compile(r"\b(FOUNDATION|PIERS?|PILES?|PILE\s+CAPS?|FOOTINGS?|GRADE\s+BEAMS?)\b", re.I)
-
-
-def _floor_rank(level: str) -> float | None:
-    """Height order of a floor name: LEVEL B2 < LEVEL B1 < LEVEL 1 < LEVEL 2. None for a named floor
-    whose place is not certain (GROUND, MEZZANINE, ROOF)."""
-    m = re.fullmatch(r"LEVEL\s+(B?)(\d+)", level.strip().upper())
-    if not m:
-        return None
-    return -int(m.group(2)) if m.group(1) else int(m.group(2))
+from sheet_facts import FOUNDATION_TITLE as _FOUNDATION_TITLE, floor_rank as _floor_rank  # noqa: E402 (one rule, two users)
 
 
 def floors_of_rows(rows, keys: set) -> dict:

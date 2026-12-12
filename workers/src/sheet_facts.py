@@ -236,6 +236,10 @@ class PageFacts:
     # {"x": {label: pos}, "y": {label: pos}, "size": [w, h], "repeats": bool},
     # DISPLAY space. Empty axes when no grid was read.
     grid: dict = field(default_factory=dict)
+    # The title-block step's reading (sheet_info): every floor the sheet names,
+    # and its title. Only used to settle `kind` and `level` (`settle`).
+    levels: list[str] = field(default_factory=list)
+    title: str | None = None
 
     @property
     def label(self) -> str:
@@ -338,7 +342,7 @@ def live_pages(project_id: str) -> tuple[list[dict], dict[str, int]]:
             SELECT p.id, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber",
                    p.discipline, p."sheetRegionText", p."sheetKind", p.level, p.scales, p."gridSummary",
                    p."factsVersion", d."spacesKey", d."includeInRfiAnalysis", d.status::text,
-                   d."supersededAt" IS NOT NULL
+                   d."supersededAt" IS NOT NULL, p.levels, p."sheetTitle"
               FROM pages p JOIN documents d ON d.id = p."documentId"
              WHERE d."projectId" = %s
              ORDER BY p."combinedPageNumber" NULLS LAST, p."pageNumber"
@@ -348,6 +352,7 @@ def live_pages(project_id: str) -> tuple[list[dict], dict[str, int]]:
     keys = (
         "id", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "discipline", "regionText",
         "sheetKind", "level", "scales", "gridSummary", "factsVersion", "spacesKey", "include", "docStatus", "superseded",
+        "levels", "sheetTitle",
     )
     live, excluded = [], {"superseded": 0, "excludedFromRfi": 0, "notProcessed": 0}
     for row in rows:
@@ -395,6 +400,8 @@ def _facts(row: dict) -> PageFacts:
         level=row["level"],
         scales=list(parsed(row["scales"]) or []),
         grid=parsed(row["gridSummary"]) or {},
+        levels=list(row.get("levels") or []),
+        title=row.get("sheetTitle"),
     )
 
 
@@ -458,7 +465,49 @@ def catalogue(project_id: str, progress=None, open_page=None) -> tuple[list[Page
                 read_rows(doc_rows, lambda n: pdf.load_page(n - 1) if 1 <= n <= pdf.page_count else None)
             finally:
                 pdf.close()
-    return [_facts(r) for r in rows], excluded, done
+    facts = [_facts(r) for r in rows]
+    settle(facts)
+    return facts, excluded, done
+
+
+FOUNDATION_TITLE = re.compile(r"\b(FOUNDATION|PIERS?|PILES?|PILE\s+CAPS?|FOOTINGS?|GRADE\s+BEAMS?)\b", re.I)
+
+
+def floor_rank(level: str) -> float | None:
+    """Height order of a floor name: LEVEL B2 < LEVEL B1 < LEVEL 1 < LEVEL 2. None for a named floor
+    whose place is not certain (GROUND, MEZZANINE, ROOF)."""
+    m = re.fullmatch(r"LEVEL\s+(B?)(\d+)", level.strip().upper())
+    if not m:
+        return None
+    return -int(m.group(2)) if m.group(1) else int(m.group(2))
+
+
+def settle(facts: list[PageFacts]) -> None:
+    """Fill what the page reading missed from the title-block step's reading,
+    in memory only. Pure.
+
+      * kind: a sheet read as "other" whose title-block title names a plan is
+        that plan (Parks S100 "FOUNDATION PLAN": its title is only in the
+        title block, too small for `title_lines`, so it never paired).
+      * level: a plan with no single level takes the ONE floor its sheet read
+        names; a FOUNDATION plan naming none is the lowest numbered floor any
+        sheet of the project names (rfi_review.floors_of_rows, the same rule).
+        Two floors on one sheet stay unknown: two views, never paired."""
+    for f in facts:
+        if f.kind in (None, "other") and f.title:
+            named = classify_kind([f.title], has_grid=False)
+            if named in PLAN_KINDS:
+                f.kind = named
+    ranked = [(r, lv) for f in facts for lv in (f.levels or ([f.level] if f.level else []))
+              if (r := floor_rank(lv)) is not None]
+    lowest = min(ranked)[1] if ranked else None
+    for f in facts:
+        if f.level or f.kind not in PLAN_KINDS:
+            continue
+        if len(f.levels) == 1:
+            f.level = f.levels[0]
+        elif not f.levels and lowest and FOUNDATION_TITLE.search(f.title or ""):
+            f.level = lowest
 
 
 def summary(facts: list[PageFacts], excluded: dict[str, int]) -> dict:

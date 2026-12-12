@@ -3590,7 +3590,12 @@ name, since GROUND is level 1 in the US and 0 in the UK (`FACTS_VERSION` 3). A N
 the API's `levelOf`; the last two share `fixtures/sheet-level.json`), and "LOWER LEVEL 1" is not
 "LEVEL 1". The scan reads the TITLE BLOCK's level first (`title_block_level`, the words after "SHEET
 TITLE"), as the planner's `pageLevel` already did: Leland's S2.30-B is "BASEMENT 2 - FOUNDATION PLAN"
-in its title block over a drawing titled "LEVEL 2 - FOUNDATION PLAN" (`FACTS_VERSION` 6). The no-pairs note names
+in its title block over a drawing titled "LEVEL 2 - FOUNDATION PLAN" (`FACTS_VERSION` 6). The catalogue then
+`settle`s each page from the title-block step's reading, in memory only: a sheet read "other" whose stored title
+names a plan is that plan (Parks S100 "FOUNDATION PLAN" printed only in the title block), a plan with no single
+level takes the ONE floor `pages.levels` names, and a FOUNDATION plan naming none is the lowest numbered floor
+(`floor_rank`/`FOUNDATION_TITLE`, shared with `rfi_review.floors_of_rows`). Two floors on one sheet stay unknown.
+Over 8 local sets: Parks 0 → 5 pairs, UT Law 75 → 84, the rest unchanged, no pair lost, code findings identical. The no-pairs note names
 the top reasons with counts, and an unpaired plan says whether it lacked a discipline, a partner
 discipline on its level, or a common scale.
 The same set's first plan said "Read 0 pages … 103 kept out": `live_pages` drops old revisions,
