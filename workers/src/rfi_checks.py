@@ -225,6 +225,15 @@ def fingerprint(check_type: str, *parts: str) -> str:
     return f"{check_type}:{hashlib.sha256(body.encode()).hexdigest()[:24]}"
 
 
+def _upper(text: str) -> str:
+    """text.upper() with the same length, so a match's offsets point into the
+    original text: "ﬂ" uppercases to "FL", and every quote after it on a
+    signage sheet came out a few letters to the right (a Braille note quoted
+    as the open item, A-764)."""
+    up = text.upper()
+    return up if len(up) == len(text) else "".join(c if len(c.upper()) != 1 else c.upper() for c in text)
+
+
 def _quote(text: str, start: int, end: int, limit: int = 220) -> str:
     """The line holding a match, trimmed around it — what a reviewer reads."""
     line_start = text.rfind("\n", 0, start) + 1
@@ -868,6 +877,9 @@ def title_names_family(title: str, family: str) -> bool:
     return False
 
 
+_EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
+
+
 def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     notes: list[str] = []
     by_page = {p.id: p for p in pages}
@@ -1028,6 +1040,10 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             if family == "C" and mark[-1] in "ES" and mark[:-1] in in_schedule:
                 continue
             pattern = _mark_pattern(mark, dotted.get(family, False))
+            # "P-8 (E)": existing equipment, which a schedule of new work never lists.
+            if any(_EXISTING_AFTER.match(u, h.end()) for u in (c.text.upper() for _, c in places)
+                   for h in pattern.finditer(u)):
+                continue
             evidence: list[dict] = []
             for page, chunk in places:
                 if (family, page.id) in foreign:
@@ -1144,7 +1160,24 @@ _ABBREV_DEFINITION = re.compile(
 _RULE_GIVEN = re.compile(
     r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH)\b"
 )
+# A colour left open is picked by the architect from submitted samples
+# ("COLOR TBD" on Denver's materials legends and signage, nine of them).
+_COLOR_BEFORE = re.compile(r"\bCOLOU?RS?\s*[:=-]?\s*$")
+# "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC)": the letters are a name the
+# set defines, and every TBC in it means that conductor (Bartillon E-sheets).
+_DEFINED = re.compile(r"((?:[A-Z]+\s+){2,5})\((T\.?B\.?[CD]\.?)\)")
 _RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+def defined_acronyms(texts) -> set[str]:
+    """TBC/TBD written in brackets after words whose initials spell it. Pure."""
+    out: set[str] = set()
+    for text in texts:
+        for m in _DEFINED.finditer(_upper(text)):
+            letters = m.group(2).replace(".", "")
+            if "".join(w[0] for w in m.group(1).split()[-3:]) == letters:
+                out.add(letters)
+    return out
 
 
 def open_items(text: str) -> list[tuple[int, int, str, str]]:
@@ -1155,7 +1188,7 @@ def open_items(text: str) -> list[tuple[int, int, str, str]]:
     list as it GROWS: a new pattern that happens to cover an old one must not
     double a finding, nor quietly demote it.
     """
-    upper = text.upper()
+    upper = _upper(text)
     hits: dict[int, tuple[int, int, str, str]] = {}
     for pattern, confidence, meaning in _OPEN_ITEM_PATTERNS:
         for m in pattern.finditer(upper):
@@ -1172,11 +1205,18 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     grouped: dict[str, dict] = {}
     handed_off = 0
     ruled = 0
+    acronyms = defined_acronyms(c.text for c in chunks)
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
             continue
+        upper = _upper(chunk.text)
         for start, end, confidence, meaning in open_items(chunk.text):
+            if upper[start:end].replace(".", "") in acronyms:
+                continue
+            if _COLOR_BEFORE.search(upper[max(0, start - 15) : start]):
+                handed_off += 1
+                continue
             if _OTHER_PARTY.search(_sentence(chunk.text, start, end).upper()):
                 handed_off += 1
                 continue
@@ -1241,7 +1281,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     if handed_off:
         notes.append(
             f"Open-item check: {handed_off} open-item note(s) assign the item to the contractor, a supplier, "
-            "a submittal or the owner (\"… BY CONTRACTOR\", \"VERIFY IN FIELD\", \"BY OWNER\", an allowance); "
+            "a submittal or the owner (\"… BY CONTRACTOR\", \"BY OWNER\", an allowance, a colour chosen from samples); "
             "that is their decision, not a question for the designer, so none was proposed as an RFI."
         )
     if ruled:
@@ -1253,14 +1293,23 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
 
 
 TABLE_TITLE_LINES = 6  # a table's title is printed above its rows
+_TABLE_WORD = re.compile(r"\b(?:SCHEDULES?|LEGENDS?|MATRIX|TABLES?)\b")
+_COPYRIGHT = re.compile(r"COPYRIGHT|©|ALL RIGHTS RESERVED|UNAUTHORI[SZ]ED USE")
 
 
 def _table_title(text: str) -> str | None:
     """The heading a chunk opens with: the first of its first few lines that
     reads as words (eight letters or more), with CAD letter-spacing
     ("F I R E   R E S I S T A N C E") closed up. None when there is none —
-    the finding then keeps the bare marker rather than inventing a name."""
-    for line in text.split("\n")[:TABLE_TITLE_LINES]:
+    the finding then keeps the bare marker rather than inventing a name.
+    A line naming a table (SCHEDULE, LEGEND …) wins, and a copyright line never
+    names one: Denver's materials legend opened with its title block's
+    "@COPYRIGHT …" and its "ISSUANCE:" field."""
+    lines = text.split("\n")[:TABLE_TITLE_LINES]
+    named = [ln for ln in lines if _TABLE_WORD.search(ln.upper())]
+    for line in named or lines:
+        if _COPYRIGHT.search(line.upper()):
+            continue
         line = line.strip()
         glyphs = line.split()
         if len(glyphs) >= 6 and sum(len(g) == 1 for g in glyphs) >= 0.8 * len(glyphs):
@@ -1309,6 +1358,7 @@ _UNIT_NOUN = {
 # or two lines under it ("UP TO\nRTU-3\n80MBH"). A schedule row runs further,
 # and is cut at the next tag anyway.
 RATING_WINDOW_CHARS = 40
+_NECK_SIZE = re.compile(r"\d{1,2}\s*\"?\s*[ØΦ]|(?<![\d/])\d{1,2}\s*[X/]\s*\d{1,2}(?![\d/])")
 # Words that make two ratings of one unit two different QUANTITIES of one piece
 # of equipment: "RTU-3 HEATING INPUT 100 MBH" on one sheet and "RTU-3 HEATING
 # OUTPUT 80 MBH" on another agree; each pair below is one such family.
@@ -1368,7 +1418,7 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     rating of a unit printed straight after it. Two ratings of one unit after
     the same tag (a schedule row with INPUT and OUTPUT MBH) say nothing about
     which one belongs to it, so neither is taken."""
-    upper = text.upper()
+    upper = _upper(text)
     tags = list(_TAG.finditer(upper))
     out = []
     for i, m in enumerate(tags):
@@ -1407,21 +1457,32 @@ def tag_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     notes: list[str] = []
     by_page = {p.id: p for p in pages}
     seen: dict[tuple[str, str], dict[float, list[tuple[Page, Chunk, str, int, int]]]] = {}
+    outlets: set[str] = set()
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
             continue
+        upper = _upper(chunk.text)
         for tag, unit, value, printed, start, end in tag_ratings(chunk.text):
+            # "TG-1 14/8 400 CFM": a grille's neck size, so TG-1 is a TYPE and
+            # each one is set to its own room's airflow.
+            if unit == "CFM" and _NECK_SIZE.search(upper[start + len(tag) : end - len(printed) + 1]):
+                outlets.add(tag)
             seen.setdefault((tag, unit), {}).setdefault(round(value, 3), []).append((page, chunk, printed, start, end))
 
     findings: list[Finding] = []
     for (tag, unit), values in sorted(seen.items()):
-        if len(values) < 2:
+        if len(values) < 2 or (unit == "CFM" and tag in outlets):
             continue
         if different_quantities({v: [rating_qualifiers(chunk.text, start, end) for _, chunk, _, start, end in places]
                                  for v, places in values.items()}):
             continue
         sheets_of = {v: {page.id for page, *_ in places} for v, places in values.items()}
+        # Two values on ONE sheet: a type label (DL-1 at 220 and 225 CFM in two
+        # rooms) or two quantities of one unit (AHU-1's two coils, 90 and 12
+        # GPM). Either way the sheets are not disagreeing.
+        if any(len([v for v in sheets_of if pid in sheets_of[v]]) > 1 for pid in set().union(*sheets_of.values())):
+            continue
         all_sheets = set().union(*sheets_of.values())
         if len(all_sheets) < 2:
             continue  # one sheet: input and output, or two units of one kind

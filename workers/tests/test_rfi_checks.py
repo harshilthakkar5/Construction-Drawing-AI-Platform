@@ -762,8 +762,8 @@ def test_bare_tbd_cells_in_two_tables_are_two_findings():
 
 
 def test_a_note_with_words_keeps_its_own_wording():
-    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "NOTES\nGROUT COLOR: TBD\n")])
-    assert findings[0].subject == 'Open item on A8.01: "GROUT COLOR: TBD"'
+    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "NOTES\nGROUT TYPE: TBD\n")])
+    assert findings[0].subject == 'Open item on A8.01: "GROUT TYPE: TBD"'
     assert "table" not in findings[0].facts
 
 
@@ -773,7 +773,7 @@ def test_a_bare_cell_with_no_heading_stays_bare():
 
 
 def test_evidence_names_the_printed_words_for_pinpointing():
-    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT COLOR: TBD\n")])
+    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT TYPE: TBD\n")])
     assert findings[0].evidence[0]["_term"] == "TBD"
 
 
@@ -798,7 +798,7 @@ def test_a_schedule_picture_too_coarse_to_read_asks_for_a_legible_copy():
 
 
 def test_a_finding_read_by_ocr_is_capped_and_says_so():
-    ocr_chunk = Chunk("c1", "p1", "NOTES\nGROUT COLOR: TBD\n", {"x": 0, "y": 0, "width": 9, "height": 9}, (), ocr=True)
+    ocr_chunk = Chunk("c1", "p1", "NOTES\nGROUT TYPE: TBD\n", {"x": 0, "y": 0, "width": 9, "height": 9}, (), ocr=True)
     [f] = rfi_checks.open_item_notes([page("p1", "M0.02")], [ocr_chunk])[0]
     assert f.evidence[0]["source"] == "ocr"
     rfi_checks.mark_ocr(f)
@@ -808,7 +808,7 @@ def test_a_finding_read_by_ocr_is_capped_and_says_so():
 
 
 def test_text_layer_findings_are_not_touched_by_the_ocr_rule():
-    [f] = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT COLOR: TBD\n")])[0]
+    [f] = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT TYPE: TBD\n")])[0]
     rfi_checks.mark_ocr(f)
     assert f.confidence == "high" and "readByOcr" not in f.facts and "source" not in f.evidence[0]
 
@@ -1065,3 +1065,51 @@ def test_listings_and_gauges_after_a_standard_are_not_marks(text):
     m = _re.search(r"\b([A-Z]\d{2,4}|\d{2})\b", text)
     before, after = text[: m.start()], text[m.end():]
     assert rfi_checks._LISTING_BEFORE.search(before) or rfi_checks._FASTENER_AFTER.match(after)
+
+
+# --- noise from the second round of bid sets ----------------------------------
+
+
+def test_an_existing_mark_is_not_missing_from_a_schedule_of_new_work():
+    # Warner Park: P-8 (E) on four plans, a pump schedule of new pumps.
+    pages, chunks = mark_project([("p1", "PC4 (E) AT 7/D", ["PC4"]), ("p2", "PC-4 AT 9/D", ["PC4"])])
+    assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "PC4 EXTENDS TO 7/D", ["PC4"])])
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["PC4"]
+
+
+def test_a_type_label_with_a_value_per_room_is_not_a_conflict():
+    pages, _ = three_sheets("", "", "")
+    # DL-1 at two airflows in two rooms on ONE sheet: a type, not one unit.
+    chunks = [Chunk("a", "p1", "DL-1 225 CFM\nDL-1 220 CFM", None), Chunk("b", "p2", "DL-1 230 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+    # A grille printed with its neck size is a type too, whatever its sheets say.
+    chunks = [Chunk("a", "p1", 'TG-1 12"Ø (E) 285 CFM', None), Chunk("b", "p2", "TG-1 400 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+    chunks = [Chunk("a", "p1", "TG-1 14/8 285 CFM", None), Chunk("b", "p2", "TG-1 400 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+
+
+@pytest.mark.parametrize("text", ["8'-0\" HIGH, COLOR TBD", "CUSTOM COLOR - TBD", "COLOR: TBD"])
+def test_a_colour_left_open_is_picked_from_samples(text):
+    findings, notes = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])
+    assert findings == [] and any("colour chosen from samples" in n for n in notes)
+
+
+def test_tbc_the_set_defines_as_a_name_is_not_an_open_item():
+    pages = [page("p1", "T-001"), page("p2", "T-002")]
+    chunks = [chunk("c1", "p1", "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC) FROM THE PBB"),
+              chunk("c2", "p2", "SIZING OF THE TBB/BCC/TBC\nSLAB EDGE TBD")]
+    assert [f.facts["note"] for f in open_item_notes(pages, chunks)[0]] == ["SLAB EDGE TBD"]
+
+
+def test_a_letter_that_grows_when_uppercased_does_not_move_the_quote():
+    text = "symbols shall be reﬂective\nsign face, color tbd\nclear raster bead Grade 2 Braille"
+    starts = [s for s, *_ in rfi_checks.open_items(text)]
+    assert [text[s:s + 3] for s in starts] == ["tbd"]
+
+
+def test_a_tables_own_title_beats_the_title_block_text_above_it():
+    text = "@COPYRIGHT ANY UNAUTHORIZED USE IS PROHIBITED\nMATERIALS LEGEND\nCR-1\nTBD"
+    (f,) = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])[0]
+    assert f.facts["table"] == "MATERIALS LEGEND"

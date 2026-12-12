@@ -2678,6 +2678,8 @@ false one is a question someone has to answer:
     A503": Ops numbers details by sheet zone and sheets without a dot, so `detail_ids`' dotted pattern missed them and
     five callouts read as equipment/doors missing from a schedule), nor is a schedule title right after SEE/REFER TO
     on the line before ("ROLL UP GARAGE DOOR, SEE / DOOR SCHEDULE"). Over the ten local sets only those five go.
+    A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
+    work never lists (Warner Park P-8/9/10).
   * `tag_value_conflict` — one equipment tag (letters-hyphen-number: RTU-3, CF-2) printed with
     two different ratings of one equipment unit (MBH, HP, CFM, GPM, KW, KVA, TONS, BTUH) on two
     SHEETS: RTU-3 at 80 MBH on P0.02 and P1.03, 100 MBH on P1.04 (a reviewer's JR-002). The tag is
@@ -2686,7 +2688,10 @@ false one is a question someone has to answer:
     INPUT and OUTPUT MBH gives neither); one sheet alone is two quantities, never a conflict; pipe
     sizes and dimensions are not ratings. High when two sheets agree against a third. Blind spot:
     a schedule pasted in as a PICTURE has no text — JETRIGHT's M0.02 and E0.05 are images, so
-    CF-2's 2 HP against 2-1/2 HP is invisible to it.
+    CF-2's 2 HP against 2-1/2 HP is invisible to it. A tag printed with two values on ONE sheet is a
+    type or two quantities and is never compared (Warner Park DL-1 at 220 and 225 CFM in two rooms;
+    AHU-1's two coils, 90 and 12 GPM), nor is an air outlet printed with its neck size ("TG-1 14/8",
+    "SG-1 12\"Ø") — each is set to its own room. Over the ten local sets that removes WP's six, nothing else.
   * `illegible_schedule` — a schedule pasted as a picture too coarse to read (page_ocr measured:
     under 72 DPI, full of text, mostly unreadable). One finding per sheet asking for a legible copy;
     no value is ever read off it. E0.05 is that case, which is why CF-2 is still not compared.
@@ -2698,6 +2703,11 @@ false one is a question someone has to answer:
     FABRICATOR, SUPPLIER, SHOP DRAWINGS, SUBMITTAL, IN FIELD, OWNER, ALLOWANCE…) — that is settled
     through their channel (Victaulic E0.1: fixtures "TO BE DETERMINED BY OWNER", "TBD … $2,500.00
     allowance"; a dot between digits is a decimal, never the sentence's end). Both are counted in the scan's notes.
+    A COLOUR left open ("COLOR TBD", "CUSTOM COLOR - TBD") is picked from samples and counted the same way
+    (Denver's nine), and TBC/TBD the set defines as a name ("BONDING CONDUCTOR (TBC)") is never a marker.
+    Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
+    quote after it (A-764 quoted a Braille line). A table is named by a line saying SCHEDULE/LEGEND/TABLE
+    before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
