@@ -1093,6 +1093,14 @@ def test_an_existing_mark_is_not_missing_from_a_schedule_of_new_work():
     assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["PC4"]
 
 
+def test_a_schedule_row_listing_a_range_lists_every_mark_in_it():
+    # Warner Park M800: "CH-1 THRU CH-4" is one row for four chillers.
+    pages = [page("p1", "S-101"), page("p5", "S-501")]
+    sched = chunk("sched", "p5", "PILE CAP SCHEDULE\nPC1 THRU PC4  4'-0\" SQ\nPC9  6'-0\" SQ", ("PC1", "PC4", "PC9"))
+    plan = chunk("plan", "p1", "PC3 AT 7/D\nPC6 AT 9/D", ("PC3", "PC6"))
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, [sched, plan])[0]] == ["PC6"]
+
+
 def test_a_type_label_with_a_value_per_room_is_not_a_conflict():
     pages, _ = three_sheets("", "", "")
     # DL-1 at two airflows in two rooms on ONE sheet: a type, not one unit.

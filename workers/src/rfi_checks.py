@@ -912,6 +912,10 @@ def title_names_family(title: str, family: str) -> bool:
 _EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
 
 
+_MARK_RANGE = re.compile(r"\b([A-Z]{1,4})(-?)(\d{1,3})\s*(?:THRU|THROUGH|TO)\s*([A-Z]{1,4})-?(\d{1,3})\b")
+MAX_RANGE = 30
+
+
 def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     notes: list[str] = []
     by_page = {p.id: p for p in pages}
@@ -1021,6 +1025,18 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             else:
                 for mark in marks:
                     on_plans.setdefault(family, {}).setdefault(mark, []).append((page, chunk))
+
+    # A row may list a RANGE: Warner Park M800's chiller schedule reads "CH-1 THRU
+    # CH-4", which lists CH-2 and CH-3 too.
+    for family, texts in schedule_text.items():
+        for text in texts:
+            for m in _MARK_RANGE.finditer(text):
+                if m.group(1) != family or m.group(4) != family:
+                    continue
+                lo, hi = int(m.group(3)), int(m.group(5))
+                if lo < hi <= lo + MAX_RANGE:
+                    width = len(m.group(3)) if m.group(3).startswith("0") else 1
+                    scheduled.setdefault(family, set()).update(f"{family}{k:0{width}d}" for k in range(lo, hi + 1))
 
     # A sheet that shows several marks of a family the schedule does not list,
     # and fewer that it does, is using those letters for something else: the

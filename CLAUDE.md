@@ -2682,7 +2682,8 @@ false one is a question someone has to answer:
     five callouts read as equipment/doors missing from a schedule), nor is a schedule title right after SEE/REFER TO
     on the line before ("ROLL UP GARAGE DOOR, SEE / DOOR SCHEDULE"). Over the ten local sets only those five go.
     A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
-    work never lists (Warner Park P-8/9/10).
+    work never lists (Warner Park P-8/9/10). A schedule row listing a RANGE ("CH-1 THRU CH-4", THROUGH/TO, at most
+    `MAX_RANGE` wide) lists every mark in it (Warner Park M800 chillers CH-2/CH-3).
   * `tag_value_conflict` — one equipment tag (letters-hyphen-number: RTU-3, CF-2) printed with
     two different ratings of one equipment unit (MBH, HP, CFM, GPM, KW, KVA, TONS, BTUH) on two
     SHEETS: RTU-3 at 80 MBH on P0.02 and P1.03, 100 MBH on P1.04 (a reviewer's JR-002). The tag is
@@ -2758,6 +2759,10 @@ false one is a question someone has to answer:
     a sheet number, a SEE/REFER pointer, an R-value beside insulation words, or a bare use read by OCR. Medium: the
     specs may name it. Over every local set (1,723 pages) it raises TA-01/04/08 on A800 and Bartillon's GLT-9/GLT-12,
     which its own glass-type legend leaves out. `benchmarks/rfi_scorecard.py` scores it with the other checks.
+    `benchmarks/rfi_precision.py` scores the other side — how many RAISED findings are real — against hand
+    verdicts in `rfi_precision_verdicts.json` (set, check, subject → real / real-other-trade / false / unclear),
+    re-running the text checks from the current code with the scan's scope filter and reading the rest from the
+    last scan; a finding nobody judged is listed UNJUDGED, never counted. Run it before and after a check change.
   * `deferral_loop` (`workers/src/deferral_loops.py`, text) — two disciplines' notes each sending the reader to the
     other for one value: Warner Park S200 "SEE ARCH FOR LEDGE ELEVATIONS, TYP" and A400 "CONCRETE LEDGE - SEE
     STRUCTURAL FOR ELEVATIONS" (the paid element review's one good find there). A pointer names a DISCIPLINE ("SEE
