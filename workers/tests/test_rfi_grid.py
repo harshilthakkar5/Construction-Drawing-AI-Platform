@@ -249,6 +249,24 @@ def test_a_renaming_that_contradicts_the_merged_one_is_its_own_rfi():
     assert len(findings) >= 2
 
 
+def test_one_pair_read_differently_among_many_that_agree_is_the_same_dispute():
+    """UT Law: S0.302 vs A3.00 named 16 lines like the merged S2.105 dispute and one ("5 = 8.2") a step
+    off; it was a second RFI for the same naming question. Two pairs out of eight still is."""
+    from types import SimpleNamespace as NS
+    pages = {"s1": page("s1", "S2.105", "structural", 1), "a": page("a", "A3.00", "architectural", 2),
+             "s2": page("s2", "S0.302", "structural", 3)}
+    base = [(str(n), str(n + 3)) for n in range(1, 13)]  # structural n = architectural n+3
+    entry = lambda s, renamed: {"a": NS(page_id=s), "b": NS(page_id="a"), "same_page": False,  # noqa: E731
+                                "renamed": renamed, "evidence": []}
+    near = base[:11] + [("12", "15.2")]  # one line read a step off
+    groups, singles = rfi_grid._merge_by_discipline({"f1": entry("s1", base), "f2": entry("s2", near)}, pages)
+    assert len(groups) == 1 and not singles  # mapping is architectural = structural
+    assert groups[0]["mapping"]["15"] == "12" and "15.2" not in groups[0]["mapping"]
+    apart = base[:6] + [(a, b + ".1") for a, b in base[6:8]]  # two of eight differ: a second dispute
+    groups, singles = rfi_grid._merge_by_discipline({"f1": entry("s1", base), "f2": entry("s2", apart)}, pages)
+    assert not groups and set(singles) == {"f1", "f2"}
+
+
 def test_a_lone_dispute_keeps_the_fingerprint_it_always_had():
     # An RFI already accepted from it must not be proposed again under a new id.
     pages = [page("s", "S2.105", "structural", 1), page("a", "A3.01", "architectural", 2)]

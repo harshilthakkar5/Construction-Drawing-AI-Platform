@@ -31,6 +31,9 @@ normal way, a false one is a question someone has to answer:
                        drawings ("GRAB BARS, TA-02") and it is not (undefined_tags.py).
   door_not_on_plan     a door the door schedule lists that no floor plan tags, while
                        the plans tag the room's other doors (door_tags.py).
+  deferral_loop        two disciplines' notes each sending the reader to the other
+                       for one value ("SEE ARCH FOR LEDGE ELEVATIONS" / "CONCRETE
+                       LEDGE - SEE STRUCTURAL FOR ELEVATIONS", deferral_loops.py).
   illegible_schedule   a schedule pasted onto a sheet as a picture too coarse
                        to read (page_ocr.py measured it): its values cannot
                        be checked by anyone, so the question is a legible copy.
@@ -72,6 +75,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "undefined_tag",
                # door_tags.py: a scheduled door (105D-4) no floor plan tags
                "door_not_on_plan",
+               # deferral_loops.py: two disciplines' notes sending the reader to each other for one value
+               "deferral_loop",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -695,6 +700,7 @@ def _under_heading(heading: dict | None, body: dict | None) -> bool:
 _REFERENCE_WORDS = {"SEE", "REFER", "REF", "FOR", "PER", "TO", "IN", "ON", "FROM", "WITH"}
 # Words a title carries that name no element.
 _TITLE_FILLER = {"AND", "OF", "THE", "&", "/", "TYPICAL", "TYP", "TYP.", "SCHEDULE", "SCHEDULES"}
+_POINTER_BEFORE = re.compile(r"\b(?:SEE|REFER\s+TO|REF\.?|PER)\s*$")
 _SEE_AFTER = re.compile(r"^\W{0,3}(?:[A-Z]+\s+){0,3}(?:SEE|REFER|REF\.?)\b")
 # A mark followed by one of these is a product designation, not a drawn
 # element: "TYPE S-8 PAN HEAD STEEL SCREWS" is a screw, and was proposed as a
@@ -820,6 +826,8 @@ def schedule_titles(text: str) -> list[str]:
             continue
         if _SEE_AFTER.match(upper[m.end() : m.end() + 60]):
             continue
+        if _POINTER_BEFORE.search(upper[max(0, m.start() - 20) : m.start()]):
+            continue  # "ROLL UP GARAGE DOOR, SEE\nDOOR SCHEDULE": the pointer is on the line before
         titles.append(" ".join(words))
     return titles
 
@@ -866,6 +874,14 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
     sheet_keys = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     sheet_numbers = {p.sheet_number.upper() for p in pages if p.sheet_number}
     callout_ids = detail_ids(c.text for c in chunks)
+    # ...and beside one of THIS set's sheet numbers when they carry no dot: Ops writes
+    # detail E4 of A503 as "E4" over "A503", which read as equipment E4 missing from a schedule.
+    undotted = sorted((n for n in sheet_numbers if "." not in n), key=len, reverse=True)
+    if undotted:
+        # A second callout may sit between ("E3 C1 A503": two callouts over one sheet number).
+        beside = re.compile(rf"(?<![\w./-])([A-Z]\d{{1,2}})(?=(?:\s+[A-Z]\d{{1,2}})?\s*/?\s*"
+                            rf"(?:{'|'.join(map(re.escape, undotted))})(?![\w.]))")
+        callout_ids |= {m.group(1) for c in chunks for m in beside.finditer(c.text.upper())}
     # On the plan side and the schedule side alike: a grade listed in a
     # schedule's notes is not one of its rows either.
     catalogue = catalogue_ids(c.text for c in chunks)
@@ -1509,6 +1525,12 @@ def run_all(
         import door_tags
 
         found, said = door_tags.doors_not_on_plans(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("deferral_loop"):
+        import deferral_loops
+
+        found, said = deferral_loops.deferral_loops(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

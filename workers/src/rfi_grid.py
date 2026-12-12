@@ -546,6 +546,10 @@ def line_aliases(systems: list[GridSystem], pages: dict[str, Page]) -> dict[str,
     return out
 
 
+# Agreeing line pairs a finding needs before a disagreeing pair or two is read as a misread, not a second dispute.
+MIN_AGREE = 6
+
+
 def _merge_by_discipline(found: dict[str, dict], pages: dict[str, Page],
                          aliases: dict[str, set[frozenset[str]]] | None = None) -> tuple[list[dict], dict[str, dict]]:
     """One naming dispute between two disciplines is ONE RFI.
@@ -591,12 +595,18 @@ def _merge_by_discipline(found: dict[str, dict], pages: dict[str, Page],
             # A line with two names agrees with either of them: one sheet reads
             # the architect's 3.2 as structural 2.3, the next as 2.4, and both
             # are the same drawn line.
-            if any(not same(right, fwd.get(l, r), r) or not same(left, back.get(r, l), l) for l, r in oriented):
+            clash = [(l, r) for l, r in oriented if not same(right, fwd.get(l, r), r) or not same(left, back.get(r, l), l)]
+            # A pair or two that disagree among many that agree is a near-coincident secondary line read
+            # off by one (UT Law S0.302's "5 = 8.2" beside fourteen pairs the dispute already has): the
+            # same dispute, not a second RFI. Only the agreeing pairs join the mapping.
+            agree = len(oriented) - len(clash)
+            if clash and not (fwd and agree >= MIN_AGREE and len(clash) * 4 < len(oriented)):
                 singles[fp] = entry
                 continue
             for l, r in oriented:
-                fwd.setdefault(l, r)
-                back.setdefault(r, l)
+                if (l, r) not in clash:
+                    fwd.setdefault(l, r)
+                    back.setdefault(r, l)
             merged.append((fp, entry))
         # One fingerprint seen on three or more sheets is still the whole
         # dispute (the same renaming between A3.01 and S2.105 and S0.302):

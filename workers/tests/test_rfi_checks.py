@@ -624,6 +624,11 @@ def test_run_all_runs_every_check():
     pages.append(page("p8", "A-601"))
     chunks.append(chunk("ds", "p8", "DOOR SCHEDULE\n105D-1\n105D-2\n105D-3\n105D-4\n101A\n102A"))
     chunks.append(chunk("dp", "p7", "105D-1\n105D-2\n105D-3\n101A\n102A"))
+    # Two disciplines' notes sending the reader to each other for the ledge elevation.
+    pages.append(dataclasses_replace(page("p9", "S-201"), discipline="structural"))
+    pages.append(dataclasses_replace(page("p10", "A-401"), discipline="architectural"))
+    chunks.append(chunk("dl1", "p9", "SEE ARCH FOR LEDGE ELEVATIONS, TYP"))
+    chunks.append(chunk("dl2", "p10", "CONCRETE LEDGE - SEE STRUCTURAL FOR ELEVATIONS"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),
@@ -968,6 +973,14 @@ def test_a_mark_the_project_uses_as_a_detail_number_is_not_a_mark():
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. SECTION D4/A3.11"))[0] == []
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. A2.87 D4 TYP"))[0] == []
     assert rfi_checks.detail_ids(["D6/A3.11", "A2.87 D6", "D6 A2.91 ____", "F6.0 AT S2.01"]) == {"D6"}
+    # Ops numbers its sheets without a dot: "E3" and "C1" stacked over "A503" are details of A503.
+    pages, chunks = project("D4\nC1\nA-601\n3'-0\"")
+    assert unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_a_schedule_named_after_see_on_the_line_before_is_a_pointer():
+    assert rfi_checks.schedule_titles("ROLL UP GARAGE DOOR, SEE\nDOOR SCHEDULE") == []
+    assert rfi_checks.schedule_titles("NOTES\nDOOR SCHEDULE\nD1 HM") == ["DOOR SCHEDULE"]
 
 
 def test_a_mark_after_see_is_a_reference_not_a_use():

@@ -24,6 +24,7 @@ ITEM_FACT = {
     "tag_missing_length": "mark",
     "undefined_tag": "tag",
     "door_not_on_plan": "door",
+    "deferral_loop": "topic",
     "footing_size_conflict": "mark",
     "pier_above_grade_beam": "mark",
     "pilaster_width": "detail",

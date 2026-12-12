@@ -248,6 +248,7 @@ RFI_CHECK_LABELS = {
     "tag_missing_length": "Tag printed without its length",
     "undefined_tag": "Tag used but never named on the drawings",
     "door_not_on_plan": "Door in the schedule but not tagged on any plan",
+    "deferral_loop": "Two drawings each refer to the other for one value",
     "footing_size_conflict": "Footing detail sized differently from its schedule mark",
     "wall_without_section": "Foundation wall with no section cut through it",
     "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
@@ -283,7 +284,7 @@ RFI_SCOPE_TOPICS = [
         "categories": [],
         "elements": [],
         "pattern": "\\b(?:casework|millwork|cabinets?|countertops?)\\b",
-        "sheets": "\\b(?:INTERIOR ELEVATIONS?|CASEWORK|MILLWORK|FINISH PLANS?|FURNITURE (?:PLANS?|LAYOUTS?)|SIGNAGE)\\b",
+        "sheets": "\\b(?:INTERIOR ELEVATIONS?|FINISH (?:FLOOR )?PLANS?|FURNITURE (?:(?:&|AND) EQUIPMENT )?(?:PLANS?|LAYOUTS?)|SIGN (?:MESSAGE SCHEDULES?|LOCATION (?:PLANS?|ELEVATIONS?))|(?:CASEWORK|MILLWORK|SIGNAGE)(?:\\s*-)?\\s+(?:PLANS?|ELEVATIONS?|DETAILS?|SCHEDULES?)|(?:DETAILS?|ELEVATIONS?|PLANS?)(?:\\s*-)?\\s+(?:CASEWORK|MILLWORK|SIGNAGE))\\b",
     },
 ]
 
@@ -984,6 +985,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "tag_missing_length",
     "undefined_tag",
     "door_not_on_plan",
+    "deferral_loop",
     "footing_size_conflict",
     "wall_without_section",
     "wall_material_conflict",

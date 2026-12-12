@@ -1359,6 +1359,8 @@ export const RFI_CHECK_LABELS = {
   undefined_tag: "Tag used but never named on the drawings",
   // workers/src/door_tags.py: 105D-4 in the door schedule, tagged on no floor plan.
   door_not_on_plan: "Door in the schedule but not tagged on any plan",
+  // workers/src/deferral_loops.py: S200 "SEE ARCH FOR LEDGE ELEVATIONS", A400 "LEDGE - SEE STRUCTURAL FOR ELEVATIONS".
+  deferral_loop: "Two drawings each refer to the other for one value",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
@@ -2072,7 +2074,11 @@ export const RFI_SCOPE_TOPICS: RfiScopeTopic[] = [
     sheets:
       // Narrow on purpose: a finish schedule shares a sheet with the rated assembly matrix (slab fire ratings), and
       // interior details can carry a shower's slab recess. Only sheets that are wholly casework are matched.
-      "\\b(?:INTERIOR ELEVATIONS?|CASEWORK|MILLWORK|FINISH PLANS?|FURNITURE (?:PLANS?|LAYOUTS?)|SIGNAGE)\\b",
+      // CASEWORK / MILLWORK / SIGNAGE only beside a sheet noun: alone they are a keynote or legend item ("35 BUILDING SIGNAGE").
+      "\\b(?:INTERIOR ELEVATIONS?|FINISH (?:FLOOR )?PLANS?|FURNITURE (?:(?:&|AND) EQUIPMENT )?(?:PLANS?|LAYOUTS?)" +
+      "|SIGN (?:MESSAGE SCHEDULES?|LOCATION (?:PLANS?|ELEVATIONS?))" +
+      "|(?:CASEWORK|MILLWORK|SIGNAGE)(?:\\s*-)?\\s+(?:PLANS?|ELEVATIONS?|DETAILS?|SCHEDULES?)" +
+      "|(?:DETAILS?|ELEVATIONS?|PLANS?)(?:\\s*-)?\\s+(?:CASEWORK|MILLWORK|SIGNAGE))\\b",
   },
 ];
 
@@ -3162,6 +3168,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "tag_missing_length",
   "undefined_tag",
   "door_not_on_plan",
+  "deferral_loop",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",

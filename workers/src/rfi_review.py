@@ -851,7 +851,7 @@ _TRUST_RULES = (
 # project, filtered to the review's sheets; element_marks / column_schedule on
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
-                    "undefined_tag", "door_not_on_plan")
+                    "undefined_tag", "door_not_on_plan", "deferral_loop")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
@@ -869,6 +869,7 @@ CODE_CHECK_WORDS = {
     "tag_value_conflict": "one equipment tag with two ratings",
     "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
     "door_not_on_plan": "a door in the door schedule that no floor plan tags",
+    "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",
@@ -1185,8 +1186,9 @@ _POINTER = re.compile(r"\b(?:SEE|REFER|REF\.?|PER|ON\s+SHEET)\b", re.I)
 _SHEET_NO = re.compile(r"\b[A-Z]{1,3}-?\d+(?:\.\d+)+[A-Z]?\b")
 
 
-def title_runs(text: str | None) -> list[str]:
-    """Runs of one to three consecutive short lines, joined: the shapes a printed sheet title takes. Pure."""
+def title_runs(text: str | None) -> list[tuple[str, str]]:
+    """Runs of one to three consecutive short lines, joined: the shapes a printed sheet title takes,
+    each with the line printed just before it. Pure."""
     lines = [ln.strip() for ln in (text or "").splitlines()]
     runs = []
     for i in range(len(lines)):
@@ -1196,8 +1198,26 @@ def title_runs(text: str | None) -> list[str]:
                 break
             run = " ".join(part)
             if not _POINTER.search(run) and not _SHEET_NO.search(run):
-                runs.append(run)
+                runs.append((run, lines[i - 1] if i else ""))
     return runs
+
+
+_KNOWN_TITLE = re.compile(r"\b(?:PLANS?|SCHEDULES?|ABBREVIATIONS?|SYMBOLS?|LEGENDS?|INDEX|COVER)\b", re.I)
+_REFERS = re.compile(r"(?:\bRE:|\b(?:ON|TO|SEE|PER|IN)\b)\s*$", re.I)
+
+
+def _printed_title(run: str, pattern: str, before: str = "") -> bool:
+    """A printed run is a sheet TITLE of the topic when it ENDS with it ("DKB JWH INTERIOR ELEVATIONS",
+    "INTERIOR ELEVATIONS &"), not after a pointer ("RE: INTERIOR ELEVATIONS", "INDICATED ON FINISH PLAN"),
+    and names no other plan: "INTERIOR ELEVATION FOR GLAZING TYPES" is a view on an exterior
+    elevation sheet, "ENLARGED PLANS & INTERIOR ELEVATIONS" a plan sheet (Warner Park A400, A800). Pure."""
+    m = re.search(f"(?:{pattern})(?:\\s*(?:&|AND)(?:\\s*DETAILS?)?)?(?:\\s*-[^-]{{0,25}})?$", run, re.I)  # "… - LEVEL 1" may follow
+    if not m:
+        return False
+    head = run[:m.start()]
+    if _REFERS.search(before) or re.search(r"(?:&|\bAND)\s*$", before):  # the run continues the line before
+        head = f"{before} {head}"
+    return not _REFERS.search(head) and not re.search(r"\bPLANS?\b", head, re.I)
 
 
 def sheets_out_of_scope(rows, out_of_scope) -> dict[tuple[str, int], str]:
@@ -1209,8 +1229,12 @@ def sheets_out_of_scope(rows, out_of_scope) -> dict[tuple[str, int], str]:
     for row in rows:
         doc, page, title = row[0], row[1], row[2]
         text = row[3] if len(row) > 3 else None
-        printed = [] if text and sheet_info_index(text) else title_runs(text)
-        hit = next((t for t in topics for c in [title or "", *printed] if c and re.search(t["sheets"], c, re.I)), None)
+        # A stored title that already names the sheet's kind ("ARCHITECTURAL SITE PLAN", "UNIT PLAN & ELEV.")
+        # is the title: words printed elsewhere on it (a "SIGNAGE" note) do not override it.
+        trusted = bool(title and _KNOWN_TITLE.search(title))
+        printed = [] if trusted or (text and sheet_info_index(text)) else title_runs(text)
+        hit = next((t for t in topics if title and re.search(t["sheets"], title, re.I)), None) or next(
+            (t for t in topics for c, before in printed if _printed_title(c, t["sheets"], before)), None)
         if hit:
             out[(doc, page)] = hit["label"]
     return out
