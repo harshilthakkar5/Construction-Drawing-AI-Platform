@@ -1251,6 +1251,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import tag_lengths
         import footing_sizes
         import section_cuts
+        import wall_materials
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1267,6 +1268,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("deferred_at_grid", deferred_at_grid, "details for grid crossings that say SEE PLAN where the plan gives nothing"),
             ("footing_size_conflict", footing_sizes, "footing details sized differently from the schedule mark the plan gives them"),
             ("wall_without_section", section_cuts, "foundation walls with no section cut through them"),
+            ("wall_material_conflict", wall_materials, "CMU and concrete wall sections cut through walls drawn alike"),
         ):
             if check_type not in ran:
                 continue

@@ -250,6 +250,7 @@ RFI_CHECK_LABELS = {
     "door_not_on_plan": "Door in the schedule but not tagged on any plan",
     "footing_size_conflict": "Footing detail sized differently from its schedule mark",
     "wall_without_section": "Foundation wall with no section cut through it",
+    "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "pilaster_width": "Pilaster drawn a different width from its detail",
@@ -879,6 +880,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "schedule_plan_loop",
         "footing_size_conflict",
         "wall_without_section",
+        "wall_material_conflict",
     ],
     "F04": [
         "unmarked_element",
@@ -984,6 +986,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "door_not_on_plan",
     "footing_size_conflict",
     "wall_without_section",
+    "wall_material_conflict",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

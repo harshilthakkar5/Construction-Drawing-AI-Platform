@@ -2761,6 +2761,15 @@ false one is a question someone has to answer:
     EXISTING label beside it, or at the end of that label's leader line, is skipped. Low confidence. Over every local
     set it fires only on S200: Q35, Q36 and two more uncut runs (the W24 wall at the top, a short W30 return). Linked
     to F02. Not read: 9782's foundation plans, whose titles are not in the text layer.
+  * `wall_material_conflict` (`workers/src/wall_materials.py`, PDF) — a foundation plan cuts a CMU-wall section and a
+    concrete-wall section through walls it draws ALIKE. Warner Park (9502) bidder Q26/Q27: S200 cuts 7/S800 "TYP REINF'D
+    CMU WALL" through the W28 wall, drawn like the W30 wall 1/S800 "CONCRETE FROST WALL" cuts (concrete up to the floor,
+    CMU above, was the answer). A section's material is its title in the project map (ends in WALL, names one of
+    CMU/masonry or concrete); the wall it cuts is the nearest `section_cuts.read_runs` run within 8 ft; thickness is
+    measured LINE CENTRE to line centre on the render (a hatched wall measures thin, so never matches a plain one; line
+    weight does not move it). Same within 2". S200 reads both walls 16", which its own 1'-4" dimensions print. Low
+    confidence, linked to F02, `every=` in a review. Over every local set (8 projects) only S200 cuts walls with both
+    materials, and it fires once there.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

@@ -174,13 +174,20 @@ def uncut(runs: list[Seg], symbols: list[tuple[float, float]], ppf: float) -> tu
     return missing, len(long_runs)
 
 
-def read_runs(page, ppf: float) -> list[Seg]:
+def render(page):
+    """The page in grey at ZOOM, as a numpy array (display space)."""
+    import numpy as np
+
+    pix = page.get_pixmap(matrix=fitz.Matrix(ZOOM, ZOOM), colorspace=fitz.csGRAY)
+    return np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w)
+
+
+def read_runs(page, ppf: float, img=None) -> list[Seg]:
     """The page's wall runs, in DISPLAY space (the rendered picture's)."""
     import cv2
     import numpy as np
 
-    pix = page.get_pixmap(matrix=fitz.Matrix(ZOOM, ZOOM), colorspace=fitz.csGRAY)
-    img = np.frombuffer(pix.samples, np.uint8).reshape(pix.h, pix.w)
+    img = render(page) if img is None else img
     dark = (img < 128).astype(np.uint8) * 255
     piece = int(MIN_PIECE_FT * ppf * ZOOM)
     found = cv2.HoughLinesP(dark, 1, np.pi / 720, threshold=int(piece * 0.8), minLineLength=piece, maxLineGap=1)
