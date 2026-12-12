@@ -2630,7 +2630,10 @@ false one is a question someone has to answer:
     must stand alone: without that lookbehind `ASTM A36/A572` is detail 36 on sheet A572.
     A STACKED callout counts too ("1" on one line, "S8.13" on the next — Madison 9358's bidder RFI,
     Add. 2 Q7), never on the index page, and only when the sheet is written with the mark (dot or
-    hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). In a set
+    hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). A sheet named
+    on a line with "DWGS/DRAWINGS DATED" belongs to an older set (Parks S001 "TAKEN FROM S301 ANGUS YOUNG DWGS
+    DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
+    MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
     writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
     S174 SMOKE"). Over every set here it adds S8.13 only.
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
@@ -2705,7 +2708,8 @@ false one is a question someone has to answer:
     allowance"; a dot between digits is a decimal, never the sentence's end). Both are counted in the scan's notes.
     A COLOUR left open ("COLOR TBD", "CUSTOM COLOR - TBD") is picked from samples and counted the same way
     (Denver's nine), and TBC/TBD the set defines as a name ("BONDING CONDUCTOR (TBC)") is never a marker.
-    Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
+    "TBD" over "TO BE DETERMINED" on two lines is an abbreviation list (Parks/Ops A001); "COLOR SELECTIONS TO
+    BE CONFIRMED" is a colour (8027 E300). Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
     quote after it (A-764 quoted a Braille line). A table is named by a line saying SCHEDULE/LEGEND/TABLE
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a

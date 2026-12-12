@@ -443,6 +443,20 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
     return listed if found else None
 
 
+# Parks S001: "LOADS (TAKEN FROM S301 ANGUS YOUNG DWGS DATED 7/19/2013)" — a sheet
+# of an older set by another firm, not one this set should contain.
+_DATED_SET = re.compile(r"\b(?:DWGS?|DRAWINGS?)\s+DATED\b")
+# A symbols legend shows a sample callout beside its label (8027 A001:
+# "DETAIL REFERENCE" / "MATCH LINE" / "A1 / A112"); the sheet is an example.
+_LEGEND_LABEL = re.compile(
+    r"(?m)^[ \t]*(?:(?:DETAIL|SECTION|ELEVATION)\s+(?:REFERENCE|TAG|CALLOUT|SYMBOL|INDICATOR|MARKER)S?|MATCH\s*LINE)[ \t:]*$"
+)
+
+
+def _line_at(text: str, start: int, end: int) -> str:
+    return text[text.rfind("\n", 0, start) + 1 : (text.find("\n", end) + 1 or len(text) + 1) - 1]
+
+
 def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     """A sheet the drawings point at that is not in the ISSUED set.
 
@@ -497,6 +511,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     hits: dict[str, list[dict]] = {}
     raw_form: dict[str, str] = {}
     off_pattern: set[str] = set()
+    older_set: set[str] = set()
+    examples = 0
 
     ocr_only = 0
     for chunk in chunks:
@@ -542,12 +558,28 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             # classifier; its title block text would still carry it.
             if ref in title_block_text:
                 continue
+            # One mention as a sheet of an older dated set speaks for every mention.
+            if _DATED_SET.search(_line_at(chunk.text, start, end).upper()):
+                older_set.add(ref)
+                continue
+            if _LEGEND_LABEL.search(chunk.text[max(0, start - 60) : end + 60].upper()):
+                examples += 1
+                continue
             quote = _quote(chunk.text, start, end)
             items = hits.setdefault(ref, [])
             if len(items) < MAX_EVIDENCE:
                 items.append(_evidence(page, chunk, quote, term=token))
             raw_form.setdefault(ref, token)
 
+    for ref in older_set:
+        hits.pop(ref, None)
+    if older_set:
+        notes.append(
+            f"Sheet-reference check: {len(older_set)} sheet(s) named as part of older dated drawings "
+            f"({', '.join(sorted(older_set)[:12])}) are not expected in this set and were left out."
+        )
+    if examples:
+        notes.append(f"Sheet-reference check: {examples} sample callout(s) in a symbols legend were left out.")
     index = sheet_index(pages, chunks)
     not_uploaded = sorted(ref for ref in hits if index is None or ref in index)
     if not_uploaded:
@@ -1162,11 +1194,15 @@ _RULE_GIVEN = re.compile(
 )
 # A colour left open is picked by the architect from submitted samples
 # ("COLOR TBD" on Denver's materials legends and signage, nine of them).
-_COLOR_BEFORE = re.compile(r"\bCOLOU?RS?\s*[:=-]?\s*$")
+# 8027 E300: "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT".
+_COLOR_BEFORE = re.compile(r"\bCOLOU?RS?(?:\s+(?:SELECTIONS?|CHOICES?|SAMPLES?))?\s*[:=-]?\s*$")
 # "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC)": the letters are a name the
 # set defines, and every TBC in it means that conductor (Bartillon E-sheets).
 _DEFINED = re.compile(r"((?:[A-Z]+\s+){2,5})\((T\.?B\.?[CD]\.?)\)")
 _RANK = {"high": 0, "medium": 1, "low": 2}
+# An abbreviation list prints the letters and their meaning on two lines
+# (Parks A001: "TBD" over "TO BE DETERMINED"); both halves are the definition.
+_ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
 
 
 def defined_acronyms(texts) -> set[str]:
@@ -1211,10 +1247,13 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
         if page is None:
             continue
         upper = _upper(chunk.text)
+        defined = [m.span() for m in _ABBREV_PAIR.finditer(upper)]
         for start, end, confidence, meaning in open_items(chunk.text):
             if upper[start:end].replace(".", "") in acronyms:
                 continue
-            if _COLOR_BEFORE.search(upper[max(0, start - 15) : start]):
+            if any(a <= start and end <= b for a, b in defined):
+                continue
+            if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
                 handed_off += 1
                 continue
             if _OTHER_PARTY.search(_sentence(chunk.text, start, end).upper()):

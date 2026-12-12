@@ -172,6 +172,21 @@ def test_a_whole_missing_discipline_is_low_not_high():
     assert [f.confidence for f in findings] == ["low"]
 
 
+def test_a_sheet_of_older_dated_drawings_is_not_missing_anywhere_it_is_named():
+    chunks = [chunk("c1", "p1", "LOADS FROM SMITH DRAWINGS DATED 07/19/2016 PER NOTE ON S-501."),
+              chunk("c2", "p2", "WIND LOADS PER S-501"), index()]
+    findings, notes = dangling_references(SET, chunks)
+    assert findings == [] and any("older dated drawings" in n for n in notes)
+    # A real reference to a missing sheet is still raised.
+    assert dangling_references(SET, [chunk("c1", "p1", "SEE 5/S-501"), index()])[0]
+
+
+def test_a_sample_callout_in_a_symbols_legend_is_not_a_reference():
+    legend = chunk("c1", "p1", "DOOR IDENTIFICATION\nDETAIL REFERENCE\nMATCH LINE\nA1 / S-501\nSIM")
+    findings, notes = dangling_references(SET, [legend, index()])
+    assert findings == [] and any("symbols legend" in n for n in notes)
+
+
 def test_unread_pages_downgrade_high_to_medium_and_say_why():
     pages = SET + [page("p4", None)]
     findings, notes = dangling_references(pages, [chunk("c1", "p1", "SEE 5/S-501"), index()])
@@ -1090,10 +1105,16 @@ def test_a_type_label_with_a_value_per_room_is_not_a_conflict():
     assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
 
 
-@pytest.mark.parametrize("text", ["8'-0\" HIGH, COLOR TBD", "CUSTOM COLOR - TBD", "COLOR: TBD"])
+@pytest.mark.parametrize("text", ["8'-0\" HIGH, COLOR TBD", "CUSTOM COLOR - TBD", "COLOR: TBD",
+                                  "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT."])
 def test_a_colour_left_open_is_picked_from_samples(text):
     findings, notes = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])
     assert findings == [] and any("colour chosen from samples" in n for n in notes)
+
+
+def test_an_abbreviation_list_split_over_two_lines_is_not_an_open_item():
+    text = "DWL\nDOWEL\nTBD\nTO BE DETERMINED\nTHK\nTHICK\nSLAB EDGE TBD"
+    assert [f.facts["note"] for f in open_item_notes([page("p1", "A-001")], [chunk("c1", "p1", text)])[0]] == ["SLAB EDGE TBD"]
 
 
 def test_tbc_the_set_defines_as_a_name_is_not_an_open_item():
