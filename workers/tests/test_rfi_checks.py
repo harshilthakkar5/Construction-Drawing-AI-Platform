@@ -275,6 +275,15 @@ def test_one_missing_sheet_referenced_everywhere_is_one_finding():
     assert len(findings[0].evidence) == rfi_checks.MAX_EVIDENCE
 
 
+
+def test_a_missing_sheet_shows_every_sheet_pointing_at_it_before_repeats():
+    # 9358: three callouts on S1.2B crowded S1.2A, the sheet a bidder asked about, out of the evidence.
+    pages = [page(f"p{i}", f"S-10{i}") for i in range(1, 6)]
+    chunks = [chunk(f"c1{k}", "p1", "SEE 5/S-501") for k in range(4)]
+    chunks += [chunk(f"c{i}", f"p{i}", "SEE 5/S-501") for i in range(2, 6)] + [index()]
+    findings, _ = dangling_references(pages, chunks)
+    assert sorted(e["sheetNumber"] for e in findings[0].evidence) == ["S-101", "S-102", "S-103", "S-104", "S-105"]
+
 # --- marks missing from their schedule -----------------------------------------
 
 

@@ -277,6 +277,19 @@ def _evidence(page: Page, chunk: Chunk, quote: str, role: str = "finding",
     return item
 
 
+def _one_per_page_first(evidence: list[dict]) -> list[dict]:
+    """Up to MAX_EVIDENCE pieces, every page once before any page twice. Pure.
+    9358's S8.13 is called out on five sheets; in reading order three pieces were
+    S1.2B's and S1.2A, the sheet a bidder asked about, was left out."""
+    seen: set = set()
+    first, more = [], []
+    for e in evidence:
+        key = (e.get("documentId"), e.get("pageNumber"))
+        (more if key in seen else first).append(e)
+        seen.add(key)
+    return (first + more)[:MAX_EVIDENCE]
+
+
 def _where(evidence: list[dict]) -> str:
     """ "S-201 and S-202" — the places a finding was seen, for a template."""
     labels: list[str] = []
@@ -566,9 +579,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
                 examples += 1
                 continue
             quote = _quote(chunk.text, start, end)
-            items = hits.setdefault(ref, [])
-            if len(items) < MAX_EVIDENCE:
-                items.append(_evidence(page, chunk, quote, term=token))
+            hits.setdefault(ref, []).append(_evidence(page, chunk, quote, term=token))
             raw_form.setdefault(ref, token)
 
     for ref in older_set:
@@ -601,7 +612,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         hits.pop(ref)
 
     findings: list[Finding] = []
-    for ref, evidence in sorted(hits.items()):
+    for ref, seen in sorted(hits.items()):
+        evidence = _one_per_page_first(seen)
         token = raw_form[ref]
         prefix = signature(ref)[0]
         discipline = PREFIX_TO_DISCIPLINE[prefix].replace("_", " ")
