@@ -81,7 +81,8 @@ import review_aids
 import storage
 import usage as usage_ledger
 from callouts import detail_ref, display_words, section_callouts  # noqa: F401 (used here and by tests)
-from generated import RFI_QUESTION_CODE_CHECKS, RFI_REVIEW_CHECKS, RFI_REVIEW_DEPTHS, RFI_SCOPE_TOPICS, review_evidence_key
+from generated import (RFI_DEFAULT_OUT_OF_SCOPE, RFI_QUESTION_CODE_CHECKS, RFI_REVIEW_CHECKS, RFI_REVIEW_DEPTHS,
+                       RFI_SCOPE_TOPICS, review_evidence_key)
 
 log = logutil.get("rfi_review")
 
@@ -602,6 +603,40 @@ def grid_strip_regions(page, limit: int) -> list[fitz.Rect]:
     return [fitz.Rect(win * page.derotation_matrix).normalize() for *_, win in windows[:limit]]
 
 
+def unpointed_detail_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str]]:
+    """(reviewed page, hint) for the titled details on a reviewed sheet that no
+    symbol in the set points to (detail_map.unpointed_hint). Only when every
+    live page of the project is already in the project map — a sheet not read
+    yet may hold the symbol, and reading the whole set here took a review's
+    preparation to 22 minutes once. A hint never decides anything."""
+    import detail_map
+
+    reviewed = [p for p in scope.get("pages", []) if p.get("pageId") and p.get("sheetNumber")]
+    if not reviewed:
+        return []
+    with db.connect() as conn:
+        rows = conn.execute(
+            'SELECT p.id, p."documentId", p."pageNumber" FROM pages p JOIN documents d ON d.id = p."documentId" '
+            'WHERE d."projectId" = %s AND d."supersededAt" IS NULL', (project_id,)).fetchall()
+    every = [rfi_checks.Page(id=i, document_id=d, page_number=n, combined_page_number=None, sheet_number=None)
+             for i, d, n in rows]
+    mine = [rfi_checks.Page(id=p["pageId"], document_id=p["documentId"], page_number=p["pageNumber"],
+                            combined_page_number=p.get("combinedPageNumber"), sheet_number=p["sheetNumber"])
+            for p in reviewed]
+    entries = detail_map.ensure(every, open_page, read=False) | detail_map.ensure(mine, open_page)
+    if len(entries) < len(every):
+        log.info("rfi review: %d of %d pages not in the project map yet; no unpointed-detail hint",
+                 len(every) - len(entries), len(every))
+        return []
+    out = []
+    for p in reviewed:
+        hint = detail_map.unpointed_hint(p["sheetNumber"], entries.get((p["documentId"], p["pageNumber"])) or {},
+                                         entries.values())
+        if hint:
+            out.append((p, hint))
+    return out
+
+
 def details_cut(scope: dict, open_page) -> dict[str, set[str]]:
     """Sheet -> the detail numbers the review's own pages call out on it, read
     from the project map (detail_map, saved per page; a page not yet mapped is
@@ -815,20 +850,26 @@ _TRUST_RULES = (
 # Code checks a review can run on its own pages (rfi_checks text checks over the
 # project, filtered to the review's sheets; element_marks / column_schedule on
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
-TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level")
+TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
+                    "undefined_tag", "door_not_on_plan", "deferral_loop")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
 # the one to four sheets a review picked.
 SET_CODE_CHECKS = ("missing_plan_level",)
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
-                   "schedule_plan_loop")
+                   "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
+                   "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
+                   "wall_without_section", "wall_material_conflict")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
     "unscheduled_mark": "a mark with no row in its schedule",
     "open_item_note": "a note left open (TBD / to be confirmed)",
     "tag_value_conflict": "one equipment tag with two ratings",
+    "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
+    "door_not_on_plan": "a door in the door schedule that no floor plan tags",
+    "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",
@@ -836,6 +877,15 @@ CODE_CHECK_WORDS = {
     "untagged_pile_cap": "a pile cap drawn with no tag or size",
     "missing_detail": "a detail referred to that its sheet does not have",
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
+    "tag_missing_length": "one copy of a tag printed without the length its other copies give",
+    "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
+    "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
+    "wall_material_conflict": "a CMU-wall section cut through walls the plan draws like the walls a concrete-wall section cuts",
+    "pier_off_grid": "a round pier or column drawn a little off its grid line with no dimension",
+    "pier_above_grade_beam": "a pier top above the bottom of the grade beam it carries",
+    "pilaster_width": "a pilaster drawn on the plan a different width from the detail its symbol points to",
+    "detail_location": "a detail titled for a grid location the plan pointing at it does not have",
+    "deferred_at_grid": "a detail drawn for grid crossings that says SEE PLAN where the plan prints no dimension",
 }
 
 
@@ -982,13 +1032,29 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import element_marks
     import pier_caps
     import schedule_loops
+    import pier_geometry
+    import pilaster_width
+    import deferred_at_grid
+    import detail_location
+    import tag_lengths
+    import footing_sizes
+    import section_cuts
+    import wall_materials
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
-                               ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops)):
+                               ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
+                               ("tag_missing_length", tag_lengths), ("pier_off_grid", pier_geometry.OFF_GRID),
+                               ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM),
+                               ("pilaster_width", pilaster_width), ("detail_location", detail_location),
+                               ("deferred_at_grid", deferred_at_grid), ("footing_size_conflict", footing_sizes),
+                               ("wall_without_section", section_cuts),
+                               ("wall_material_conflict", wall_materials)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
-                extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops) else {}
+                extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
+                                                           detail_location, deferred_at_grid, footing_sizes,
+                                                           wall_materials) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
                 findings += found
@@ -1120,8 +1186,9 @@ _POINTER = re.compile(r"\b(?:SEE|REFER|REF\.?|PER|ON\s+SHEET)\b", re.I)
 _SHEET_NO = re.compile(r"\b[A-Z]{1,3}-?\d+(?:\.\d+)+[A-Z]?\b")
 
 
-def title_runs(text: str | None) -> list[str]:
-    """Runs of one to three consecutive short lines, joined: the shapes a printed sheet title takes. Pure."""
+def title_runs(text: str | None) -> list[tuple[str, str]]:
+    """Runs of one to three consecutive short lines, joined: the shapes a printed sheet title takes,
+    each with the line printed just before it. Pure."""
     lines = [ln.strip() for ln in (text or "").splitlines()]
     runs = []
     for i in range(len(lines)):
@@ -1131,8 +1198,26 @@ def title_runs(text: str | None) -> list[str]:
                 break
             run = " ".join(part)
             if not _POINTER.search(run) and not _SHEET_NO.search(run):
-                runs.append(run)
+                runs.append((run, lines[i - 1] if i else ""))
     return runs
+
+
+_KNOWN_TITLE = re.compile(r"\b(?:PLANS?|SCHEDULES?|ABBREVIATIONS?|SYMBOLS?|LEGENDS?|INDEX|COVER)\b", re.I)
+_REFERS = re.compile(r"(?:\bRE:|\b(?:ON|TO|SEE|PER|IN)\b)\s*$", re.I)
+
+
+def _printed_title(run: str, pattern: str, before: str = "") -> bool:
+    """A printed run is a sheet TITLE of the topic when it ENDS with it ("DKB JWH INTERIOR ELEVATIONS",
+    "INTERIOR ELEVATIONS &"), not after a pointer ("RE: INTERIOR ELEVATIONS", "INDICATED ON FINISH PLAN"),
+    and names no other plan: "INTERIOR ELEVATION FOR GLAZING TYPES" is a view on an exterior
+    elevation sheet, "ENLARGED PLANS & INTERIOR ELEVATIONS" a plan sheet (Warner Park A400, A800). Pure."""
+    m = re.search(f"(?:{pattern})(?:\\s*(?:&|AND)(?:\\s*DETAILS?)?)?(?:\\s*-[^-]{{0,25}})?$", run, re.I)  # "… - LEVEL 1" may follow
+    if not m:
+        return False
+    head = run[:m.start()]
+    if _REFERS.search(before) or re.search(r"(?:&|\bAND)\s*$", before):  # the run continues the line before
+        head = f"{before} {head}"
+    return not _REFERS.search(head) and not re.search(r"\bPLANS?\b", head, re.I)
 
 
 def sheets_out_of_scope(rows, out_of_scope) -> dict[tuple[str, int], str]:
@@ -1144,8 +1229,12 @@ def sheets_out_of_scope(rows, out_of_scope) -> dict[tuple[str, int], str]:
     for row in rows:
         doc, page, title = row[0], row[1], row[2]
         text = row[3] if len(row) > 3 else None
-        printed = [] if text and sheet_info_index(text) else title_runs(text)
-        hit = next((t for t in topics for c in [title or "", *printed] if c and re.search(t["sheets"], c, re.I)), None)
+        # A stored title that already names the sheet's kind ("ARCHITECTURAL SITE PLAN", "UNIT PLAN & ELEV.")
+        # is the title: words printed elsewhere on it (a "SIGNAGE" note) do not override it.
+        trusted = bool(title and _KNOWN_TITLE.search(title))
+        printed = [] if trusted or (text and sheet_info_index(text)) else title_runs(text)
+        hit = next((t for t in topics if title and re.search(t["sheets"], title, re.I)), None) or next(
+            (t for t in topics for c, before in printed if _printed_title(c, t["sheets"], before)), None)
         if hit:
             out[(doc, page)] = hit["label"]
     return out
@@ -1172,6 +1261,20 @@ def out_of_scope_pages(project_id: str, out_of_scope) -> dict[tuple[str, int], s
         log.warning("could not read sheet titles for the project scope", exc_info=True)
         return {}
     return sheets_out_of_scope(rows, out_of_scope)
+
+
+def project_out_of_scope(project_id: str) -> list[str]:
+    """Settings → Project scope as saved (projects.rfiSettings), over the defaults like the API's
+    rfiSettingsOf. A review carries it in its planned scope; the scan reads it here."""
+    try:
+        with db.connect() as conn:
+            row = conn.execute('SELECT "rfiSettings"->\'scope\'->\'outOfScope\' FROM projects WHERE id = %s',
+                               (project_id,)).fetchone()
+    except Exception:  # noqa: BLE001 — unreadable settings: the defaults, as the API would show them
+        log.warning("could not read the project scope; using the defaults", exc_info=True)
+        row = None
+    saved = row[0] if row else None
+    return list(saved) if isinstance(saved, list) else list(RFI_DEFAULT_OUT_OF_SCOPE)
 
 
 def without_out_of_scope_sheets(findings: list, oos_pages: dict) -> tuple[list, int]:
@@ -1217,6 +1320,10 @@ def reasoning_system(check_ids: list[str], catalogue: dict | None = None, out_of
         "points to is seen giving that value for THIS element at THIS location. If no observation shows "
         "that, propose the problem with disposition `needs_evidence` and the referenced sheet or words in "
         "`searchFor`; never treat the reference itself as the answer.\n"
+        "A detail NO SYMBOL POINTS TO (an app-measured note says no detail or section symbol in the set "
+        "points to it): when that detail is about this element, the problem is WHERE it applies — kind "
+        "`missing`, the issue naming the detail and that no plan calls it out. Not its sizes, embedment or "
+        "other values: those are a separate problem only if the detail itself leaves them out.\n"
         "Disposition: `rfi` when the given evidence is enough to ask; `needs_evidence` when another "
         "drawing in the project could settle it (a schedule, a detail, a referenced sheet) — then put in "
         "`searchFor` the words or sheet number to look for, and the server will search the project and "
@@ -1265,6 +1372,8 @@ def verification_system(out_of_scope=()) -> str:
         "- priority: low | normal | high | critical; confidence: high | medium | low.\n"
         "Use only identifiers, numbers and sheet names that appear in the cited evidence or the "
         "problem as given. Ask; do not propose an answer or a design.\n"
+        "When the problem is that no symbol points to a detail, the question asks where that detail "
+        "applies (which plans, grids or locations) — \"Where does detail 4/S5.02 apply? No plan calls it out.\"\n"
         "Every rejection names its `basis`: not_visible | different_condition | answered_elsewhere | other. "
         "answered_elsewhere means another drawing gives the missing value. Then `answeredBy` MUST list the "
         "evidence id shown to you that gives it; if the drawing that would give it is not among the evidence "
@@ -2771,6 +2880,67 @@ def off_floor(candidate: dict, decision: dict, evidence: dict[str, Evidence], fl
     return dict(candidate, evidenceIds=kept), None
 
 
+_FEET_INCHES_BARE = re.compile(r"(?<![\d./])(\d+)\s*'\s*-\s*(\d+)(?:\s+(\d+)/(\d+))?(?![\d/\"])")
+
+
+def unprinted_lengths(candidate: dict, decision: dict, evidence: dict[str, Evidence], printed: dict,
+                      drawn: set) -> str | None:
+    """Why a kept CONFLICT quotes a length none of its sheets print, or None. Pure.
+    A conflict is two printed values that differ, so each length its wording
+    states must be printed somewhere it cites. Denver PD: a review read A-101's
+    whole-sheet picture as "26'-0\"" for the 5-4 bay and raised it against
+    S-101A's 26'-6\" — A-101's own text prints 26'-6\" and never 26'-0\".
+    Only applied when every cited sheet has words of its own (`printed`: text
+    layer + OCR lines per page); a sheet drawn as lines can only be read off its
+    picture, and there the rule says nothing."""
+    if candidate["kind"] not in ("conflict", "inconsistency"):
+        return None
+    cited = [ev for e in candidate["evidenceIds"] if (ev := evidence.get(e)) and ev.kind not in WEAK_KINDS]
+    texts = [printed.get((ev.document_id, ev.page_number)) for ev in cited]
+    if not cited or not all(texts) or any(ev.sheet_number in drawn for ev in cited):
+        return None
+    words = "\n".join(texts)
+    have = {round(v, 3) for _, _, v in _dimensions(words)}
+    # Printed without the inch mark too: Victaulic's OCR lines give 26'-6 as often as 26'-6".
+    have |= {round(int(ft) * 12 + int(i) + (int(n) / int(d) if n and int(d) else 0), 3)
+             for ft, i, n, d in _FEET_INCHES_BARE.findall(words.translate(_QUOTES))}
+    wording = f"{decision.get('subject') or ''}\n{decision.get('question') or ''}"
+    missing: list[str] = []
+    for a, b, v in _dimensions(wording):
+        quoted = wording[a:b].strip()
+        if round(v, 3) in have or quoted in missing:
+            continue
+        # An inch value (8") may be printed as a bare number on a dimension line: then it is not ruled out.
+        bare = re.escape(quoted.translate(_QUOTES).rstrip('"').strip())
+        if v < 12 and re.search(r"(?<![\d./])" + bare + r"(?![\d/])", words):
+            continue
+        missing.append(quoted)
+    if not missing:
+        return None
+    sheets = ", ".join(sorted({ev.sheet_number or ev.where for ev in cited}))
+    return (f"it quotes {', '.join(missing)}, which none of its sheets ({sheets}) prints in its own text: "
+            "a value read off a picture against the sheet's own words")
+
+
+def page_words(keys: set) -> dict:
+    """(documentId, pageNumber) → the page's own words (text layer + OCR lines), read
+    once. A read failure returns nothing, and then no finding is changed by it."""
+    if not keys:
+        return {}
+    try:
+        with db.connect() as conn:
+            rows = conn.execute(
+                'SELECT g."documentId", g."pageNumber", string_agg(c.text, E\'\\n\') FROM pages g '
+                'JOIN chunks c ON c."pageId" = g.id AND c.kind = \'text\' '
+                'WHERE g."documentId" = ANY(%s) GROUP BY 1, 2',
+                (sorted({k[0] for k in keys}),),
+            ).fetchall()
+    except Exception as exc:  # noqa: BLE001 — a wording rule must never fail a review
+        log.warning("rfi review: could not read the pages' words (%s); conflicts are not checked against them", exc)
+        return {}
+    return {(d, n): t for d, n, t in rows if (d, n) in keys}
+
+
 def page_floors(keys: set) -> dict:
     """(documentId, pageNumber) → (floors drawn, sheet kind), read once. A read
     failure returns nothing, and then no finding is changed by floor."""
@@ -2790,16 +2960,7 @@ def page_floors(keys: set) -> dict:
     return floors_of_rows(rows, keys)
 
 
-_FOUNDATION_TITLE = re.compile(r"\b(FOUNDATION|PIERS?|PILES?|PILE\s+CAPS?|FOOTINGS?|GRADE\s+BEAMS?)\b", re.I)
-
-
-def _floor_rank(level: str) -> float | None:
-    """Height order of a floor name: LEVEL B2 < LEVEL B1 < LEVEL 1 < LEVEL 2. None for a named floor
-    whose place is not certain (GROUND, MEZZANINE, ROOF)."""
-    m = re.fullmatch(r"LEVEL\s+(B?)(\d+)", level.strip().upper())
-    if not m:
-        return None
-    return -int(m.group(2)) if m.group(1) else int(m.group(2))
+from sheet_facts import FOUNDATION_TITLE as _FOUNDATION_TITLE, floor_rank as _floor_rank  # noqa: E402 (one rule, two users)
 
 
 def floors_of_rows(rows, keys: set) -> dict:
@@ -4984,6 +5145,14 @@ def _prepare(run: dict):
             if text:
                 aids.append(_aid(f"ev{n}", p, text))
                 n += 1
+        try:
+            unpointed = unpointed_detail_aids(project_id, scope, open_page)
+        except Exception:  # a hint is never worth a failed review
+            log.exception("rfi review: the unpointed-detail hint failed")
+            unpointed = []
+        for p, text in unpointed:
+            aids.append(_aid(f"ev{n}", p, text))
+            n += 1
     if "G02" in check_ids and scope.get("pages"):
         index = review_aids.level_index([(ev.where, ev.text) for ev in texts])
         if index:
@@ -5263,6 +5432,7 @@ def _finish(p, discover) -> dict:
         scope_keys = {(p["documentId"], p["pageNumber"]) for p in scope.get("pages", [])}
         floors = page_floors(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
         floors_here = target_floors(scope, floors)
+        printed = page_words(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
 
         def accept(candidate: dict, decision: dict) -> None:
             """A kept verdict still has to pass the code's own rules."""
@@ -5272,6 +5442,12 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, why_not, "guard", decision)
                 diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
                                   reason=why_not, rule="plans of another floor")
+                return
+            why_not = unprinted_lengths(candidate, decision, evidence, printed, drawn_sheets)
+            if why_not:
+                set_aside(candidate, why_not, "guard", decision)
+                diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
+                                  reason=why_not, rule="length not printed on its sheets")
                 return
             why_not = guard(candidate, decision, evidence, observations)
             if why_not:

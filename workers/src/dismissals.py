@@ -21,6 +21,15 @@ ITEM_FACT = {
     "unscheduled_mark": "mark",
     "schedule_plan_loop": "mark",
     "tag_value_conflict": "tag",
+    "tag_missing_length": "mark",
+    "undefined_tag": "tag",
+    "door_not_on_plan": "door",
+    "deferral_loop": "topic",
+    "footing_size_conflict": "mark",
+    "pier_above_grade_beam": "mark",
+    "pilaster_width": "detail",
+    "detail_location": "detail",
+    "deferred_at_grid": "detail",
     "dangling_reference": "missingSheet",
 }
 FAMILY_CHECKS = ("unscheduled_mark", "schedule_plan_loop")

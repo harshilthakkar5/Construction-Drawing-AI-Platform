@@ -109,6 +109,20 @@ def test_an_architectural_and_a_structural_sheet_are_compared():
     assert {e["sheetNumber"] for e in findings[0].evidence} == {"S2.105", "A3.01"}
 
 
+def test_a_large_set_still_compares_the_sheets_uploaded_last():
+    # 100 gridded sheets ahead of the pair that disagrees: the old cap of 80 cut it.
+    filler = [(page(f"f{i}", f"S9.{i:03d}", "structural", i + 1),
+               GridSystem(f"f{i}", "blue 27pt", {f"Z{i}": 100.0, f"Y{i}": 300.0}, {f"X{i}": 100.0, f"W{i}": 500.0}))
+              for i in range(100)]
+    pages = [p for p, _ in filler] + [page("s", "S2.105", "structural", 101), page("a", "A3.01", "architectural", 102)]
+    systems = [g for _, g in filler] + [
+        GridSystem("s", "blue 27pt", COLUMNS, STRUCT_ROWS),
+        GridSystem("a", "grey 18pt", shifted(COLUMNS, -146), shifted(ARCH_ROWS, -30)),
+    ]
+    findings, _ = grid_mismatches(pages, systems)
+    assert [f.facts["sheets"] for f in findings] == [["S2.105", "A3.01"]]
+
+
 def _cross_sheet(scale_s=(), scale_a=(), bubbles_a=None):
     pages = [page("s", "S1.102", "structural", 1), page("a", "A3.36", "architectural", 2)]
     systems = [
@@ -233,6 +247,24 @@ def test_a_renaming_that_contradicts_the_merged_one_is_its_own_rfi():
     ]
     findings, _ = grid_mismatches(pages, systems)
     assert len(findings) >= 2
+
+
+def test_one_pair_read_differently_among_many_that_agree_is_the_same_dispute():
+    """UT Law: S0.302 vs A3.00 named 16 lines like the merged S2.105 dispute and one ("5 = 8.2") a step
+    off; it was a second RFI for the same naming question. Two pairs out of eight still is."""
+    from types import SimpleNamespace as NS
+    pages = {"s1": page("s1", "S2.105", "structural", 1), "a": page("a", "A3.00", "architectural", 2),
+             "s2": page("s2", "S0.302", "structural", 3)}
+    base = [(str(n), str(n + 3)) for n in range(1, 13)]  # structural n = architectural n+3
+    entry = lambda s, renamed: {"a": NS(page_id=s), "b": NS(page_id="a"), "same_page": False,  # noqa: E731
+                                "renamed": renamed, "evidence": []}
+    near = base[:11] + [("12", "15.2")]  # one line read a step off
+    groups, singles = rfi_grid._merge_by_discipline({"f1": entry("s1", base), "f2": entry("s2", near)}, pages)
+    assert len(groups) == 1 and not singles  # mapping is architectural = structural
+    assert groups[0]["mapping"]["15"] == "12" and "15.2" not in groups[0]["mapping"]
+    apart = base[:6] + [(a, b + ".1") for a, b in base[6:8]]  # two of eight differ: a second dispute
+    groups, singles = rfi_grid._merge_by_discipline({"f1": entry("s1", base), "f2": entry("s2", apart)}, pages)
+    assert not groups and set(singles) == {"f1", "f2"}
 
 
 def test_a_lone_dispute_keeps_the_fingerprint_it_always_had():
@@ -483,6 +515,36 @@ def test_a_row_bubble_leader_moves_only_its_y():
     assert grid.leader_target(bubble, segs) == (None, 315)
 
 
+def test_a_square_jog_moves_the_bubble_onto_its_line():
+    # 8027 S102 grid A: stub right, a drop, then the line runs on.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 36, 300), (36, 300, 36, 318), (36, 318, 300, 318)]
+    assert grid.leader_target(bubble, segs) == (None, 318)
+
+
+def test_a_grid_line_met_by_a_dimension_line_is_not_a_jog():
+    # Ops: bubble "BL", its line straight down, an 8" dimension touching it 5pt below.
+    bubble = fitz.Rect(310, 100, 330, 120)
+    segs = [(320, 120, 320, 125), (320, 125, 284, 125), (284, 125, 284, 400),  # stub, dimension, extension line
+            (320, 128, 320, 160)]  # the grid line's next dash
+    assert grid.leader_target(bubble, segs) == (None, None)
+
+
+def test_a_diagonal_leader_wins_over_a_jog():
+    # A jog is only a fallback: a bubble the diagonal rule places never moves.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 36, 300), (36, 300, 36, 318), (36, 318, 300, 318),
+            (36, 300, 51, 315), (51, 315, 300, 315)]
+    assert grid.leader_target(bubble, segs) == (None, 315)
+
+
+def test_a_line_crossed_by_a_dimension_is_not_a_jog():
+    # B's own line runs 40pt then meets a dimension line that leads to A's line.
+    bubble = fitz.Rect(10, 290, 30, 310)
+    segs = [(30, 300, 70, 300), (70, 300, 70, 318), (70, 318, 300, 318)]
+    assert grid.leader_target(bubble, segs) == (None, None)
+
+
 @pytest.mark.parametrize(
     "segs",
     [
@@ -653,3 +715,14 @@ def test_a_grid_read_by_ocr_marks_its_evidence_so_the_finding_is_capped():
                                  question="q?", facts={}, evidence=[rfi_grid._evidence(drawn, page, ["14"], "S1.1D", "y")])
     rfi_checks.mark_ocr(finding)
     assert finding.confidence == "medium" and "OCR" in finding.question
+
+
+def test_two_names_drawn_apart_on_another_sheet_are_two_lines():
+    """UT Law: 4 and 4.5 coincide on one structural sheet and are two separate
+    lines on fourteen others. Kept as one line, a sheet read "4/4.5 = 6.3" and
+    "4/4.5 = 6" and the dispute was split into a second RFI."""
+    pages = [page("s1", "S2.105", "structural", 1), page("s3", "S4.150", "structural", 3)]
+    two_names = dict(STRUCT_ROWS, **{"2.4": STRUCT_ROWS["2"]})
+    apart = dict(STRUCT_ROWS, **{"2.4": STRUCT_ROWS["2"] + 90})
+    systems = [GridSystem("s1", "blue 27pt", {}, two_names), GridSystem("s3", "blue 27pt", {}, apart)]
+    assert rfi_grid.line_aliases(systems, {p.id: p for p in pages}) == {"structural": set()}

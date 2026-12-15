@@ -166,3 +166,32 @@ def test_the_title_block_names_the_level_before_the_drawing_titles():
     assert sf.title_block_level("REV 3 LEVEL 5 COMMENTS SHEET TITLE S1.01 FOUNDATION PLAN") is None
     # A box drawn tight round the sheet number names none, so the drawing titles decide.
     assert sf.title_block_level("Checked By S2.105 Checker") is None
+
+
+def test_settle_fills_kind_and_floor_from_the_sheet_read():
+    def f(n, kind, level=None, levels=(), title=None):
+        return sf.PageFacts(n, "d", 1, 1, n, "structural", kind=kind, level=level, levels=list(levels), title=title)
+
+    facts = [
+        f("S100", "other", title="FOUNDATION PLAN"),               # title only in the title block
+        f("S101", "plan", levels=["LEVEL 2"]),                      # one floor named by the sheet read
+        f("A101", "plan", levels=["LEVEL 1", "MEZZANINE"]),         # two views: stays unknown
+        f("A102", "plan", level="LEVEL 1"),
+        f("S501", "detail", title="FOUNDATION DETAILS"),           # not a plan: untouched
+        f("A401", "other", title="ENLARGED FLOOR PLANS"),
+        f("S900", "other", title="STRUCTURAL NOTES"),
+    ]
+    sf.settle(facts)
+    got = {x.sheet_number: (x.kind, x.level) for x in facts}
+    assert got == {
+        "S100": ("plan", "LEVEL 1"), "S101": ("plan", "LEVEL 2"), "A101": ("plan", None),
+        "A102": ("plan", "LEVEL 1"), "S501": ("detail", None), "A401": ("enlarged_plan", None),
+        "S900": ("other", None),
+    }
+
+
+def test_settle_leaves_a_foundation_plan_unknown_with_no_numbered_floor():
+    facts = [sf.PageFacts("S100", "d", 1, 1, "S100", "structural", kind="plan", title="FOUNDATION PLAN"),
+             sf.PageFacts("A101", "d", 2, 2, "A101", "architectural", kind="plan", level="ROOF")]
+    sf.settle(facts)
+    assert facts[0].level is None

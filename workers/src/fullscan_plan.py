@@ -184,6 +184,16 @@ def _why_unpaired(f: PageFacts, same_level: list[PageFacts]) -> str:
     return "plan with no printed scale in common with the other discipline's plan of its level"
 
 
+def in_project_scope(facts: list, excluded: dict[str, int], oos_pages: dict) -> tuple[list, dict[str, int]]:
+    """Leave out the pages Settings -> Project scope holds out (rfi_review.out_of_scope_pages,
+    keyed (documentId, pageNumber)), counted as `outOfScope`. Pure. Before any pair is built, so
+    no AI call is ever spent comparing interior elevations the contractor does not build."""
+    keep = [f for f in facts if (f.document_id, f.page_number) not in oos_pages]
+    if len(keep) == len(facts):
+        return facts, excluded
+    return keep, {**excluded, "outOfScope": len(facts) - len(keep)}
+
+
 def kept_out_note(excluded: dict[str, int], read: int,
                   excluded_documents: list[tuple[str, str | None]] = ()) -> str | None:
     """What to do when pages were kept out of the scan, by reason, or None.
@@ -209,6 +219,9 @@ def kept_out_note(excluded: dict[str, int], read: int,
                      "tab, then close this plan and plan again")
     if excluded.get("superseded"):
         parts.append(f"{excluded['superseded']} page(s) are old revisions replaced by a newer upload (correctly left out)")
+    if excluded.get("outOfScope"):
+        parts.append(f"{excluded['outOfScope']} sheet(s) are work outside this project's scope "
+                     "(Settings, Project scope)")
     if not parts:
         return None
     lead = "No page could be read: " if read == 0 else "Kept out of this scan: "

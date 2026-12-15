@@ -172,6 +172,21 @@ def test_a_whole_missing_discipline_is_low_not_high():
     assert [f.confidence for f in findings] == ["low"]
 
 
+def test_a_sheet_of_older_dated_drawings_is_not_missing_anywhere_it_is_named():
+    chunks = [chunk("c1", "p1", "LOADS FROM SMITH DRAWINGS DATED 07/19/2016 PER NOTE ON S-501."),
+              chunk("c2", "p2", "WIND LOADS PER S-501"), index()]
+    findings, notes = dangling_references(SET, chunks)
+    assert findings == [] and any("older dated drawings" in n for n in notes)
+    # A real reference to a missing sheet is still raised.
+    assert dangling_references(SET, [chunk("c1", "p1", "SEE 5/S-501"), index()])[0]
+
+
+def test_a_sample_callout_in_a_symbols_legend_is_not_a_reference():
+    legend = chunk("c1", "p1", "DOOR IDENTIFICATION\nDETAIL REFERENCE\nMATCH LINE\nA1 / S-501\nSIM")
+    findings, notes = dangling_references(SET, [legend, index()])
+    assert findings == [] and any("symbols legend" in n for n in notes)
+
+
 def test_unread_pages_downgrade_high_to_medium_and_say_why():
     pages = SET + [page("p4", None)]
     findings, notes = dangling_references(pages, [chunk("c1", "p1", "SEE 5/S-501"), index()])
@@ -186,6 +201,44 @@ def test_with_no_sheet_index_a_missing_sheet_is_a_note_not_an_rfi():
     findings, notes = dangling_references(SET, [chunk("c1", "p1", "REFER TO RAMP SECTIONS ON S-514")])
     assert findings == []
     assert any("No sheet index" in n and "S-514" in n for n in notes)
+
+
+# A dotted set (S1.1A .. S8.12), as Madison 9358 numbers its structural sheets.
+DOTTED = [page("p1", "S1.2A"), page("p2", "S8.10"), page("p3", "S8.12")]
+
+
+def dotted_index(pid="p3"):
+    return chunk("index", pid, "SHEET INDEX\n" + "\n".join(
+        f"{s} TITLE" for s in ("S0.01", "S1.2A", "S8.10", "S8.11", "S8.12", "L1", "L2")))
+
+
+def test_a_stacked_callout_to_a_missing_sheet_is_found():
+    # The callout bubble's text layer: "1" over "S8.13", no slash (Madison bidder RFI).
+    plan = chunk("c1", "p1", "W16x31\n1\nS8.13\nSIM")
+    findings, _ = dangling_references(DOTTED, [plan, dotted_index()])
+    assert [f.facts["missingSheet"] for f in findings] == ["S8.13"]
+
+
+def test_a_stacked_tag_written_unlike_the_sets_sheets_is_not_a_sheet():
+    # "2" over "L-4" is a sink tag in a fixture schedule; the set writes L1, L2.
+    sets = DOTTED + [page("p4", "L1"), page("p5", "L2")]
+    table = chunk("c1", "p1", "3/4\"\n2\nL-4\n1/2\"\n4\nL5")
+    findings, _ = dangling_references(sets, [table, dotted_index()])
+    assert findings == []
+
+
+def test_a_product_code_with_no_dot_in_a_dotted_set_is_not_a_sheet():
+    # "RUBBER SHEET / S174 SMOKE" in a finish legend: SHEET is a material.
+    legend = chunk("c1", "p1", "ENVIRE RUBBER SHEET\nS174 SMOKE")
+    findings, _ = dangling_references(DOTTED, [legend, dotted_index()])
+    assert findings == []
+
+
+def test_numbered_index_rows_are_not_stacked_callouts():
+    rows = chunk("index", "p3", "SHEET INDEX\n" + "\n".join(
+        f"{i}\n{s}\nTITLE" for i, s in enumerate(("S0.01", "S1.2A", "S8.10", "S8.11", "S8.12", "S9.01"), 1)))
+    findings, _ = dangling_references(DOTTED, [rows])
+    assert findings == []
 
 
 def test_a_sheet_the_index_lists_was_issued_and_merely_not_uploaded():
@@ -221,6 +274,15 @@ def test_one_missing_sheet_referenced_everywhere_is_one_finding():
     assert len(findings) == 1
     assert len(findings[0].evidence) == rfi_checks.MAX_EVIDENCE
 
+
+
+def test_a_missing_sheet_shows_every_sheet_pointing_at_it_before_repeats():
+    # 9358: three callouts on S1.2B crowded S1.2A, the sheet a bidder asked about, out of the evidence.
+    pages = [page(f"p{i}", f"S-10{i}") for i in range(1, 6)]
+    chunks = [chunk(f"c1{k}", "p1", "SEE 5/S-501") for k in range(4)]
+    chunks += [chunk(f"c{i}", f"p{i}", "SEE 5/S-501") for i in range(2, 6)] + [index()]
+    findings, _ = dangling_references(pages, chunks)
+    assert sorted(e["sheetNumber"] for e in findings[0].evidence) == ["S-101", "S-102", "S-103", "S-104", "S-105"]
 
 # --- marks missing from their schedule -----------------------------------------
 
@@ -568,6 +630,7 @@ def test_the_cap_keeps_the_strongest_and_says_so(monkeypatch):
 
 
 def test_run_all_runs_every_check():
+    from dataclasses import replace as dataclasses_replace
     from rfi_grid import GridSystem
 
     pages, chunks = mark_project([("p1", "PC4 AT 7/D. SEE 5/S-509. PILE TIP TBD. EF-1 400 CFM", ["PC4"])])
@@ -578,6 +641,18 @@ def test_run_all_runs_every_check():
     # A forming-plan series with Level 3 missing, which the PT series shows.
     chunks.append(chunk("fp", "p2", "FORMING PLAN - LEVEL 2\nPT PLAN - LEVEL 2-5"))
     chunks.append(chunk("fp4", "p5", "FORMING PLAN - LEVEL 4\nFORMING PLAN - LEVEL 5"))
+    # Accessory tags named on the drawings, and TA-01 drawn with no name.
+    chunks.append(chunk("ta", "p2", "GRAB BARS, TA-02\nMIRROR, TA-03\nCOAT HOOK, TA-04\nTA-01"))
+    # A door schedule listing 105D-4, and a plan tagging the room's other doors but not it.
+    pages.append(dataclasses_replace(page("p7", "A-101"), sheet_kind="plan"))
+    pages.append(page("p8", "A-601"))
+    chunks.append(chunk("ds", "p8", "DOOR SCHEDULE\n105D-1\n105D-2\n105D-3\n105D-4\n101A\n102A"))
+    chunks.append(chunk("dp", "p7", "105D-1\n105D-2\n105D-3\n101A\n102A"))
+    # Two disciplines' notes sending the reader to each other for the ledge elevation.
+    pages.append(dataclasses_replace(page("p9", "S-201"), discipline="structural"))
+    pages.append(dataclasses_replace(page("p10", "A-401"), discipline="architectural"))
+    chunks.append(chunk("dl1", "p9", "SEE ARCH FOR LEDGE ELEVATIONS, TYP"))
+    chunks.append(chunk("dl2", "p10", "CONCRETE LEDGE - SEE STRUCTURAL FOR ELEVATIONS"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),
@@ -711,8 +786,8 @@ def test_bare_tbd_cells_in_two_tables_are_two_findings():
 
 
 def test_a_note_with_words_keeps_its_own_wording():
-    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "NOTES\nGROUT COLOR: TBD\n")])
-    assert findings[0].subject == 'Open item on A8.01: "GROUT COLOR: TBD"'
+    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "NOTES\nGROUT TYPE: TBD\n")])
+    assert findings[0].subject == 'Open item on A8.01: "GROUT TYPE: TBD"'
     assert "table" not in findings[0].facts
 
 
@@ -722,7 +797,7 @@ def test_a_bare_cell_with_no_heading_stays_bare():
 
 
 def test_evidence_names_the_printed_words_for_pinpointing():
-    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT COLOR: TBD\n")])
+    findings, _ = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT TYPE: TBD\n")])
     assert findings[0].evidence[0]["_term"] == "TBD"
 
 
@@ -747,7 +822,7 @@ def test_a_schedule_picture_too_coarse_to_read_asks_for_a_legible_copy():
 
 
 def test_a_finding_read_by_ocr_is_capped_and_says_so():
-    ocr_chunk = Chunk("c1", "p1", "NOTES\nGROUT COLOR: TBD\n", {"x": 0, "y": 0, "width": 9, "height": 9}, (), ocr=True)
+    ocr_chunk = Chunk("c1", "p1", "NOTES\nGROUT TYPE: TBD\n", {"x": 0, "y": 0, "width": 9, "height": 9}, (), ocr=True)
     [f] = rfi_checks.open_item_notes([page("p1", "M0.02")], [ocr_chunk])[0]
     assert f.evidence[0]["source"] == "ocr"
     rfi_checks.mark_ocr(f)
@@ -757,7 +832,7 @@ def test_a_finding_read_by_ocr_is_capped_and_says_so():
 
 
 def test_text_layer_findings_are_not_touched_by_the_ocr_rule():
-    [f] = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT COLOR: TBD\n")])[0]
+    [f] = rfi_checks.open_item_notes([page("p1", "A8.01")], [chunk("c1", "p1", "GROUT TYPE: TBD\n")])[0]
     rfi_checks.mark_ocr(f)
     assert f.confidence == "high" and "readByOcr" not in f.facts and "source" not in f.evidence[0]
 
@@ -888,6 +963,18 @@ def test_an_item_settled_by_field_testing_or_a_given_rule_is_not_open():
     assert any("on the basis of" in n for n in notes)
 
 
+def test_determined_by_what_decides_it_is_not_open_but_by_a_designer_is():
+    """Bartillon's Halton sheet: the size follows from the motor, read on the next line."""
+    pages = [page("p1", "M-501"), page("p2", "S-101"), page("p3", "S-102")]
+    chunks = [
+        chunk("a", "p1", "VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\nMOTOR HORSEPOWER AND VOLTAGE.\nVFD TO BE MOUNTED."),
+        chunk("b", "p2", "BEAM SIZE TO BE DETERMINED BY STRUCTURAL ENGINEER."),
+        chunk("c", "p3", "OPENING LOCATION TO BE DETERMINED BY\nARCHITECT."),
+    ]
+    found, _ = rfi_checks.open_item_notes(pages, chunks)
+    assert sorted(f.evidence[0]["sheetNumber"] for f in found) == ["S-101", "S-102"]
+
+
 def test_a_mark_that_is_a_grid_line_name_is_not_a_schedule_mark():
     from rfi_grid import GridSystem
 
@@ -922,6 +1009,14 @@ def test_a_mark_the_project_uses_as_a_detail_number_is_not_a_mark():
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. SECTION D4/A3.11"))[0] == []
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. A2.87 D4 TYP"))[0] == []
     assert rfi_checks.detail_ids(["D6/A3.11", "A2.87 D6", "D6 A2.91 ____", "F6.0 AT S2.01"]) == {"D6"}
+    # Ops numbers its sheets without a dot: "E3" and "C1" stacked over "A503" are details of A503.
+    pages, chunks = project("D4\nC1\nA-601\n3'-0\"")
+    assert unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_a_schedule_named_after_see_on_the_line_before_is_a_pointer():
+    assert rfi_checks.schedule_titles("ROLL UP GARAGE DOOR, SEE\nDOOR SCHEDULE") == []
+    assert rfi_checks.schedule_titles("NOTES\nDOOR SCHEDULE\nD1 HM") == ["DOOR SCHEDULE"]
 
 
 def test_a_mark_after_see_is_a_reference_not_a_use():
@@ -1006,3 +1101,65 @@ def test_listings_and_gauges_after_a_standard_are_not_marks(text):
     m = _re.search(r"\b([A-Z]\d{2,4}|\d{2})\b", text)
     before, after = text[: m.start()], text[m.end():]
     assert rfi_checks._LISTING_BEFORE.search(before) or rfi_checks._FASTENER_AFTER.match(after)
+
+
+# --- noise from the second round of bid sets ----------------------------------
+
+
+def test_an_existing_mark_is_not_missing_from_a_schedule_of_new_work():
+    # Warner Park: P-8 (E) on four plans, a pump schedule of new pumps.
+    pages, chunks = mark_project([("p1", "PC4 (E) AT 7/D", ["PC4"]), ("p2", "PC-4 AT 9/D", ["PC4"])])
+    assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "PC4 EXTENDS TO 7/D", ["PC4"])])
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["PC4"]
+
+
+def test_a_schedule_row_listing_a_range_lists_every_mark_in_it():
+    # Warner Park M800: "CH-1 THRU CH-4" is one row for four chillers.
+    pages = [page("p1", "S-101"), page("p5", "S-501")]
+    sched = chunk("sched", "p5", "PILE CAP SCHEDULE\nPC1 THRU PC4  4'-0\" SQ\nPC9  6'-0\" SQ", ("PC1", "PC4", "PC9"))
+    plan = chunk("plan", "p1", "PC3 AT 7/D\nPC6 AT 9/D", ("PC3", "PC6"))
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, [sched, plan])[0]] == ["PC6"]
+
+
+def test_a_type_label_with_a_value_per_room_is_not_a_conflict():
+    pages, _ = three_sheets("", "", "")
+    # DL-1 at two airflows in two rooms on ONE sheet: a type, not one unit.
+    chunks = [Chunk("a", "p1", "DL-1 225 CFM\nDL-1 220 CFM", None), Chunk("b", "p2", "DL-1 230 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+    # A grille printed with its neck size is a type too, whatever its sheets say.
+    chunks = [Chunk("a", "p1", 'TG-1 12"Ø (E) 285 CFM', None), Chunk("b", "p2", "TG-1 400 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+    chunks = [Chunk("a", "p1", "TG-1 14/8 285 CFM", None), Chunk("b", "p2", "TG-1 400 CFM", None)]
+    assert rfi_checks.tag_value_conflicts(pages, chunks)[0] == []
+
+
+@pytest.mark.parametrize("text", ["8'-0\" HIGH, COLOR TBD", "CUSTOM COLOR - TBD", "COLOR: TBD",
+                                  "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT."])
+def test_a_colour_left_open_is_picked_from_samples(text):
+    findings, notes = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])
+    assert findings == [] and any("colour chosen from samples" in n for n in notes)
+
+
+def test_an_abbreviation_list_split_over_two_lines_is_not_an_open_item():
+    text = "DWL\nDOWEL\nTBD\nTO BE DETERMINED\nTHK\nTHICK\nSLAB EDGE TBD"
+    assert [f.facts["note"] for f in open_item_notes([page("p1", "A-001")], [chunk("c1", "p1", text)])[0]] == ["SLAB EDGE TBD"]
+
+
+def test_tbc_the_set_defines_as_a_name_is_not_an_open_item():
+    pages = [page("p1", "T-001"), page("p2", "T-002")]
+    chunks = [chunk("c1", "p1", "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC) FROM THE PBB"),
+              chunk("c2", "p2", "SIZING OF THE TBB/BCC/TBC\nSLAB EDGE TBD")]
+    assert [f.facts["note"] for f in open_item_notes(pages, chunks)[0]] == ["SLAB EDGE TBD"]
+
+
+def test_a_letter_that_grows_when_uppercased_does_not_move_the_quote():
+    text = "symbols shall be reﬂective\nsign face, color tbd\nclear raster bead Grade 2 Braille"
+    starts = [s for s, *_ in rfi_checks.open_items(text)]
+    assert [text[s:s + 3] for s in starts] == ["tbd"]
+
+
+def test_a_tables_own_title_beats_the_title_block_text_above_it():
+    text = "@COPYRIGHT ANY UNAUTHORIZED USE IS PROHIBITED\nMATERIALS LEGEND\nCR-1\nTBD"
+    (f,) = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])[0]
+    assert f.facts["table"] == "MATERIALS LEGEND"

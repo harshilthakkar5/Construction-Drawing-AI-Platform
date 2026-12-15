@@ -35,6 +35,12 @@ def test_any_callouts_finds_every_sheet_a_page_points_at():
     assert sorted((c["detail"], c["sheet"]) for c in callouts.any_callouts(words)) == [("6", "S4.03"), ("9", "S4.00")]
 
 
+def test_a_number_beside_the_sheet_wins_over_a_room_number_above_it():
+    # Denver A-410: room tag "153" sits above an elevation tag reading "7 A-410".
+    words = [_w(1950, 1255, 1966, 1265, "153"), _w(1948, 1270, 1954, 1280, "7"), _w(1957, 1270, 1980, 1280, "A-410")]
+    assert [(c["detail"], c["form"]) for c in callouts.section_callouts(words, "A-410")] == [("7", "inline")]
+
+
 def _detail_sheet():
     doc = fitz.open()
     page = doc.new_page(width=1200, height=800)

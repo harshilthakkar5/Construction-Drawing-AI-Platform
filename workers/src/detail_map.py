@@ -26,7 +26,7 @@ import statistics
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 1
+MAP_VERSION = 2
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3
@@ -56,9 +56,10 @@ def read_page(page) -> dict:
     return {"details": details, "links": links, "printed": printed}
 
 
-def ensure(rows, open_page, progress=None) -> dict[tuple[str, int], dict]:
+def ensure(rows, open_page, progress=None, read=True) -> dict[tuple[str, int], dict]:
     """The map entry of every page in `rows` (rfi_checks.Page), reading and
-    saving the pages not yet read at MAP_VERSION. Keyed (documentId, page)."""
+    saving the pages not yet read at MAP_VERSION. Keyed (documentId, page).
+    `read=False` returns only the stored entries and opens nothing."""
     import db
 
     ids = [r.id for r in rows]
@@ -72,6 +73,8 @@ def ensure(rows, open_page, progress=None) -> dict[tuple[str, int], dict]:
             out[(r.document_id, r.page_number)] = json.loads(m) if isinstance(m, str) else m
         else:
             todo.append(r)
+    if not read:
+        return out
     for i, r in enumerate(todo, 1):
         entry = {"details": {}, "links": [], "printed": {}}
         try:
@@ -102,13 +105,13 @@ def missing_details(sources, targets) -> list[dict]:
         if not page.sheet_number:
             continue
         t = by_sheet.setdefault(page.sheet_number.upper(), {"page": page, "details": {}, "printed": {}})
-        t["details"].update(entry.get("details") or {})
+        t["details"].update({_key(k): v for k, v in (entry.get("details") or {}).items()})
         for k, v in (entry.get("printed") or {}).items():
-            t["printed"][k] = max(t["printed"].get(k, 0.0), v)
+            t["printed"][_key(k)] = max(t["printed"].get(_key(k), 0.0), v)
     found: dict[tuple[str, str], dict] = {}
     for page, entry in sources:
         for link in entry.get("links") or []:
-            num, sheet = link["detail"].upper(), link["sheet"].upper()
+            num, sheet = _key(link["detail"]), link["sheet"].upper()
             t = by_sheet.get(sheet)
             # A sheet not in the set is dangling_reference's finding.
             if t is None or len(t["details"]) < MIN_TITLED or num in t["details"]:
@@ -120,6 +123,48 @@ def missing_details(sources, targets) -> list[dict]:
                                                 "details": sorted(t["details"], key=_order), "places": []})
             f["places"].append((page, link["bbox"]))
     return list(found.values())
+
+
+# Details that apply everywhere are rarely pointed to, and that is not a gap.
+_APPLIES_EVERYWHERE = re.compile(r"\bTYP|\bPLANS?\b|\bELEV|DIAGRAM|SCHEDULE|\bTYPES\b|RISER")
+# Under this share of a sheet's details pointed to, the set does not call out
+# that sheet's details at all (or the reader misses its symbols): nothing to say.
+POINTED_SHARE = 0.5
+
+
+def unpointed(sheet: str, entry: dict, entries) -> list[tuple[str, str]]:
+    """(number, title) of the titled details on `sheet` that no symbol in
+    `entries` (every map entry of the project) points to. Pure.
+
+    A HINT, never a finding: on Madison 9358 it names S8.10's details 1 and 2
+    (bidder Q5: where do they apply?) and on other sets about one sheet in
+    four it names is a detail the reader's bubble styles miss."""
+    details = entry.get("details") or {}
+    if not sheet or len(details) < MIN_TITLED:
+        return []
+    pointed = {_key(l["detail"]) for e in entries for l in (e.get("links") or []) if l["sheet"].upper() == sheet.upper()}
+    hit = [k for k in details if _key(k) in pointed]
+    if len(hit) < POINTED_SHARE * len(details):
+        return []
+    return [(k, t) for k, t in sorted(details.items(), key=lambda kv: _order(kv[0]))
+            if k not in hit and not _APPLIES_EVERYWHERE.search(t.upper())]
+
+
+def unpointed_hint(sheet: str, entry: dict, entries) -> str | None:
+    found = unpointed(sheet, entry, entries)
+    if not found:
+        return None
+    listed = "; ".join(f"{k}/{sheet} \"{t}\"" for k, t in found)
+    return (f"Measured by the app on {sheet}: no detail or section symbol found anywhere in the set points to "
+            f"{listed}, while the set does point to its other details. If one is about this element, the "
+            "question is WHERE it applies. "
+            "The app can miss some symbol styles, so look for a reference on the plans before treating this as a problem.")
+
+
+def _key(n: str) -> str:
+    """'01' and '1' are one detail: a callout may pad the number its title does not."""
+    n = n.upper()
+    return n.lstrip("0") or "0"
 
 
 def _order(n: str):

@@ -159,3 +159,36 @@ def test_the_diagnostics_export_starts(monkeypatch):
     monkeypatch.setattr(rfi_review.db, "connect", lambda: contextlib.nullcontext(Conn()))
     assert rfi_review._diag_start({"id": "r", "projectId": "p", "scope": {"pages": [], "chunks": []}}) is rec
     assert set(rec.files["run/settings.json"]["prompts"]) == {"discovery", "reasoning", "verification"}
+
+
+def test_the_scan_reads_the_saved_scope_over_the_defaults(monkeypatch):
+    class Conn:
+        def __init__(self, row): self.row = row
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def execute(self, *a): return self
+        def fetchone(self): return self.row
+
+    for row, want in (((["rebar"],), ["rebar"]), (([],), []), ((None,), ["rebar", "interiors"]), (None, ["rebar", "interiors"])):
+        monkeypatch.setattr(rfi_review.db, "connect", lambda row=row: Conn(row))
+        assert rfi_review.project_out_of_scope("p") == want
+
+    def broken():
+        raise RuntimeError("db down")
+    monkeypatch.setattr(rfi_review.db, "connect", broken)
+    assert rfi_review.project_out_of_scope("p") == ["rebar", "interiors"]
+
+
+def test_words_on_a_sheet_that_are_not_its_title_do_not_put_it_out_of_scope():
+    # Warner Park A400 (exterior elevations), A800 (enlarged plans), Denver A-541, 8027 A101, UT Law A1.01.
+    from rfi_review import sheets_out_of_scope
+    rows = [("d", 1, None, "EXTERIOR ELEVATIONS\nINTERIOR ELEVATION FOR GLAZING TYPES"),
+            ("d", 2, None, "ENLARGED PLANS &\nINTERIOR ELEVATIONS"),
+            ("d", 3, None, "SCHEDULED WALL FINISH, RE:\nINTERIOR ELEVATIONS"),
+            ("d", 4, None, "35 BUILDING SIGNAGE\nCASEWORK LOCATIONS. EXTEND BLOCKING"),
+            ("d", 5, "ARCHITECTURAL SITE PLAN", "SIGNAGE\nINTERIOR ELEVATIONS"),
+            ("d", 6, None, "DKB JWH INTERIOR ELEVATIONS"),
+            ("d", 7, None, "SIGNAGE SCHEDULE"),
+            ("d", 8, None, "4:35:16 PM\nA-711 FINISH FLOOR PLAN -\nLEVEL 1"),  # Denver
+            ("d", 9, None, "SIGN LOCATION ELEVATIONS & DETAILS")]
+    assert set(sheets_out_of_scope(rows, ["interiors"])) == {("d", 6), ("d", 7), ("d", 8), ("d", 9)}

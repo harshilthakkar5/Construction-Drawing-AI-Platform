@@ -18,6 +18,7 @@ import sys
 import fitz
 
 import config
+import pdftext
 import db
 import embeddings
 import gridmarks
@@ -59,6 +60,7 @@ def refresh(project_id: str) -> dict:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    pdftext.install()
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     try:

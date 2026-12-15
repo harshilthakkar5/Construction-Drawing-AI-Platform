@@ -1,0 +1,57 @@
+"""undefined_tags: a tag drawn that nothing on the drawings names (Warner Park
+9502 bidder Q42: "Detail 1/A800 calls for TA-01. What is TA-01?")."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from rfi_checks import Chunk, Page  # noqa: E402
+from undefined_tags import undefined_tags  # noqa: E402
+
+A800 = Page("p1", "d1", 1, 1, "A800")
+A801 = Page("p2", "d1", 2, 2, "A801")
+NAMED = "GRAB BARS, TA-02\nTOILET TISSUE DISPENSER, TA-03\nCOAT HOOK, TA-09\n"
+
+
+def run(*texts, pages=(A800, A801), ocr=()):
+    chunks = [Chunk(f"c{i}", pages[i % len(pages)].id, t, None, ocr=i in ocr) for i, t in enumerate(texts)]
+    return undefined_tags(list(pages), chunks)[0]
+
+
+def test_a_tag_left_bare_among_named_siblings_is_found():
+    found = run(NAMED, "LOCKER ROOM TA-01 TA-02 TA-03")
+    assert [f.facts["tag"] for f in found] == ["TA-01"]
+    f = found[0]
+    assert f.check_type == "undefined_tag" and f.confidence == "medium"
+    assert [e["sheetNumber"] for e in f.evidence if e["role"] == "finding"] == ["A801"]
+    assert "GRAB BARS, TA-02" in f.question
+
+
+def test_a_legend_or_a_colon_names_a_tag():
+    assert run(NAMED + "TA-01: SOAP DISPENSER", "TA-01 TA-02") == []
+    assert run(NAMED, "ACCESSORY LEGEND TA-01 TA-02") == []
+
+
+def test_says_nothing_without_enough_named_siblings():
+    assert run("GRAB BARS, TA-02\nCOAT HOOK, TA-09", "TA-01") == []
+
+
+def test_a_numbering_is_not_a_vocabulary():
+    # Panel circuits: a few named, dozens bare.
+    assert run("LIGHTS, K-1\nPUMP, K-2\nFAN, K-3", "K-4 K-5 K-6 K-7") == []
+
+
+def test_a_scheduled_family_belongs_to_the_schedule_check():
+    assert run(NAMED, "ACCESSORY SCHEDULE TA-05", "TA-01") == []
+
+
+def test_references_r_values_and_sheet_numbers_are_not_tags():
+    assert run(NAMED, "SEE TA-01") == []
+    assert run("BATT, R-13\nFOAM, R-15\nBOARD, R-21", "3 1/2\" RIGID INSULATION R-19 MIN") == []
+    sheets = (Page("p1", "d1", 1, 1, "A-101"), Page("p2", "d1", 2, 2, "A-102"))
+    assert run("PLAN, A-101\nELEV, A-102\nDETAIL, A-103", "A-104", pages=sheets) == []
+
+
+def test_ocr_text_can_name_a_tag_but_never_raise_one():
+    assert run(NAMED, "TA-01", ocr={1}) == []

@@ -73,6 +73,7 @@ function keptOut(c: NonNullable<RfiFullScanDto["catalogue"]>): string {
     by.notProcessed ? `${by.notProcessed} still processing` : "",
     by.excludedFromRfi ? `${by.excludedFromRfi} excluded from RFI analysis in the Docs tab` : "",
     by.superseded ? `${by.superseded} old revisions` : "",
+    by.outOfScope ? `${by.outOfScope} outside the project scope in Settings` : "",
   ]
     .filter(Boolean)
     .join(", ");

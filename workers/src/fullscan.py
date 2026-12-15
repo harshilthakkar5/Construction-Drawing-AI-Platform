@@ -47,6 +47,7 @@ import rfi_checks
 import scan_scope
 import section_pairs
 import sheet_facts
+import rfi_review
 from rfi_review import grounded
 
 log = logging.getLogger("worker.fullscan")
@@ -204,6 +205,8 @@ def build_plan(project_id: str, open_page, *, check_cancel=lambda: None, progres
             report(0.6 * done / max(total, 1), f"Reading what each sheet is: page {done} of {total}")
 
     facts, excluded, read = sheet_facts.catalogue(project_id, catalogue_progress, open_page=open_page)
+    facts, excluded = plan_rules.in_project_scope(
+        facts, excluded, rfi_review.out_of_scope_pages(project_id, rfi_review.project_out_of_scope(project_id)))
     catalogue = sheet_facts.summary(facts, excluded)
     report(0.62, "Choosing the sheet pairs that should agree")
     in_scope, outside = scan_scope.facts_in(scope, facts)

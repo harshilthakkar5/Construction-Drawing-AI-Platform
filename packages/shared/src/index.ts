@@ -1353,6 +1353,30 @@ export const RFI_CHECK_LABELS = {
   untagged_pile_cap: "Pile cap drawn with no tag or size",
   // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24.
   missing_detail: "Detail referenced but not on its sheet",
+  // workers/src/tag_lengths.py: "DP24B" once where the sheet's other copies say "DP24B-8'".
+  tag_missing_length: "Tag printed without its length",
+  // workers/src/undefined_tags.py: TA-01 drawn where TA-02, TA-03 ... are named and it is not.
+  undefined_tag: "Tag used but never named on the drawings",
+  // workers/src/door_tags.py: 105D-4 in the door schedule, tagged on no floor plan.
+  door_not_on_plan: "Door in the schedule but not tagged on any plan",
+  // workers/src/deferral_loops.py: S200 "SEE ARCH FOR LEDGE ELEVATIONS", A400 "LEDGE - SEE STRUCTURAL FOR ELEVATIONS".
+  deferral_loop: "Two drawings each refer to the other for one value",
+  // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
+  footing_size_conflict: "Footing detail sized differently from its schedule mark",
+  // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
+  wall_without_section: "Foundation wall with no section cut through it",
+  // workers/src/wall_materials.py: a CMU-wall section cut through walls drawn like the ones a concrete-wall section cuts.
+  wall_material_conflict: "CMU and concrete wall sections on walls drawn alike",
+  // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
+  pier_off_grid: "Pier drawn off its grid line with no dimension",
+  // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
+  pier_above_grade_beam: "Pier top above the bottom of its grade beam",
+  // workers/src/pilaster_width.py: a pilaster drawn wider or narrower than its detail's TYPICAL view.
+  pilaster_width: "Pilaster drawn a different width from its detail",
+  // workers/src/detail_location.py: a detail titled "… AT 8/B.7" where the plan pointing at it has no grid B.7.
+  detail_location: "Detail titled at a grid the plan does not have",
+  // workers/src/deferred_at_grid.py: a view "… AT 1/A & 7/A" sized only "SEE PLAN"; the plan prints nothing there.
+  deferred_at_grid: "Detail says SEE PLAN; plan gives no dimension there",
   // workers/src/schedule_loops.py: a schedule row says SEE PLAN, the plan says SEE SCHEDULE.
   schedule_plan_loop: "Schedule and plan point at each other for a value",
   // Both measured on the sheet pairs the scan lines up (workers/src/geometry_checks.py).
@@ -2050,7 +2074,11 @@ export const RFI_SCOPE_TOPICS: RfiScopeTopic[] = [
     sheets:
       // Narrow on purpose: a finish schedule shares a sheet with the rated assembly matrix (slab fire ratings), and
       // interior details can carry a shower's slab recess. Only sheets that are wholly casework are matched.
-      "\\b(?:INTERIOR ELEVATIONS?|CASEWORK|MILLWORK|FINISH PLANS?|FURNITURE (?:PLANS?|LAYOUTS?)|SIGNAGE)\\b",
+      // CASEWORK / MILLWORK / SIGNAGE only beside a sheet noun: alone they are a keynote or legend item ("35 BUILDING SIGNAGE").
+      "\\b(?:INTERIOR ELEVATIONS?|FINISH (?:FLOOR )?PLANS?|FURNITURE (?:(?:&|AND) EQUIPMENT )?(?:PLANS?|LAYOUTS?)" +
+      "|SIGN (?:MESSAGE SCHEDULES?|LOCATION (?:PLANS?|ELEVATIONS?))" +
+      "|(?:CASEWORK|MILLWORK|SIGNAGE)(?:\\s*-)?\\s+(?:PLANS?|ELEVATIONS?|DETAILS?|SCHEDULES?)" +
+      "|(?:DETAILS?|ELEVATIONS?|PLANS?)(?:\\s*-)?\\s+(?:CASEWORK|MILLWORK|SIGNAGE))\\b",
   },
 ];
 
@@ -2446,12 +2474,12 @@ export interface RfiFullScanCatalogueDto {
   withLevel: number;
   withScale: number;
   withGrid: number;
-  /** Pages kept out: superseded, excluded from RFI analysis, not processed. */
+  /** Pages kept out: superseded, excluded from RFI analysis, not processed, out of project scope. */
   excluded: number;
   /** The same pages by reason (absent on plans made before it existed). A
    * scan that read 0 pages has to say WHICH: "still processing" means wait,
    * "excluded from RFI analysis" means switch it back on in the Docs tab. */
-  excludedBy?: { superseded: number; excludedFromRfi: number; notProcessed: number };
+  excludedBy?: { superseded: number; excludedFromRfi: number; notProcessed: number; outOfScope?: number };
 }
 
 /** Tokens are the worker's count; the dollar range is the API's price for
@@ -3114,11 +3142,13 @@ export function libraryCatalogueIds(
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop"],
-  F02: ["schedule_plan_loop"],
-  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop"],
-  C01: ["column_mismatch", "unsized_column", "schedule_plan_loop"],
+  F02: ["schedule_plan_loop", "footing_size_conflict", "wall_without_section", "wall_material_conflict"],
+  F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
+    "pier_off_grid", "pier_above_grade_beam"],
+  C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
   B01: ["schedule_plan_loop"],
-  C03: ["column_mismatch"],
+  B03: ["pier_above_grade_beam"],
+  C03: ["column_mismatch", "pier_off_grid"],
 };
 
 /** The whole-project text checks — run when `projectChecks` is ticked. */
@@ -3135,6 +3165,18 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "untagged_pile_cap",
   "missing_detail",
   "schedule_plan_loop",
+  "tag_missing_length",
+  "undefined_tag",
+  "door_not_on_plan",
+  "deferral_loop",
+  "footing_size_conflict",
+  "wall_without_section",
+  "wall_material_conflict",
+  "pier_off_grid",
+  "pier_above_grade_beam",
+  "pilaster_width",
+  "detail_location",
+  "deferred_at_grid",
 ];
 
 /**

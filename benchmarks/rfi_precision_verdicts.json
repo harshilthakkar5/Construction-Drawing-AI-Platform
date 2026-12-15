@@ -1,0 +1,443 @@
+{
+ "_comment": [
+  "Hand verdicts on code/AI findings for the public bid sets, read against the drawing text and pictures (Dec 2026).",
+  "verdict: real (architectural/structural), real-other-trade (MEP, civil, landscape), false, unclear.",
+  "Keyed on (set, check, subject); a finding whose wording changes is reported as unjudged, never guessed."
+ ],
+ "verdicts": [
+  {
+   "set": "9358",
+   "check": "C02",
+   "subject": "Shear wall schedule missing; details 1 and 2/S8.10 not tied to walls",
+   "verdict": "real",
+   "why": "shear wall schedule referenced, details 1-2 on S8.10"
+  },
+  {
+   "set": "9358",
+   "check": "CE-12-01-Q02",
+   "subject": "Hold down anchor rod embedment/projection, detail 2/S8.10",
+   "verdict": "real",
+   "why": "hold-down rod embedment (bidder Q5)"
+  },
+  {
+   "set": "9358",
+   "check": "CE-12-01-Q05",
+   "subject": "Column base plate anchor rod groups: S8.00 detail 1 says 'SEE PLAN' for a dimension and 'anchor rod proj' with no value.",
+   "verdict": "false",
+   "why": "AI cited a footing schedule for an anchor-rod value"
+  },
+  {
+   "set": "9358",
+   "check": "CE-12-01-U-07",
+   "subject": "Hold down anchor detail 2/S8.10 has no plan callout",
+   "verdict": "real",
+   "why": "2/S8.10 never called out (same theme as Q5)"
+  },
+  {
+   "set": "9358",
+   "check": "dangling_reference",
+   "subject": "Sheet S8.13 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S8.13 missing (bidder Q7)"
+  },
+  {
+   "set": "9358",
+   "check": "door_not_on_plan",
+   "subject": "Door 114B is in the schedule on A6.2 but not tagged on any plan",
+   "verdict": "real",
+   "why": "door 114B drawn, not tagged"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 108: \"TBD\" in Electrical",
+   "verdict": "real-other-trade",
+   "why": "electrical table cells read TBD"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 220: \"VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\"",
+   "verdict": "false",
+   "why": "VFD size 'determined by motor HP' is a rule, not a gap"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 225: \"SIZING OF THE TBB/BCC/TBC\"",
+   "verdict": "false",
+   "why": "TBC = a defined name"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 220: \"TO EXHAUST FAN VFD FOR HOOD #???\"",
+   "verdict": "real-other-trade",
+   "why": "MEP/telecom ??? / TBD values"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 225: \"7) (LOCATION TBD)\"",
+   "verdict": "real-other-trade",
+   "why": "MEP/telecom ??? / TBD values"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on M502: \"??\" GAS SUPPLY WITH PLUG\"",
+   "verdict": "real-other-trade",
+   "why": "MEP/telecom ??? / TBD values"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 225: \"TELECOMMUNICATIONS BONDING CONDUCTOR (TBC) FROM THE PBB TO\"",
+   "verdict": "false",
+   "why": "TBC = a defined name"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 220: \"??/3/60-TBD HP\"",
+   "verdict": "real-other-trade",
+   "why": "MEP/telecom ??? / TBD values"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 217: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
+   "verdict": "real-other-trade",
+   "why": "civil: left to project engineer"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on page 108: \"TBD\" in CITY OF MADISON-DANE COUNTY-MEN'S HOMELESS SHELTER (3 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical table cells read TBD"
+  },
+  {
+   "set": "9358",
+   "check": "undefined_tag",
+   "subject": "GLT-9 on A6.4 is not identified on the drawings",
+   "verdict": "real",
+   "why": "GLT-9 / GLT-12 missing from glass legend"
+  },
+  {
+   "set": "9358",
+   "check": "undefined_tag",
+   "subject": "GLT-12 on A6.5 is not identified on the drawings",
+   "verdict": "real",
+   "why": "GLT-9 / GLT-12 missing from glass legend"
+  },
+  {
+   "set": "9502",
+   "check": "CE-04-08-Q02",
+   "subject": "Wall top elevations on S200: The ledge elevations are repeated on A600 only as 'see elevations'.",
+   "verdict": "real",
+   "why": "ledge elevation: arch and structural defer to each other"
+  },
+  {
+   "set": "9502",
+   "check": "CE-04-08-Q06",
+   "subject": "Concrete ledge elevations: S200 and A400 refer to each other",
+   "verdict": "real",
+   "why": "same ledge issue as #21"
+  },
+  {
+   "set": "9502",
+   "check": "deferral_loop",
+   "subject": "Ledge elevation: A400 and S200 each refer to the other",
+   "verdict": "real",
+   "why": "ledge elevation: arch and structural defer to each other"
+  },
+  {
+   "set": "9502",
+   "check": "door_not_on_plan",
+   "subject": "Door 105D-4 is in the schedule on A610 but not tagged on any plan",
+   "verdict": "real",
+   "why": "door 105D-4 not on plan (bidder Q41)"
+  },
+  {
+   "set": "9502",
+   "check": "footing_size_conflict",
+   "subject": "W24 footing at 2/S800: 2'-4\" in the schedule, 1'-8\" in the detail",
+   "verdict": "real",
+   "why": "W24 footing width vs detail (bidder Q38)"
+  },
+  {
+   "set": "9502",
+   "check": "open_item_note",
+   "subject": "Open item on L100: \"EXISTING TREE TBD\"",
+   "verdict": "real-other-trade",
+   "why": "landscape: existing tree TBD"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "DL-1 airflow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "SG-1 airflow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "AHU-1 flow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "AHU-2 flow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "TG-1 airflow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "tag_value_conflict",
+   "subject": "AHU-3 flow differs between drawings",
+   "verdict": "false",
+   "why": "vent/coil values per room"
+  },
+  {
+   "set": "9502",
+   "check": "undefined_tag",
+   "subject": "TA-08 on A800 is not identified on the drawings",
+   "verdict": "real",
+   "why": "TA tags not defined (not in answer key)"
+  },
+  {
+   "set": "9502",
+   "check": "undefined_tag",
+   "subject": "TA-01 on A800 is not identified on the drawings",
+   "verdict": "real",
+   "why": "TA tags not defined (not in answer key)"
+  },
+  {
+   "set": "9502",
+   "check": "undefined_tag",
+   "subject": "TA-04 on A800 is not identified on the drawings",
+   "verdict": "real",
+   "why": "TA tags not defined (not in answer key)"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "P-9 has no entry in the pump schedule",
+   "verdict": "false",
+   "why": "existing pumps P-8/9/10"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "CH-2 has no entry in the water cooled chiller schedule",
+   "verdict": "false",
+   "why": "schedule lists CH-1 THRU CH-4"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "CH-3 has no entry in the water cooled chiller schedule",
+   "verdict": "false",
+   "why": "schedule lists CH-1 THRU CH-4"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "P-10 has no entry in the pump schedule",
+   "verdict": "false",
+   "why": "existing pumps P-8/9/10"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "P3 has no entry in the pump schedule",
+   "verdict": "real-other-trade",
+   "why": "note names pump P-3, on no drawing or schedule (P-4/P-5 are the pair)"
+  },
+  {
+   "set": "9502",
+   "check": "unscheduled_mark",
+   "subject": "P-8 has no entry in the pump schedule",
+   "verdict": "false",
+   "why": "existing pumps P-8/9/10"
+  },
+  {
+   "set": "9502",
+   "check": "wall_material_conflict",
+   "subject": "CMU section 7/S800 cut through concrete-looking walls on S200",
+   "verdict": "real",
+   "why": "CMU vs concrete wall (bidder Q26/27)"
+  },
+  {
+   "set": "9502",
+   "check": "wall_without_section",
+   "subject": "No section cut through the W24 wall on S200",
+   "verdict": "real",
+   "why": "walls with no section (bidder Q35/36)"
+  },
+  {
+   "set": "9502",
+   "check": "wall_without_section",
+   "subject": "No section cut through the W30 wall on S200",
+   "verdict": "real",
+   "why": "walls with no section (bidder Q35/36)"
+  },
+  {
+   "set": "9502",
+   "check": "wall_without_section",
+   "subject": "No section cut through the W30 wall on S200",
+   "verdict": "real",
+   "why": "two more uncut walls"
+  },
+  {
+   "set": "9502",
+   "check": "wall_without_section",
+   "subject": "No section cut through the W30 wall on S200",
+   "verdict": "real",
+   "why": "two more uncut walls"
+  },
+  {
+   "set": "9782-ops",
+   "check": "CE-04-08-Q02",
+   "subject": "Brick ledge top elevation not given (S101D note 18)",
+   "verdict": "real",
+   "why": "brick ledge elevation (bidder Q45/51)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "grid_mismatch",
+   "subject": "Grid numbered lines named differently in the architectural and structural drawings",
+   "verdict": "real",
+   "why": "grid 23.6=23.7, 19.1=19"
+  },
+  {
+   "set": "9782-ops",
+   "check": "open_item_note",
+   "subject": "Open item on S301: \"FATIGUE NUMBER OF LOAD CYCLES = TBD\"",
+   "verdict": "real",
+   "why": "crane runway data TBD on S301"
+  },
+  {
+   "set": "9782-ops",
+   "check": "open_item_note",
+   "subject": "Open item on A202 and A203: \"CUSTOM COLOR - TBD\"",
+   "verdict": "false",
+   "why": "custom colour TBD"
+  },
+  {
+   "set": "9782-ops",
+   "check": "open_item_note",
+   "subject": "Open item on S301: \"NUMBER OF WHEELS = TBD\"",
+   "verdict": "real",
+   "why": "crane runway data TBD on S301"
+  },
+  {
+   "set": "9782-ops",
+   "check": "open_item_note",
+   "subject": "Open item on S301: \"MAXIMUM WHEEL LOAD = TBD\"",
+   "verdict": "real",
+   "why": "crane runway data TBD on S301"
+  },
+  {
+   "set": "9782-ops",
+   "check": "unmarked_element",
+   "subject": "Element with no type mark on S202 at grid 23/B.4",
+   "verdict": "false",
+   "why": "keyed note 3: light-gauge framed wall, not masonry"
+  },
+  {
+   "set": "9782-parks",
+   "check": "CE-04-08-Q02",
+   "subject": "Top-of-wall elevations not shown along foundation walls on S100",
+   "verdict": "real",
+   "why": "top-of-wall elevations missing on S100"
+  },
+  {
+   "set": "9782-parks",
+   "check": "dangling_reference",
+   "subject": "Sheet S301 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "S301 is in another firm's old drawings"
+  },
+  {
+   "set": "9782-parks",
+   "check": "grid_mismatch",
+   "subject": "Grid numbered and lettered lines named differently in the plumbing and structural drawings",
+   "verdict": "real-other-trade",
+   "why": "P/E/M sheets name grid one off from S200"
+  },
+  {
+   "set": "9782-parks",
+   "check": "grid_mismatch",
+   "subject": "Grid numbered and lettered lines named differently in the electrical and structural drawings",
+   "verdict": "real-other-trade",
+   "why": "P/E/M sheets name grid one off from S200"
+  },
+  {
+   "set": "9782-parks",
+   "check": "grid_mismatch",
+   "subject": "Grid numbered lines named differently in the mechanical and structural drawings",
+   "verdict": "real-other-trade",
+   "why": "P/E/M sheets name grid one off from S200"
+  },
+  {
+   "set": "9782-parks",
+   "check": "open_item_note",
+   "subject": "Open item on A001: \"TO BE DETERMINED\" in ARCHITECTURAL SYMBOLS:",
+   "verdict": "false",
+   "why": "'TBD' is a symbol in the legend"
+  },
+  {
+   "set": "9782-parks",
+   "check": "open_item_note",
+   "subject": "Open item on A001: \"TBD\" in ARCHITECTURAL SYMBOLS:",
+   "verdict": "false",
+   "why": "'TBD' is a symbol in the legend"
+  },
+  {
+   "set": "8027",
+   "check": "dangling_reference",
+   "subject": "Sheet A112 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "'A1 / A112' is the legend's example callout"
+  },
+  {
+   "set": "8027",
+   "check": "grid_spacing",
+   "subject": "Grid spacing A-B differs between F102 and S102",
+   "verdict": "false",
+   "why": "S102 bubble A on a jogged leader; both sheets print 2'-11 1/2\""
+  },
+  {
+   "set": "8027",
+   "check": "open_item_note",
+   "subject": "Open item on E300: \"FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHI\u2026\"",
+   "verdict": "false",
+   "why": "fixture colour to be confirmed"
+  },
+  {
+   "set": "8027",
+   "check": "unscheduled_mark",
+   "subject": "DS-60R has no entry in the disconnect and starter schedule",
+   "verdict": "real-other-trade",
+   "why": "DS-60R not in disconnect schedule"
+  }
+ ]
+}

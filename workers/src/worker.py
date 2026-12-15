@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from bullmq import Queue, Worker
 
 import config
+import pdftext
 import db
 import doc_errors
 import logutil
@@ -344,4 +345,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
+    pdftext.install()  # symbol-font text read as letters (page processes install it too)
     asyncio.run(main())

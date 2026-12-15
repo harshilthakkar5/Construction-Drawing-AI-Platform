@@ -69,10 +69,11 @@ MIN_MATCHED_SHARE = 0.5
 # How many more lines the best offset must match than the runner-up. One is
 # what a one-bay shift of a regular grid costs, so one is not enough.
 MIN_MARGIN = 2
-# Distinct naming pairs compared at most — a 1000-sheet set with every plan
-# gridded identically collapses to a handful, and a set that does not is not
-# one this check can read in bulk.
-MAX_SYSTEMS = 80
+# Grids compared at most. A grid is kept PER SHEET (scale and discipline are per
+# sheet), so this counts gridded sheets, not distinct namings: 80 cut the UT Law
+# set (351 sheets, 103 grids) before its architectural sheets when the structural
+# set was uploaded first, and RFI 002 depended on upload order. A pair is cheap.
+MAX_SYSTEMS = 600
 # A label's bubbles further apart than this ALONG its axis are two different
 # lines that share a name — two viewports, not one grid. The two ends of one
 # line differ by a few points (S2.105's H: 18pt for a kinked line); two views
@@ -514,19 +515,39 @@ def line_aliases(systems: list[GridSystem], pages: dict[str, Page]) -> dict[str,
     """Per discipline, the pairs of names one drawn line carries (grid.shared_lines):
     UT Law's structural sheets bubble one line "2.3" at one end and "2.4" at
     the other, and "1.4"/"1.5" the same way. Only pairs — a group of three is
-    an enlarged plan whose bubbles were all pushed to one edge."""
+    an enlarged plan whose bubbles were all pushed to one edge. A pair another
+    sheet of the discipline draws as two SEPARATE lines in the same direction is
+    two lines (UT Law's 4 and 4.5: together on 2 sheets, apart on 10): kept, it
+    read "4/4.5 = 6.3" and "4/4.5 = 6" and split RFI 002 into two RFIs. Only the
+    same direction counts: the other one holds a two-named line's END bubbles,
+    which are always apart (2.3 and 2.4 at the two ends of one row)."""
     from grid import shared_lines
 
-    out: dict[str, set[frozenset[str]]] = {}
+    together: dict[tuple[str, str], set[frozenset[str]]] = {}
+    seen: list[tuple[str, str, dict, set]] = []
     for system in systems:
         page = pages.get(system.page_id)
         if page is None:
             continue
-        for axis in (system.along_x, system.along_y):
-            for group in shared_lines(axis):
+        for direction, axis in (("x", system.along_x), ("y", system.along_y)):
+            groups = {frozenset(g) for g in shared_lines(axis)}
+            seen.append((_discipline(page), direction, axis, groups))
+            for group in groups:
                 if len(group) == 2:
-                    out.setdefault(_discipline(page), set()).add(frozenset(group))
+                    together.setdefault((_discipline(page), direction), set()).add(group)
+    for discipline, direction, axis, groups in seen:
+        pairs = together.get((discipline, direction), set())
+        for pair in list(pairs):
+            if pair <= axis.keys() and pair not in groups:
+                pairs.discard(pair)
+    out: dict[str, set[frozenset[str]]] = {}
+    for (discipline, _), pairs in together.items():
+        out.setdefault(discipline, set()).update(pairs)
     return out
+
+
+# Agreeing line pairs a finding needs before a disagreeing pair or two is read as a misread, not a second dispute.
+MIN_AGREE = 6
 
 
 def _merge_by_discipline(found: dict[str, dict], pages: dict[str, Page],
@@ -574,12 +595,18 @@ def _merge_by_discipline(found: dict[str, dict], pages: dict[str, Page],
             # A line with two names agrees with either of them: one sheet reads
             # the architect's 3.2 as structural 2.3, the next as 2.4, and both
             # are the same drawn line.
-            if any(not same(right, fwd.get(l, r), r) or not same(left, back.get(r, l), l) for l, r in oriented):
+            clash = [(l, r) for l, r in oriented if not same(right, fwd.get(l, r), r) or not same(left, back.get(r, l), l)]
+            # A pair or two that disagree among many that agree is a near-coincident secondary line read
+            # off by one (UT Law S0.302's "5 = 8.2" beside fourteen pairs the dispute already has): the
+            # same dispute, not a second RFI. Only the agreeing pairs join the mapping.
+            agree = len(oriented) - len(clash)
+            if clash and not (fwd and agree >= MIN_AGREE and len(clash) * 4 < len(oriented)):
                 singles[fp] = entry
                 continue
             for l, r in oriented:
-                fwd.setdefault(l, r)
-                back.setdefault(r, l)
+                if (l, r) not in clash:
+                    fwd.setdefault(l, r)
+                    back.setdefault(r, l)
             merged.append((fp, entry))
         # One fingerprint seen on three or more sheets is still the whole
         # dispute (the same renaming between A3.01 and S2.105 and S0.302):

@@ -327,6 +327,12 @@ projects/{projectId}/
   project (no fixed count limit); document version management (revisions of the same drawing).
 - FR-6: PDFs merged VIRTUALLY, not physically — see page manifest, above.
 - FR-7: OCR applied automatically when a page lacks a text layer.
+  A text layer can also be SCRAMBLED: some CAD exports embed symbolic fonts and PyMuPDF reports every
+  letter as U+F000 + its code ("A1.2A" → "\uf041\uf031…"). Madison's Bartillon Shelter bid set (public, contract 9358)
+  had 246 of 247 sheets so — no sheet number, chunk or check worked. `workers/src/pdftext.install()` wraps
+  `fitz.Page.get_text` (worker.py, the page processes, refresh_gridmarks.py) and decodes a page only when ALL its
+  private-use codes lie in U+F020–U+F0FF; Denver's glyph-numbered codes (U+F001…) are left untouched. Over every cached
+  set it changes Madison's 246 pages and Victaulic's one "NORTH" only. `search_for` is not covered.
 - FR-8: Per page, extract text, images, tables, title-block metadata, page number.
 - FR-9: Per-document processing status visible to the user: `uploaded → processing →
   completed / failed`.
@@ -2622,6 +2628,14 @@ false one is a question someone has to answer:
     (`classify.PREFIX_TO_DISCIPLINE`, not a second table), and it must not appear in any page's
     scraped title-block text (the sheet may be there with its number misread). A callout number
     must stand alone: without that lookbehind `ASTM A36/A572` is detail 36 on sheet A572.
+    A STACKED callout counts too ("1" on one line, "S8.13" on the next — Madison 9358's bidder RFI,
+    Add. 2 Q7), never on the index page, and only when the sheet is written with the mark (dot or
+    hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). A sheet named
+    on a line with "DWGS/DRAWINGS DATED" belongs to an older set (Parks S001 "TAKEN FROM S301 ANGUS YOUNG DWGS
+    DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
+    MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
+    writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
+    S174 SMOKE"). Over every set here it adds S8.13 only.
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered
@@ -2663,6 +2677,13 @@ false one is a question someone has to answer:
     (`catalogue_ids`, applied to the schedule side too): Leland's "SIMPSON A34" angle was reported
     missing from an EPOXY ANCHOR SCHEDULE whose only A tokens were "A307 OR A36 STEEL" and ASTM A615. On JETRIGHT's 103 pages: exactly one
     finding, F6.0 on S2.01 — a reviewer's JR-001.
+    A detail callout beside one of the set's UNDOTTED sheet numbers is not a mark either ("E4" over "A503", "E3 C1
+    A503": Ops numbers details by sheet zone and sheets without a dot, so `detail_ids`' dotted pattern missed them and
+    five callouts read as equipment/doors missing from a schedule), nor is a schedule title right after SEE/REFER TO
+    on the line before ("ROLL UP GARAGE DOOR, SEE / DOOR SCHEDULE"). Over the ten local sets only those five go.
+    A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
+    work never lists (Warner Park P-8/9/10). A schedule row listing a RANGE ("CH-1 THRU CH-4", THROUGH/TO, at most
+    `MAX_RANGE` wide) lists every mark in it (Warner Park M800 chillers CH-2/CH-3).
   * `tag_value_conflict` — one equipment tag (letters-hyphen-number: RTU-3, CF-2) printed with
     two different ratings of one equipment unit (MBH, HP, CFM, GPM, KW, KVA, TONS, BTUH) on two
     SHEETS: RTU-3 at 80 MBH on P0.02 and P1.03, 100 MBH on P1.04 (a reviewer's JR-002). The tag is
@@ -2671,7 +2692,10 @@ false one is a question someone has to answer:
     INPUT and OUTPUT MBH gives neither); one sheet alone is two quantities, never a conflict; pipe
     sizes and dimensions are not ratings. High when two sheets agree against a third. Blind spot:
     a schedule pasted in as a PICTURE has no text — JETRIGHT's M0.02 and E0.05 are images, so
-    CF-2's 2 HP against 2-1/2 HP is invisible to it.
+    CF-2's 2 HP against 2-1/2 HP is invisible to it. A tag printed with two values on ONE sheet is a
+    type or two quantities and is never compared (Warner Park DL-1 at 220 and 225 CFM in two rooms;
+    AHU-1's two coils, 90 and 12 GPM), nor is an air outlet printed with its neck size ("TG-1 14/8",
+    "SG-1 12\"Ø") — each is set to its own room. Over the ten local sets that removes WP's six, nothing else.
   * `illegible_schedule` — a schedule pasted as a picture too coarse to read (page_ocr measured:
     under 72 DPI, full of text, mostly unreadable). One finding per sheet asking for a legible copy;
     no value is ever read off it. E0.05 is that case, which is why CF-2 is still not compared.
@@ -2683,6 +2707,12 @@ false one is a question someone has to answer:
     FABRICATOR, SUPPLIER, SHOP DRAWINGS, SUBMITTAL, IN FIELD, OWNER, ALLOWANCE…) — that is settled
     through their channel (Victaulic E0.1: fixtures "TO BE DETERMINED BY OWNER", "TBD … $2,500.00
     allowance"; a dot between digits is a decimal, never the sentence's end). Both are counted in the scan's notes.
+    A COLOUR left open ("COLOR TBD", "CUSTOM COLOR - TBD") is picked from samples and counted the same way
+    (Denver's nine), and TBC/TBD the set defines as a name ("BONDING CONDUCTOR (TBC)") is never a marker.
+    "TBD" over "TO BE DETERMINED" on two lines is an abbreviation list (Parks/Ops A001); "COLOR SELECTIONS TO
+    BE CONFIRMED" is a colour (8027 E300). Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
+    quote after it (A-764 quoted a Braille line). A table is named by a line saying SCHEDULE/LEGEND/TABLE
+    before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2690,8 +2720,15 @@ false one is a question someone has to answer:
     printed at, read once per `MAP_VERSION` (~1 s a page) and saved on `pages.detailMap`. A sheet is
     trusted only with ≥ `MIN_TITLED` (3) titles read, and a number printed ≥ `LARGE_SHARE` of its
     detail numbers' size is a title the reader missed, never a missing detail. A sheet not in the set
-    is `dangling_reference`'s. Linked to library U-07. Measured before shipping: 2 on Leland
-    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. Tried and rejected at the same time: saving one AI
+    is `dangling_reference`'s. Linked to library U-07. Its reverse is a review HINT, never a finding
+    (`detail_map.unpointed_hint`, `rfi_review.unpointed_detail_aids`): titled details on a reviewed sheet that no
+    symbol in the set points to, when the set points to at least half that sheet's details (TYP/plan/elevation/
+    schedule titles skipped; only once every live page is in the map — nothing is read for it). Madison S8.10 details
+    1 and 2 (bidder Q5, "where do these apply?"); as an RFI it was ~1 real sheet in 20 (Madison 7, UT Law 12, Denver 1).
+    Reasoning and verification are told such a problem is WHERE the detail applies: the first paid run (Madison S8.10,
+    anchor bolts) used the hint but asked 2/S8.10's rod embedment instead. Measured before shipping: 2 on Leland
+    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), and a number BESIDE the
+    sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
     needed, ran ~1,350 tokens, and at that length saves 7–10% on a whole-library run and costs more
     on one package.
@@ -2716,6 +2753,91 @@ false one is a question someone has to answer:
     C01, B01. On Leland, UT Law, Victaulic and Concourse B (812 pages) it reads 51 deferring rows
     (Leland S9.01's PT beam forces, which the PT plans DO print) and raises nothing; the positive
     case is held by a drawing made in the test, so its real-set precision is unmeasured on a loop.
+  * `undefined_tag` (`workers/src/undefined_tags.py`, text) — a tag drawn while ≥3 of its family are NAMED on the
+    drawings ("GRAB BARS, TA-02", "TA-02: …", or in a legend) and it is not: Warner Park (Madison 9502) bidder Q42/Q46,
+    "what is TA-01?". Never a family with a SCHEDULE (`unscheduled_mark`'s), more bare tags than named (a numbering),
+    a sheet number, a SEE/REFER pointer, an R-value beside insulation words, or a bare use read by OCR. Medium: the
+    specs may name it. Over every local set (1,723 pages) it raises TA-01/04/08 on A800 and Bartillon's GLT-9/GLT-12,
+    which its own glass-type legend leaves out. `benchmarks/rfi_scorecard.py` scores it with the other checks.
+    `benchmarks/rfi_precision.py` scores the other side — how many RAISED findings are real — against hand
+    verdicts in `rfi_precision_verdicts.json` (set, check, subject → real / real-other-trade / false / unclear),
+    re-running the text checks from the current code with the scan's scope filter and reading the rest from the
+    last scan; a finding nobody judged is listed UNJUDGED, never counted. Run it before and after a check change.
+  * `deferral_loop` (`workers/src/deferral_loops.py`, text) — two disciplines' notes each sending the reader to the
+    other for one value: Warner Park S200 "SEE ARCH FOR LEDGE ELEVATIONS, TYP" and A400 "CONCRETE LEDGE - SEE
+    STRUCTURAL FOR ELEVATIONS" (the paid element review's one good find there). A pointer names a DISCIPLINE ("SEE
+    ARCH", "PER CIVIL"; "SEE PLAN" is another check's), only between two disciplines pointing at EACH OTHER, and
+    both notes must share a value word (`FIELD`: elevation, size, location …) AND an element word — Ops' "EQUIPMENT
+    SUPPORT FRAME; SEE STRUCTURAL" / "HOSE REEL SUPPORT, SEE ARCH" share words and name no value. Medium. Over all ten
+    local sets (~1,700 sheets) it fires once, on that ledge. Not linked to a review question.
+  * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
+    room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
+    ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a
+    schedule page; a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
+    every local set it raises 105D-4 and Bartillon's 114B (drawn on A1.1A to the staff patio, untagged), nothing else.
+  * `footing_size_conflict` (`workers/src/footing_sizes.py`, PDF) — the plan puts a footing mark right beside a detail
+    symbol (≤ `NEAR_PT`, no other mark within `MARGIN_PT` more), a WALL / CONTINUOUS footing schedule with a WIDTH
+    column gives that mark one width, and the detail prints one footing size ("20\"x12\" FTG", "2'-0\" WIDE FOOTING",
+    attributed by its title) at least 2" different. Warner Park (9502) bidder Q38: W24 = 2'-4" on S002 beside 2/S800,
+    whose TYPICAL STOOP prints 20"x12". Linked to F02; a review passes it every project page (`every=`). Over every
+    local set it fires once, on that stoop — only Warner Park and Bartillon have a wall footing schedule it can read.
+  * `wall_without_section` (`workers/src/section_cuts.py`, PDF) — a foundation wall run no section symbol cuts, on a
+    foundation plan that cuts most of its walls. Warner Park (9502) bidder Q35/Q36: S200 cuts nearly every wall but not
+    the ones along line 1 between EH and EK and along EK. Walls are read from the RENDERED page (S200 draws them as
+    raster tiles): two long parallel lines 4"–24" apart at the printed scale, light between (a filled title-block band
+    is not a wall), merged into runs and split where another wall ends against them (a T). A run ≥ 12 ft is cut when a
+    symbol sits within 8 ft. Silent unless ≥ 3 symbols, ≥ 4 runs and ≥ 60% of runs cut — a plan relying on typical
+    sections owes nothing (Denver S-101A 5/18, Bartillon S1.1A 8/32, 8027 S101 13/35 cut: all silent). A wall with an
+    EXISTING label beside it, or at the end of that label's leader line, is skipped. Low confidence. Over every local
+    set it fires only on S200: Q35, Q36 and two more uncut runs (the W24 wall at the top, a short W30 return). Linked
+    to F02. Not read: 9782's foundation plans, whose titles are not in the text layer.
+  * `wall_material_conflict` (`workers/src/wall_materials.py`, PDF) — a foundation plan cuts a CMU-wall section and a
+    concrete-wall section through walls it draws ALIKE. Warner Park (9502) bidder Q26/Q27: S200 cuts 7/S800 "TYP REINF'D
+    CMU WALL" through the W28 wall, drawn like the W30 wall 1/S800 "CONCRETE FROST WALL" cuts (concrete up to the floor,
+    CMU above, was the answer). A section's material is its title in the project map (ends in WALL, names one of
+    CMU/masonry or concrete); the wall it cuts is the nearest `section_cuts.read_runs` run within 8 ft; thickness is
+    measured LINE CENTRE to line centre on the render (a hatched wall measures thin, so never matches a plain one; line
+    weight does not move it). Same within 2". S200 reads both walls 16", which its own 1'-4" dimensions print. Low
+    confidence, linked to F02, `every=` in a review. Over every local set (8 projects) only S200 cuts walls with both
+    materials, and it fires once there.
+  * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
+    5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
+    RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
+    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04.
+  * `pier_off_grid` and `pier_above_grade_beam` (`workers/src/pier_geometry.py`, foundation plans only) — Denver
+    RFI 001 Q2 and Q3. Piers are RINGS 1'-6"–5'-0" across at the printed scale (a dashed circle of short pieces or
+    curves; each piece votes for a centre one radius along its normal; a ring with a word inside is a section
+    symbol or bubble). Q2: a ring 3"–12" off its nearest grid line, with no length written ALONG that direction
+    within 9 ft (an elevation is not one) — further off is placed by something else. Q3: a box tag (mark over
+    elevation, "DP24B-8'" / 93'-3") names the nearest ring's top; a "B/GB=" note whose leader dot lands on that ring
+    gives the beam bottom; a top matching no landing and above the lowest is flagged (S-101A: 3 of 4 such piers
+    match exactly). Over 968 pages (Denver S+A, UT Law S+A, Victaulic, two more) each fires once, on the RFI's pier.
+    The foundation-plan gate carries Q2's precision: run on every page it also fires on three UT Law framing plans.
+    Linked to F04, C03 / B03.
+  * `pilaster_width` (`workers/src/pilaster_width.py`) — Denver RFI 002 Q3: S-101B draws the pilaster at 4/D 3'-0"
+    wide and its symbol (TYP 6/S-323) sends the reader to a TYPICAL PILASTER view dimensioned 1'-3" + 1'-3" = 2'-6". Plan
+    side: a dashed outline 1'-0"–6'-0" across on a wall that runs on past both sides (a corner pilaster has its own view),
+    the one nearest the symbol within 8 ft and clearly nearer than the next. Detail side: the cell above the detail's big
+    number, only a view titled TYPICAL … PILASTER (never corner/end/section/"AT"), and its one row of lengths along the
+    view's wall (one row only; two that disagree say nothing). Flags a difference ≥ 3". Every typical pilaster on S-101A/B
+    is drawn 3'-0", so an odd-one-out rule would not see it. Linked to C01 and CE-07-02-Q02. A review passes it every
+    project page (`every=`) since the detail sheet need not be reviewed. Over 654 pages (Denver S + A, UT Law S + A,
+    Victaulic) it fires once, on the RFI's pilaster.
+  * `detail_location` (`workers/src/detail_location.py`) — Denver RFI 002 Q2 ("verify pilaster size at grid 8/C"): the
+    symbol at 8/C on S-101B points to 10/S-323, titled "PILASTER AT 8/B.7", and S-101B has no grid B.7 (the detail prints
+    no pilaster size either). A detail's title is the text on its big number's row; only "AT <a>/<b>" with grid-shaped
+    names counts ("AT 3/S-201" is a sheet). A name must be on NEITHER axis of ANY plan pointing at the detail, each read
+    with ≥3 names a way — a partial plan not reaching the line is the false finding this guards. Linked to C01 and
+    CE-07-02-Q02; a review passes it every project page (`every=`). Over 654 pages (Denver S + A, UT Law S + A,
+    Victaulic) it fires once, on the RFI's detail — but only ONE detail in those sets is titled at a grid pair, so its
+    precision on other sets is unmeasured.
+  * `deferred_at_grid` (`workers/src/deferred_at_grid.py`) — Denver RFI 002 Q1 (corner pilaster sizes at 1/A and 7/A): 6/S-323
+    has a view titled "CORNER PILASTER AT 1/A & 7/A" whose only distances read SEE PLAN, and S-101A/B print no length
+    there. A view title is a BOLD line "<element> AT a/b [& c/d]" (notes are not bold; underlines were tried and leaders
+    run under notes too); the view is what lies above it with no bold title nearer below, and counts only with a bare
+    SEE PLAN and no length ≥ 12". On every plan pointing at the detail whose grid has the names, a crossing with no length
+    within 4 ft is unanswered; one plan dimensioning every crossing answers it. Linked to C01 and CE-07-02-Q02. Over 654
+    pages (Denver S + A, UT Law S + A, Victaulic) it fires once, on the RFI's corner pilasters — the only such view there.
   * `grid_mismatch` (`workers/src/rfi_grid.py`) — one grid line named differently by two
     drawings: the structural sheet's row 6 is the architectural sheet's row 9. Built from a real
     client RFI ("CONFIRM THE GRID LAYOUT", S2.105 against A3.01) that the three text checks
@@ -2755,9 +2877,14 @@ false one is a question someone has to answer:
     dispute between two disciplines is ONE RFI (`_merge_by_discipline`): the full-scan audit
     turned the client's RFI 002 into five findings (two sheet pairs, both axes) where the team
     wrote one. Cross-page findings between the same two disciplines merge when their renamings
-    agree; one that contradicts the merged mapping is a separate dispute; a lone finding keeps its
+    agree; one that contradicts the merged mapping is a separate dispute — unless it agrees on at least `MIN_AGREE` (6)
+    pairs and under a quarter clash (a near-coincident secondary line read a step off: UT Law S0.302's "5 = 8.2" beside
+    fourteen agreeing pairs split RFI 002 into four findings once the scope fix stopped hiding them); a lone finding keeps its
     old fingerprint so an RFI already accepted from it is not proposed again. The highlight is ONE END of the
     renamed lines, never their union, which spans the sheet. `RFI_GRID_CHECK=false` skips it.
+    A grid is kept per SHEET, so `MAX_SYSTEMS` (600) counts gridded sheets: at 80 the UT Law set
+    (103 grids) dropped its architectural sheets when the structural set was uploaded first, and
+    RFI 002 depended on upload order (e2e, Dec 2026).
     `align` refines the winning vote bin by trying the median of EACH of its three bins and
     keeping the best: one median over all three was pulled off a true offset sitting just past a
     bin edge (A1.01 against S2.01 at -27.3pt landed at -22.8, matched 2 lines instead of 17) and
@@ -3065,7 +3192,7 @@ the verifier's wording only if it is `grounded` and no guard refused it, else th
 under the question as "Considered, not raised", and `POST /reviews/:runId/set-aside/keep` files one
 as a LOW pending candidate (409 if its fingerprint is on file). On Leland the AI proposed RFIs 008
 and 009 when asked directly and verification rejected both — this is where a person overrules it.
-A PLAN OF ANOTHER FLOOR IS NOT EVIDENCE ABOUT THIS ONE (`off_floor`, run in `accept` before `guard`): the related-pages search ignores floors, so a UT Law review of S2.105 (Level 5) read A3.01-A3.08 and raised "S2.105's overall 190'-0\" differs from A3.05's 165'-11\"" — A3.05 is Level 6. When a named sheet is a plan with a floor read (`target_floors`), a cited plan whose `pages.levels` share none of those floors is dropped from an AI finding; the finding is rejected when nothing else supports it, when its subject/question names that sheet, or when a conflict is left one source. Sections, details and multi-floor plans that include this floor never count; code findings (grid naming, missing detail) are saved by their own path and untouched. On the 73 stored local review findings it changes one AI finding (trimmed, kept). A FOUNDATION plan with no floor read (title FOUNDATION/PIER/PILE/FOOTING/GRADE BEAM) counts as the lowest floor any plan in its documents names (`floors_of_rows`): UT Law's S1.102 "Foundation Pier Layout Plan" has no level, and a Level 5 review raised two "column sizes differ between S2.105 and S1.102" drafts from it. On all 351 UT Law sheets only S1.102, S1.110 and S1.111 gain a floor (Level 1). The search stays on the floor too (`rankScope` + `offFloorPage`/`targetFloors` in `rfiReviewRules.ts`, `floorsOf` from `pages.levels`): a plan the related-pages search found that draws none of the named plans' floors is left out and listed in `omitted` ("a plan of LEVEL 6, not LEVEL 5"); named and forced sheets (references) are kept whatever their floor. The floor comes from the SHEETS picked, not the Level picker. Re-planned, the S2.105 + S4.135 RFI drops 22 other-floor plans and keeps A3.04 (Level 5); a project-wide code finding on a left-out sheet (2A/S0.132 on S1.101, Level 1) no longer reaches that review. A REFERENCE IS NOT A VALUE. Leland 002, 008 and 009 were each judged answered because the drawing
+A PLAN OF ANOTHER FLOOR IS NOT EVIDENCE ABOUT THIS ONE (`off_floor`, run in `accept` before `guard`): the related-pages search ignores floors, so a UT Law review of S2.105 (Level 5) read A3.01-A3.08 and raised "S2.105's overall 190'-0\" differs from A3.05's 165'-11\"" — A3.05 is Level 6. When a named sheet is a plan with a floor read (`target_floors`), a cited plan whose `pages.levels` share none of those floors is dropped from an AI finding; the finding is rejected when nothing else supports it, when its subject/question names that sheet, or when a conflict is left one source. Sections, details and multi-floor plans that include this floor never count; code findings (grid naming, missing detail) are saved by their own path and untouched. On the 73 stored local review findings it changes one AI finding (trimmed, kept). A kept CONFLICT must quote lengths its sheets print (`unprinted_lengths`, after `off_floor`): a Denver PD review read A-101's whole-sheet picture as 26'-0" for the 5-4 bay against S-101A's 26'-6", and A-101's own text (text layer + OCR chunks, `page_words`) prints 26'-6" and never 26'-0". A length printed without its inch mark, or an inch value printed as a bare number, counts as printed; a sheet drawn as lines or with no words read is never checked. Over every stored review finding quoting a length it drops that one only. A FOUNDATION plan with no floor read (title FOUNDATION/PIER/PILE/FOOTING/GRADE BEAM) counts as the lowest floor any plan in its documents names (`floors_of_rows`): UT Law's S1.102 "Foundation Pier Layout Plan" has no level, and a Level 5 review raised two "column sizes differ between S2.105 and S1.102" drafts from it. On all 351 UT Law sheets only S1.102, S1.110 and S1.111 gain a floor (Level 1). The search stays on the floor too (`rankScope` + `offFloorPage`/`targetFloors` in `rfiReviewRules.ts`, `floorsOf` from `pages.levels`): a plan the related-pages search found that draws none of the named plans' floors is left out and listed in `omitted` ("a plan of LEVEL 6, not LEVEL 5"); named and forced sheets (references) are kept whatever their floor. The floor comes from the SHEETS picked, not the Level picker. Re-planned, the S2.105 + S4.135 RFI drops 22 other-floor plans and keeps A3.04 (Level 5); a project-wide code finding on a left-out sheet (2A/S0.132 on S1.101, Level 1) no longer reaches that review. A REFERENCE IS NOT A VALUE. Leland 002, 008 and 009 were each judged answered because the drawing
 points elsewhere ("T.O.C. SEE PLAN", "SEE 24/S4.02", "SEE CIVIL") — never checking the place it points
 to. Discovery records such a field `unknown` with the reference quoted; reasoning proposes the problem
 `needs_evidence` with the referenced sheet in `searchFor`; and `contested` now also catches a rejection
@@ -3402,13 +3529,13 @@ expanded over all 120 elements) and its rebar ELEMENTS (CE-01-05, CE-12-03), and
 line); the planner drops them from a saved set's questions too and stores `scope.outOfScope` (in `scopeHash` only when present); the
 worker's reasoning and verification prompts carry an `<out_of_scope>` block, and a candidate whose element or FIRST issue sentence is
 about the topic is set aside before verification ("out of scope", under Considered, not raised, where a person can still keep it).
-The scan and the full AI scan do not read it yet (neither is on screen). A second topic, `interiors` (out by default too), is matched by SHEET TITLE (`sheets`: interior elevations, casework, millwork,
+The code-check scan applies the sheet half too (`rfi_review.project_out_of_scope`: `projects.rfiSettings` over `RFI_DEFAULT_OUT_OF_SCOPE`, codegen'd from `RFI_SETTINGS_DEFAULTS`): a finding touching an out-of-scope sheet is left out and its pending row goes. The full AI scan leaves those sheets out before pairing (`fullscan_plan.in_project_scope`, counted as `excludedBy.outOfScope`), so no AI call compares them. A second topic, `interiors` (out by default too), is matched by SHEET TITLE (`sheets`: interior elevations, casework, millwork,
 finish/furniture plans, signage — narrow on purpose: a finish schedule shares A1.05 with the rated assembly matrix, interior details can
 hold a shower's slab recess; on UT Law's 351 sheets it matches A7.80 only): a code finding with any evidence on such a sheet is left out
 of the review (`without_out_of_scope_sheets`, counted in the notes) and an AI problem citing only such sheets is set aside — the
 Victaulic test raised 1A/1B/A5.1 (A1.5's elevation tags into A5.1's interior casework elevations). Sheets the plan marks `drawnText`
 reach reasoning and verification as `<drawn_text_sheets>` (never claim a symbol is absent there), and `kept_for_placement` never
-repeats an absence-of-symbol claim (`_ABSENT_MARK`): it said "No step symbol … could be found" over S1.1A, whose note 13 draws it. A sentence saying what a symbol MEANS whose pointer is to its detail ("note 13: the step symbol indicates a footing step, SEE 8/S3.1") is not a deferral (`_defers`): read as one, the verifier's correct "the plans show the step symbols and elevation tags" was overruled and the kept question asked to "provide" the note. On Victaulic S1.1A every step has its top-of-footing elevation in a boxed tag either side (note 5), so `drawn_text_block` also says a value a legend gives by a tag is given wherever the tag is drawn. A run that leaves a code finding out of scope also DELETES that fingerprint's PENDING row (one row per fingerprint per project, so the 1A/1B findings an earlier run saved kept showing and being packaged). A KEPT problem claiming a symbol/tag is not shown, citing only `drawnText` sheets (`absent_on_picture_sheets`), becomes the grid-dimension question LOW when it is about place (`placement_only`, which also drops a bundled ask for values the tags give) and is set aside otherwise: verification kept "Footing step locations not shown … no step symbol visible" over S1.1A-C, which draw one at every step. The 26 Nov paid re-test (row 003) then showed three more gaps, each fixed: A5.1's stored title was one of its drawings ("ELEV @ LOBBY 101"), so a topic's `sheets` pattern now also reads the title the page PRINTS (`title_runs`: 1-3 consecutive whole lines ≤ 40 chars, none with a pointer word or a sheet number, never on a sheet-index page) — on Victaulic it matches A5.1 only, on UT Law A7.80 only, on Leland nothing; once OCR'd notes are chunks, a `drawnText` page's close-ups went to notes strips 2,000pt+ wide, so `withDrawingSlots` drops any piece over half the sheet's long side and gives the slot to the drawing; and "a missing step dimension cannot be seen" is an unproven absence (`_UNPROVEN_ABSENCE`), whose overruled question asks where ("Please locate each one from the grids") rather than to "provide it". Deleting a set (trash on its card, Delete on its page, confirmed) cancels its planned/queued/running reviews and deletes its PENDING findings in one transaction (they would be visible nowhere); accepted and dismissed ones stay. A set's findings are listed ONLY under that set: a card opens the set as its own page, breadcrumb "RFIs / <name>"
+repeats an absence-of-symbol claim (`_ABSENT_MARK`): it said "No step symbol … could be found" over S1.1A, whose note 13 draws it. A sentence saying what a symbol MEANS whose pointer is to its detail ("note 13: the step symbol indicates a footing step, SEE 8/S3.1") is not a deferral (`_defers`): read as one, the verifier's correct "the plans show the step symbols and elevation tags" was overruled and the kept question asked to "provide" the note. On Victaulic S1.1A every step has its top-of-footing elevation in a boxed tag either side (note 5), so `drawn_text_block` also says a value a legend gives by a tag is given wherever the tag is drawn. A run that leaves a code finding out of scope also DELETES that fingerprint's PENDING row (one row per fingerprint per project, so the 1A/1B findings an earlier run saved kept showing and being packaged). A KEPT problem claiming a symbol/tag is not shown, citing only `drawnText` sheets (`absent_on_picture_sheets`), becomes the grid-dimension question LOW when it is about place (`placement_only`, which also drops a bundled ask for values the tags give) and is set aside otherwise: verification kept "Footing step locations not shown … no step symbol visible" over S1.1A-C, which draw one at every step. The 26 Nov paid re-test (row 003) then showed three more gaps, each fixed: A5.1's stored title was one of its drawings ("ELEV @ LOBBY 101"), so a topic's `sheets` pattern now also reads the title the page PRINTS (`title_runs`: 1-3 consecutive whole lines ≤ 40 chars, none with a pointer word or a sheet number, never on a sheet-index page) — on Victaulic it matches A5.1 only, on UT Law A7.80 only, on Leland nothing. That claim had stopped being true (Dec 2026): any printed run CONTAINING the words counted, so UT Law left out 24 sheets (its unit plans, for a line "INTERIOR ELEVATIONS"; the site plan for "SIGNAGE."), Denver 36, 8027 20 (floor plans A101 for "35 BUILDING SIGNAGE"), and Warner Park A400 — the EXTERIOR elevations, for a view label "INTERIOR ELEVATION FOR GLAZING TYPES" — which hid its `deferral_loop` and its toilet-accessory `undefined_tag`. Now a stored title naming the sheet's kind (PLAN, SCHEDULE, SYMBOLS, INDEX…) is trusted alone, a printed run must END with the topic words and not follow a pointer or name another plan, the line before included (`_printed_title`: "RE:" / "ENLARGED PLANS &" over "INTERIOR ELEVATIONS"), and CASEWORK/MILLWORK/SIGNAGE count only beside a sheet noun ("SIGNAGE SCHEDULE", "DETAILS - MILLWORK"). UT Law: A7.80 only again; what is left elsewhere is interior elevation, finish, furniture and casework sheets, plus a few cover and symbol sheets (G0.1, A001) that print "INTERIOR ELEVATIONS" as a legend item; once OCR'd notes are chunks, a `drawnText` page's close-ups went to notes strips 2,000pt+ wide, so `withDrawingSlots` drops any piece over half the sheet's long side and gives the slot to the drawing; and "a missing step dimension cannot be seen" is an unproven absence (`_UNPROVEN_ABSENCE`), whose overruled question asks where ("Please locate each one from the grids") rather than to "provide it". Deleting a set (trash on its card, Delete on its page, confirmed) cancels its planned/queued/running reviews and deletes its PENDING findings in one transaction (they would be visible nowhere); accepted and dismissed ones stay. A set's findings are listed ONLY under that set: a card opens the set as its own page, breadcrumb "RFIs / <name>"
 (`store.openRfiSetId`, a browser history entry so Back closes it; the log and the chat list hide until "RFIs" is clicked; an open id the project has no set for — deleted, or another project's set brought back by Back — is cleared by `RfiSetsSection`, or the log stayed hidden behind the list) showing `SetFindings`, the same
 cached `rfi-set` query the full-view popup reads. A finding card shows its subject; the question, reasons and
 sources sit under "Show details". The work column's section header is sticky and the RFIs tab's "Needs your review" lists only
@@ -3448,7 +3575,14 @@ DRAW X and Y the same distance apart at their printed scales — A3.34's 6'-1" e
 grid 3.5, a dimension to something else. The same run exposed two grid-READING bugs that also
 fed Project checks: a bubble pushed sideways on a kinked LEADER was placed where it is printed
 (S2.106's G.9/H 18pt off → "G.9 = H"); `grid.leader_target` now follows the drafter's leader
-shape (stub, one diagonal, parallel piece; across the stub only, ≤ 2 bubble widths). Bubbles are
+shape (stub, one diagonal, parallel piece; across the stub only, ≤ 2 bubble widths). Only when no
+diagonal fits may the middle piece be a square JOG, across a stub shorter than the bubble and never
+where the bubble's own line carries on past the bend (`carries_on`: a dimension line meeting a grid
+line 5pt below Ops S2's "BL" bubble is not a jog). 8027 S102's A, 8.1 and 13 sat 2-4 ft off their
+lines and A-B read 4'-11" against the 2'-11 1/2" both sheets print — a false `grid_spacing` finding.
+Over 1,287 local pages it moves lines on 7 sheets (8027 S101-S104, Ops S2 x2, Victaulic A-series
+14.6/14.7), each checked on the picture to be a bubble jogged onto its own line (`GRID_CACHE_VERSION` 9,
+`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). Bubbles are
 still GROUPED by printed position — grouping by the moved one chained A3.01's dense secondaries
 into false axes and hid RFI 002. And a line with two names (S2.105/S2.106 bubble one line 2.3 at
 one end and 2.4 at the other) matched the architectural 2.3 to "2.4"; `rfi_grid._match` now lets
@@ -3495,7 +3629,12 @@ name, since GROUND is level 1 in the US and 0 in the UK (`FACTS_VERSION` 3). A N
 the API's `levelOf`; the last two share `fixtures/sheet-level.json`), and "LOWER LEVEL 1" is not
 "LEVEL 1". The scan reads the TITLE BLOCK's level first (`title_block_level`, the words after "SHEET
 TITLE"), as the planner's `pageLevel` already did: Leland's S2.30-B is "BASEMENT 2 - FOUNDATION PLAN"
-in its title block over a drawing titled "LEVEL 2 - FOUNDATION PLAN" (`FACTS_VERSION` 6). The no-pairs note names
+in its title block over a drawing titled "LEVEL 2 - FOUNDATION PLAN" (`FACTS_VERSION` 6). The catalogue then
+`settle`s each page from the title-block step's reading, in memory only: a sheet read "other" whose stored title
+names a plan is that plan (Parks S100 "FOUNDATION PLAN" printed only in the title block), a plan with no single
+level takes the ONE floor `pages.levels` names, and a FOUNDATION plan naming none is the lowest numbered floor
+(`floor_rank`/`FOUNDATION_TITLE`, shared with `rfi_review.floors_of_rows`). Two floors on one sheet stay unknown.
+Over 8 local sets: Parks 0 → 5 pairs, UT Law 75 → 84, the rest unchanged, no pair lost, code findings identical. The no-pairs note names
 the top reasons with counts, and an unpaired plan says whether it lacked a discipline, a partner
 discipline on its level, or a common scale.
 The same set's first plan said "Read 0 pages … 103 kept out": `live_pages` drops old revisions,

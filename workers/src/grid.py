@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 8
+STYLED_VERSION = 9
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
@@ -342,30 +342,59 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
             return (t[0], t[1])
         return None
 
-    for stub in segments:
-        if not (vertical(stub) or horizontal(stub)):
-            continue
-        for start, end in (((stub[0], stub[1]), (stub[2], stub[3])), ((stub[2], stub[3]), (stub[0], stub[1]))):
-            if abs(dist(start) - radius) > LEADER_TOUCH_PT or dist(end) <= dist(start) + 1:
+    def carries_on(stub, start, end) -> bool:
+        """The stub's own line runs on straight past its end (dashes included):
+        it is the grid line itself, met by a dimension line (Ops S-sheet "BL"
+        with an 8" dimension 5pt under the bubble), and not a leader."""
+        axis = 1 if vertical(stub) else 0
+        across = 1 - axis
+        ahead = 1 if end[axis] > start[axis] else -1
+        for t in segments:
+            if t is stub or not (vertical(t) if axis == 1 else horizontal(t)):
                 continue
-            diagonals = [(t, joined(end, t)) for t in segments if t is not stub]
-            for diag, bend in diagonals:
-                if bend is None or vertical(diag) or horizontal(diag):
+            if abs(t[across] - stub[across]) > 0.5:
+                continue
+            near = min((t[axis], t[axis + 2]), key=lambda v: abs(v - end[axis]))
+            if 0 <= (near - end[axis]) * ahead <= bubble.width:
+                return True
+        return False
+
+    # The drafter's diagonal first; a square jog only when no diagonal leader
+    # exists, so a bubble the diagonal rule already placed never moves.
+    for allow_jog in (False, True):
+        for stub in segments:
+            if not (vertical(stub) or horizontal(stub)):
+                continue
+            for start, end in (((stub[0], stub[1]), (stub[2], stub[3])), ((stub[2], stub[3]), (stub[0], stub[1]))):
+                if abs(dist(start) - radius) > LEADER_TOUCH_PT or dist(end) <= dist(start) + 1:
                     continue
-                for last in segments:
-                    if last is stub or last is diag:
+                # The middle piece may also be a square JOG across the stub (8027 S102
+                # bubble A: stub right, drop, line on), but only off a stub shorter
+                # than the bubble: a grid line's own solid run ends where a
+                # dimension line crosses it, and that crossing is not a leader.
+                short = dist(end) - radius <= bubble.width
+                diagonals = [(t, joined(end, t)) for t in segments if t is not stub]
+                for diag, bend in diagonals:
+                    if bend is None:
                         continue
-                    tip = joined(bend, last)
-                    if tip is None:
+                    jog = (allow_jog and short and (vertical(diag) if horizontal(stub) else horizontal(diag))
+                           and not carries_on(stub, start, end))
+                    if (vertical(diag) or horizontal(diag)) and not jog:
                         continue
-                    if vertical(stub) and vertical(last) and (tip[1] - bend[1]) * (end[1] - start[1]) > 0:
-                        x = last[0]
-                        if abs(x - cx) <= LEADER_MAX_DIAMETERS * bubble.width:
-                            return x, None
-                    if horizontal(stub) and horizontal(last) and (tip[0] - bend[0]) * (end[0] - start[0]) > 0:
-                        y = last[1]
-                        if abs(y - cy) <= LEADER_MAX_DIAMETERS * bubble.width:
-                            return None, y
+                    for last in segments:
+                        if last is stub or last is diag:
+                            continue
+                        tip = joined(bend, last)
+                        if tip is None:
+                            continue
+                        if vertical(stub) and vertical(last) and (tip[1] - bend[1]) * (end[1] - start[1]) > 0:
+                            x = last[0]
+                            if abs(x - cx) <= LEADER_MAX_DIAMETERS * bubble.width:
+                                return x, None
+                        if horizontal(stub) and horizontal(last) and (tip[0] - bend[0]) * (end[0] - start[0]) > 0:
+                            y = last[1]
+                            if abs(y - cy) <= LEADER_MAX_DIAMETERS * bubble.width:
+                                return None, y
     return None, None
 
 

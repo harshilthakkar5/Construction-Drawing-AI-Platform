@@ -65,16 +65,23 @@ def section_callouts(words: list[tuple], sheet: str) -> list[dict]:
             continue
         if rfi_checks.normalize(text) != want:
             continue
-        cx, height = (s[0] + s[2]) / 2, s[3] - s[1]
+        cx, cy, height = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2, s[3] - s[1]
+        # "7 A-410" in one tag: the number beside the sheet is the detail, not a
+        # room number printed above it (Denver A-410's "153").
         above = [(s[1] - n[3], n) for n in numbers
                  if abs((n[0] + n[2]) / 2 - cx) <= (s[2] - s[0]) / 2 and -0.5 * height <= s[1] - n[3] <= 2 * height]
+        beside = [n for n in numbers if abs((n[1] + n[3]) / 2 - cy) <= height / 2 and 0 <= s[0] - n[2] <= height]
+        if above and beside:
+            n = min(beside, key=lambda w: s[0] - w[2])
+            out.append({"detail": n[4].strip().upper(), "sheet": sheet.upper(), "x": (n[0] + s[2]) / 2, "y": cy,
+                        "rect": _union(_stored(n), _stored(s)), "form": "inline"})
+            continue
         if above:
             n = min(above, key=lambda t: t[0])[1]
             out.append({"detail": n[4].strip().upper(), "sheet": sheet.upper(), "x": cx, "y": (n[1] + s[3]) / 2,
                         "rect": _union(_stored(n), _stored(s)), "form": "stacked"})
             continue
         # "10/" then "S4.10" on one line: the number ends within a few points of the sheet.
-        cy = (s[1] + s[3]) / 2
         left = [n for n in slashed if abs((n[1] + n[3]) / 2 - cy) <= height / 2 and 0 <= s[0] - n[2] <= height]
         if left:
             n = min(left, key=lambda w: s[0] - w[2])

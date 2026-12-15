@@ -78,7 +78,7 @@ GRID_CHECK = os.environ.get("RFI_GRID_CHECK", "true").lower() != "false"
 # scales (an enlarged detail and an overall plan) are never compared.
 # 5: a bubble on a kinked leader is placed on the line its leader runs to,
 # not where it is printed (grid.leader_target).
-GRID_CACHE_VERSION = 8  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR
+GRID_CACHE_VERSION = 9  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR; 9: square-jog leaders
 _redis = None
 
 # The values the WORKER writes into Postgres enums. Mirrored from
@@ -1193,6 +1193,16 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         # OCR feeds the text checks; a scan that runs none of them skips it
         # (it is most of a scan's wall clock: 40-70s a page).
         ocr_notes = ocr_pending(project_id, progress, open_page) if scope.project_checks else []
+        # Sheet kinds (plan, section…) are read BEFORE the checks that trust them, not after with
+        # the sheet pairs: a first scan otherwise saw the title-block step's rough guess, and 9782
+        # Ops' door check missed A101C as a plan (11 false "door not on any plan"). Cached per page.
+        try:
+            import sheet_facts
+
+            sheet_facts.catalogue(project_id, lambda d, t: progress(
+                "loading", d, t, f"Reading what each sheet is: page {d} of {t}"), open_page=open_page)
+        except Exception:  # the sheet pairs step reports it; the checks use the stored kinds
+            log.exception("rfi scan: reading sheet kinds failed for project %s", project_id[:8])
         progress("loading", detail="Loading the drawings' text")
         pages, chunks = load(project_id)
         log.info("rfi scan %s: %d pages, %d text chunks (%s)", scan_id[:8], len(pages), len(chunks),
@@ -1243,7 +1253,15 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import detail_map
         import element_marks
         import pier_caps
+        import pier_geometry
+        import deferred_at_grid
+        import detail_location
+        import pilaster_width
         import schedule_loops
+        import tag_lengths
+        import footing_sizes
+        import section_cuts
+        import wall_materials
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1252,6 +1270,15 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("untagged_pile_cap", cap_tags, "pile caps drawn with no tag"),
             ("missing_detail", detail_map, "details referred to that their sheet does not have"),
             ("schedule_plan_loop", schedule_loops, "schedules and plans pointing at each other"),
+            ("tag_missing_length", tag_lengths, "tags printed without the length their other copies give"),
+            ("pier_off_grid", pier_geometry.OFF_GRID, "piers drawn a little off their grid line"),
+            ("pier_above_grade_beam", pier_geometry.ABOVE_BEAM, "pier tops above their grade beam"),
+            ("pilaster_width", pilaster_width, "pilasters drawn a different width from their detail"),
+            ("detail_location", detail_location, "details titled at a grid the plan does not have"),
+            ("deferred_at_grid", deferred_at_grid, "details for grid crossings that say SEE PLAN where the plan gives nothing"),
+            ("footing_size_conflict", footing_sizes, "footing details sized differently from the schedule mark the plan gives them"),
+            ("wall_without_section", section_cuts, "foundation walls with no section cut through them"),
+            ("wall_material_conflict", wall_materials, "CMU and concrete wall sections cut through walls drawn alike"),
         ):
             if check_type not in ran:
                 continue
@@ -1279,6 +1306,15 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         rules = dismissals.load_rules(conn, project_id)
     findings, remembered = dismissals.apply(findings, rules)
     notes += remembered
+    # Settings → Project scope, as reviews apply it: a finding touching a sheet that is wholly
+    # out-of-scope work (interior casework) is not raised. Its pending row then goes as unproduced.
+    import rfi_review  # rfi_review imports this module
+
+    findings, scoped_out = rfi_review.without_out_of_scope_sheets(
+        findings, rfi_review.out_of_scope_pages(project_id, rfi_review.project_out_of_scope(project_id)))
+    if scoped_out:
+        notes.append(f"Left out {scoped_out} finding{'s' if scoped_out != 1 else ''} on sheets outside this "
+                     "project's scope (Settings, Project scope).")
 
     with db.connect() as conn:
         fresh = bool(
@@ -1423,7 +1459,8 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ).rowcount if gone else 0
         if resolved:
             notes.append(
-                f"{resolved} earlier finding(s) no longer appear in the drawings and were removed."
+                f"{resolved} earlier finding(s) no longer appear in the drawings"
+                + (" or are outside this project's scope" if scoped_out else "") + " and were removed."
             )
 
         _set_scan(
