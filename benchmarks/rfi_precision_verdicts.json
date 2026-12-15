@@ -473,6 +473,13 @@
    "subject": "T.O. wall/plank elevations on S601 CMU details 12-20 deferred to Arch",
    "verdict": "real",
    "why": "S601 T.O. WALL / T.O. PLANK SEE ARCH; same gap as the MW1-MW7 finding"
+  },
+  {
+   "set": "9782-parks",
+   "check": "CE-04-04-Q01",
+   "subject": "W4.2 footing mark on S100 has no entry in the footing schedule",
+   "verdict": "false",
+   "why": "no W4.2 on S100: text layer and whole-sheet OCR read only W1.5, W2.0, W4.0, F4.0 (AI misread a picture)"
   }
  ]
 }
