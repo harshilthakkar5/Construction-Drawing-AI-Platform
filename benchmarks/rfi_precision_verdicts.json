@@ -445,6 +445,34 @@
    "subject": "HDU8 hold down rod length/embedment and location, 2/S8.10",
    "verdict": "real",
    "why": "plans call out only 5 and 6/S8.10, never 1 or 2 (bidder Q5)"
+  },
+  {
+   "set": "9358",
+   "check": "schedule_not_used",
+   "subject": "Base Plate Schedule on S0.02 lists BP1, BP2, BP3, BP4, BP5, but no drawing calls them out",
+   "verdict": "real",
+   "why": "S0.02 defines BP(##) call-out; BP1-BP5 printed only in the schedule, no column schedule either"
+  },
+  {
+   "set": "9782-ops",
+   "check": "CE-07-06-Q03",
+   "subject": "Top-of-wall elevation for interior CMU walls MW1-MW7 not given",
+   "verdict": "real",
+   "why": "S202 gives none (MW1 LOW only), S601 T.O. WALL SEE ARCH, arch prints one T.O. wall (A101C); bidder Q45"
+  },
+  {
+   "set": "9782-ops",
+   "check": "CE-07-06-U-04",
+   "subject": "T.O. CMU 118'-8\" on S921 detail 10 marked verify w/ARCH, no arch value",
+   "verdict": "real",
+   "why": "S921 detail 10 T.O. CMU 118'-8\" VERIFY w/ARCH; no architectural sheet prints a CMU top there"
+  },
+  {
+   "set": "9782-ops",
+   "check": "CE-07-06-U-04",
+   "subject": "T.O. wall/plank elevations on S601 CMU details 12-20 deferred to Arch",
+   "verdict": "real",
+   "why": "S601 T.O. WALL / T.O. PLANK SEE ARCH; same gap as the MW1-MW7 finding"
   }
  ]
 }
