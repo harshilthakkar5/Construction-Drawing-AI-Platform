@@ -1208,6 +1208,23 @@ _ABBREV_DEFINITION = re.compile(
 _RULE_GIVEN = re.compile(
     r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH)\b"
 )
+# "DETERMINED BY <what decides it>": Bartillon's Halton sheet, "VFD PHYSICAL DIMENSIONS TO BE
+# DETERMINED BY" over "MOTOR HORSEPOWER AND VOLTAGE." A BY at a line's end carries on onto the
+# next line. Still open when the BY names whoever designs it ("BY ARCHITECT", "BY STRUCTURAL");
+# another party (contractor, owner…) is `_OTHER_PARTY`'s.
+_DECIDED_BY = re.compile(r"^[ \t]*BY(?:[ \t]+([^.\n]+)|[ \t]*\n[ \t]*([^.\n]+))")
+_DESIGNER = re.compile(
+    r"\b(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"
+    r"MECHANICAL|ELECTRICAL|PLUMBING|CIVIL|DESIGN)\b"
+)
+
+
+def _rule_follows(after: str) -> bool:
+    """True when the words right after an open-item marker state what decides it. Pure."""
+    if _RULE_GIVEN.match(after):
+        return True
+    m = _DECIDED_BY.match(after)
+    return bool(m) and not _DESIGNER.search(m.group(1) or m.group(2))
 # A colour left open is picked by the architect from submitted samples
 # ("COLOR TBD" on Denver's materials legends and signage, nine of them).
 # 8027 E300: "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT".
@@ -1275,7 +1292,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             if _OTHER_PARTY.search(_sentence(chunk.text, start, end).upper()):
                 handed_off += 1
                 continue
-            if _RULE_GIVEN.match(chunk.text[end : end + 60].upper()):
+            if _rule_follows(upper[end : end + 80]):
                 ruled += 1
                 continue
             quote = _quote(chunk.text, start, end)

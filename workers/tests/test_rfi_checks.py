@@ -954,6 +954,18 @@ def test_an_item_settled_by_field_testing_or_a_given_rule_is_not_open():
     assert any("on the basis of" in n for n in notes)
 
 
+def test_determined_by_what_decides_it_is_not_open_but_by_a_designer_is():
+    """Bartillon's Halton sheet: the size follows from the motor, read on the next line."""
+    pages = [page("p1", "M-501"), page("p2", "S-101"), page("p3", "S-102")]
+    chunks = [
+        chunk("a", "p1", "VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\nMOTOR HORSEPOWER AND VOLTAGE.\nVFD TO BE MOUNTED."),
+        chunk("b", "p2", "BEAM SIZE TO BE DETERMINED BY STRUCTURAL ENGINEER."),
+        chunk("c", "p3", "OPENING LOCATION TO BE DETERMINED BY\nARCHITECT."),
+    ]
+    found, _ = rfi_checks.open_item_notes(pages, chunks)
+    assert sorted(f.evidence[0]["sheetNumber"] for f in found) == ["S-101", "S-102"]
+
+
 def test_a_mark_that_is_a_grid_line_name_is_not_a_schedule_mark():
     from rfi_grid import GridSystem
 
