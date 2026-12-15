@@ -438,6 +438,13 @@
    "subject": "DS-60R has no entry in the disconnect and starter schedule",
    "verdict": "real-other-trade",
    "why": "DS-60R not in disconnect schedule"
+  },
+  {
+   "set": "9358",
+   "check": "CE-12-01-Q02",
+   "subject": "HDU8 hold down rod length/embedment and location, 2/S8.10",
+   "verdict": "real",
+   "why": "plans call out only 5 and 6/S8.10, never 1 or 2 (bidder Q5)"
   }
  ]
 }
