@@ -688,59 +688,7 @@ function CreateRfiDialog({
               </label>
             </div>
 
-            <Step n={1} title="Levels to read">
-              <LevelChooser
-                sheets={sheets}
-                onPick={({ levels: picked, added, removed, name: label }) => {
-                  setLevels(picked);
-                  setLevelsLabel(label);
-                  setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
-                }}
-              />
-            </Step>
-
-            <Step n={2} title={<>Sheets to read <span className="text-muted-foreground font-normal">(as many as you need)</span></>}>
-              <SheetPicker
-                projectId={projectId}
-                sheets={sheets}
-                value={chosenSheets}
-                suggested={suggestion.sheets}
-                reasons={suggestion.reasons}
-                suggestNote={suggestion.note}
-                onChange={setChosenSheets}
-                heading=""
-                roomy
-              />
-              {stillProcessing.length > 0 && (
-                <p className="text-warning-foreground bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
-                  Still being processed: {stillProcessing.join(", ")}. You can save this RFI now; its price and Start are
-                  ready once processing finishes.
-                </p>
-              )}
-              {chosenSheets.length > 0 && gaps.length > 0 && (
-                <div className="bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
-                  <p className="font-medium">Missing from the sheets to read</p>
-                  <ul className="mt-1 flex flex-col gap-1">
-                    {gaps.map((g) => (
-                      <li key={`${g.element}:${g.entry}`} className="flex flex-wrap items-center gap-x-2">
-                        <span>
-                          {g.element}: no {g.entry}.{" "}
-                          {g.inProject ? `${g.inProject} is in the project.` : "None is uploaded, so those questions will come back unanswered."}
-                        </span>
-                        {g.inProject && (
-                          <button type="button" className="text-primary text-xs hover:underline"
-                            onClick={() => setChosenSheets((v) => [...new Set([...v, g.inProject!])])}>
-                            Add {g.inProject}
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Step>
-
-            <Step n={3} title="Questions to check"
+            <Step n={1} title="Questions to check"
               note="Tick what you need. Each element is read on its own, so most of the price is per element; each question adds a little.">
               <SearchBox value={query} onChange={setQuery}
                 placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
@@ -827,6 +775,58 @@ function CreateRfiDialog({
                   {RFI_SCOPE_TOPICS.filter((t) => outOfScope.includes(t.id)).map((t) => t.label.toLowerCase()).join(", ")} is not in
                   this project&apos;s scope. Change it in Settings, Project scope.
                 </p>
+              )}
+            </Step>
+
+            <Step n={2} title="Levels to read">
+              <LevelChooser
+                sheets={sheets}
+                onPick={({ levels: picked, added, removed, name: label }) => {
+                  setLevels(picked);
+                  setLevelsLabel(label);
+                  setChosenSheets((prev) => [...prev.filter((n) => !removed.includes(n)), ...added.filter((n) => !prev.includes(n))]);
+                }}
+              />
+            </Step>
+
+            <Step n={3} title={<>Sheets to read <span className="text-muted-foreground font-normal">(as many as you need)</span></>}>
+              <SheetPicker
+                projectId={projectId}
+                sheets={sheets}
+                value={chosenSheets}
+                suggested={suggestion.sheets}
+                reasons={suggestion.reasons}
+                suggestNote={suggestion.note}
+                onChange={setChosenSheets}
+                heading=""
+                roomy
+              />
+              {stillProcessing.length > 0 && (
+                <p className="text-warning-foreground bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
+                  Still being processed: {stillProcessing.join(", ")}. You can save this RFI now; its price and Start are
+                  ready once processing finishes.
+                </p>
+              )}
+              {chosenSheets.length > 0 && gaps.length > 0 && (
+                <div className="bg-warning/8 border-warning/30 rounded-md border px-3 py-2 text-sm" role="status">
+                  <p className="font-medium">Missing from the sheets to read</p>
+                  <ul className="mt-1 flex flex-col gap-1">
+                    {gaps.map((g) => (
+                      <li key={`${g.element}:${g.entry}`} className="flex flex-wrap items-center gap-x-2">
+                        <span>
+                          {g.element}: no {g.entry}.{" "}
+                          {g.inProject ? `${g.inProject} is in the project.` : "None is uploaded, so those questions will come back unanswered."}
+                        </span>
+                        {g.inProject && (
+                          <button type="button" className="text-primary text-xs hover:underline"
+                            onClick={() => setChosenSheets((v) => [...new Set([...v, g.inProject!])])}>
+                            Add {g.inProject}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </Step>
           </div>
