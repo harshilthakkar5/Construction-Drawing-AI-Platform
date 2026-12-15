@@ -75,6 +75,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "undefined_tag",
                # door_tags.py: a scheduled door (105D-4) no floor plan tags
                "door_not_on_plan",
+               # a mark schedule (BP1-BP5) none of whose marks any other drawing prints
+               "schedule_not_used",
                # deferral_loops.py: two disciplines' notes sending the reader to each other for one value
                "deferral_loop",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
@@ -928,9 +930,9 @@ _MARK_RANGE = re.compile(r"\b([A-Z]{1,4})(-?)(\d{1,3})\s*(?:THRU|THROUGH|TO)\s*(
 MAX_RANGE = 30
 
 
-def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
-    notes: list[str] = []
-    by_page = {p.id: p for p in pages}
+def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
+    """The mark schedules in the text: a heading naming a family (PILE CAP SCHEDULE for
+    PC) over at least MIN_SCHEDULE_MARKS of its marks. Shared by the two schedule checks."""
     sheet_keys = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     sheet_numbers = {p.sheet_number.upper() for p in pages if p.sheet_number}
     callout_ids = detail_ids(c.text for c in chunks)
@@ -968,6 +970,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
     schedule_name: dict[str, str] = {}
     dotted: dict[str, bool] = {}
     schedule_text: dict[str, list[str]] = {}
+    schedule_body: dict[str, set[str]] = {}
     on_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
         on_page.setdefault(chunk.page_id, []).append(chunk)
@@ -1005,6 +1008,16 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             schedule_name.setdefault(family, named[0])
             dotted[family] = dotted.get(family, False) or any(_writes_dotted(family, c.text) for c in body)
             schedule_text.setdefault(family, []).extend(c.text.upper() for c in body)
+            schedule_body.setdefault(family, set()).update(c.id for c in body)
+    return (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body,
+            marks_of, indexes, sheet_keys, sheet_numbers, callout_ids)
+
+
+def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
+    notes: list[str] = []
+    by_page = {p.id: p for p in pages}
+    (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, _,
+     marks_of, indexes, sheet_keys, sheet_numbers, callout_ids) = _mark_schedules(pages, chunks)
 
     if not schedule_pages:
         notes.append(
@@ -1173,6 +1186,54 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                 )
             )
     return _cap("unscheduled_mark", findings, notes), notes
+
+
+def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
+    """A schedule whose marks no other text prints: which element gets which row is
+    shown nowhere. 9358 S0.02 schedules base plates BP1-BP5 and defines a "BP(##)
+    base plate call-out", and no plan or detail calls one out.
+
+    An absence, so only where the reading is trusted: another family scheduled on the
+    same sheet must be called out elsewhere (the plans' tags are readable text), and
+    any copy of a mark (OCR'd, "BP-2", "BP(2)") outside the schedule counts as a use."""
+    (schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body,
+     marks_of, indexes, *_rest) = _mark_schedules(pages, chunks)
+    by_page = {p.id: p for p in pages}
+    use = {f: re.compile(rf"(?<![A-Z0-9.]){re.escape(f)}\s*-?\s*\(?\s*\d") for f in schedule_pages}
+
+    def speaks_for(family: str, chunk: Chunk) -> bool:
+        # A schedule speaks for its own discipline's sheets: "BP 1" on a landscape plan is not a base plate.
+        own = by_page[schedule_chunk[family].page_id].discipline
+        other = by_page[chunk.page_id].discipline if chunk.page_id in by_page else None
+        return not (own and other and other != own)
+
+    used = {f for f in schedule_pages
+            if any(c.id not in schedule_body[f] and c.page_id not in indexes and speaks_for(f, c)
+                   and use[f].search(c.text.upper()) for c in chunks)}
+    findings: list[Finding] = []
+    for family in sorted(set(schedule_pages) - used):
+        chunk = schedule_chunk[family]
+        sheet_mates = {f for f, ids in schedule_pages.items() if f != family and chunk.page_id in ids}
+        if not sheet_mates & used:
+            continue
+        listed = sorted({m for c in chunks if c.id in schedule_body[family] for m in marks_of(c).get(family, ())},
+                        key=lambda m: (len(m), m))
+        title = schedule_name[family]
+        page = by_page[chunk.page_id]
+        sheet = page_label(page)
+        shown = ", ".join(listed[:12]) + ("…" if len(listed) > 12 else "")
+        findings.append(Finding(
+            check_type="schedule_not_used",
+            fingerprint=fingerprint("schedule_not_used", family),
+            confidence="medium",
+            subject=f"{title.title()} on {sheet} lists {shown}, but no drawing calls them out",
+            question=(f"The {title} on {sheet} lists {shown}, but no plan or detail calls out any of them, "
+                      f"so the drawings do not show which element gets which. Please show the {family} marks "
+                      "on the plans, or state where each one applies."),
+            evidence=[_evidence(page, chunk, f"{title}: lists {shown}", term=title)],
+            facts={"family": family, "schedule": title, "scheduledMarks": listed[:12], "sheet": sheet},
+        ))
+    return findings, []
 
 
 # --- Check 3: notes the drafter left open --------------------------------------
@@ -1645,6 +1706,7 @@ def run_all(
     for check_type, check in (
         ("dangling_reference", dangling_references),
         ("unscheduled_mark", unscheduled_marks),
+        ("schedule_not_used", schedules_never_used),
         ("open_item_note", open_item_notes),
         ("tag_value_conflict", tag_value_conflicts),
     ):

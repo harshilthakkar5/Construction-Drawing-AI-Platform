@@ -235,6 +235,7 @@ TECHNICAL_PATTERN = "[A-Za-z]+(?:Error|Exception)\\b|\\b[A-Z][A-Z0-9]*_[A-Z0-9_]
 RFI_CHECK_LABELS = {
     "dangling_reference": "Sheet referenced but not in the set",
     "unscheduled_mark": "Mark with no row in its schedule",
+    "schedule_not_used": "Schedule whose marks no drawing calls out",
     "open_item_note": "Note left open on the drawing (TBD / verify)",
     "grid_mismatch": "Grid line named differently between drawings",
     "tag_value_conflict": "Same equipment tag, different rating on two drawings",
@@ -972,6 +973,7 @@ RFI_QUESTION_DISCIPLINES = {
 RFI_PROJECT_CHECK_TYPES = [
     "dangling_reference",
     "unscheduled_mark",
+    "schedule_not_used",
     "open_item_note",
     "tag_value_conflict",
     "illegible_schedule",
