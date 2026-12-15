@@ -203,6 +203,11 @@ def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect
             continue  # a bubble or a tag: drawn with its label, never without
         if len(owned) < MIN_MARKS:
             continue
+        # Most marks of a real family sit beside a whole symbol. 9782 Ops S202: 116 wall-type tags
+        # (MW1…), 15 beside a symbol and the rest beside 1-2 stroke scraps of the pale background
+        # plan — what was learned is linework, and a light-gauge wall read as an "unmarked" MW.
+        if 2 * sum(1 for s, _ in owned if s[1] >= MIN_SYMBOL_STROKES) < len(members):
+            continue
         span = symbol_range([s for s, _ in owned])
         if span is None:
             continue

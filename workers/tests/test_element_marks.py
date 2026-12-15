@@ -147,3 +147,12 @@ def test_an_architectural_sheet_is_not_read():
     page = sheet(12, [(1450, 850)])
     row = Page("p", "doc", 1, 7, "A2.30", discipline="architectural")
     assert em.findings([row], [Chunk("c", "p", page.get_text(), None)], lambda d, n: page)[0] == []
+
+
+def test_marks_mostly_beside_no_symbol_teach_nothing():
+    # 9782 Ops S202: wall-type tags beside scraps of background linework, not beside a symbol each.
+    page = sheet(12, [(1450, 850)])
+    for x in (1250, 1350):
+        for y in range(100, 500, 50):
+            page.insert_text((x, y), "P30-12", fontsize=7)
+    assert em.unmarked_on_page(page)[0] == []
