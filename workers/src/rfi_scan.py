@@ -1193,6 +1193,16 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         # OCR feeds the text checks; a scan that runs none of them skips it
         # (it is most of a scan's wall clock: 40-70s a page).
         ocr_notes = ocr_pending(project_id, progress, open_page) if scope.project_checks else []
+        # Sheet kinds (plan, section…) are read BEFORE the checks that trust them, not after with
+        # the sheet pairs: a first scan otherwise saw the title-block step's rough guess, and 9782
+        # Ops' door check missed A101C as a plan (11 false "door not on any plan"). Cached per page.
+        try:
+            import sheet_facts
+
+            sheet_facts.catalogue(project_id, lambda d, t: progress(
+                "loading", d, t, f"Reading what each sheet is: page {d} of {t}"), open_page=open_page)
+        except Exception:  # the sheet pairs step reports it; the checks use the stored kinds
+            log.exception("rfi scan: reading sheet kinds failed for project %s", project_id[:8])
         progress("loading", detail="Loading the drawings' text")
         pages, chunks = load(project_id)
         log.info("rfi scan %s: %d pages, %d text chunks (%s)", scan_id[:8], len(pages), len(chunks),
