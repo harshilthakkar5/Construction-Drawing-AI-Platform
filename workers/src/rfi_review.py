@@ -2244,6 +2244,10 @@ _UNPROVEN_ABSENCE = re.compile(
     r"|\bcannot\s+be\s+(?:settled|established|determined|confirmed|demonstrated|verified|shown)\s+(?:from|by|with)\s+"
     r"(?:the\s+)?(?:\w+\s+)?evidence\b"
     r"|\bnot\s+(?:among|in|part\s+of)\s+(?:the\s+)?evidence\s+shown\b"
+    # 9502 C600 (bidder Q13), a detail nothing points to: "It might be used elsewhere, for example on
+    # sheets not shown" — a guess that the answer is on a sheet nobody looked at.
+    r"|\b(?:on|in)\s+(?:other\s+|some\s+|another\s+)?(?:sheets?|drawings?|pages?)\s+(?:that\s+(?:are|were)\s+)?"
+    r"not\s+(?:shown|reviewed|provided|included)\b"
     # Victaulic RFI 003, 26 Nov paid run: "the cited crops show no footing-step symbol that lacks a
     # location, so a missing step dimension cannot be seen" — an absence it could not see is not answered.
     r"|\b(?:missing|absent|lack(?:ing)?|absence\s+of)\b[^.]{0,60}?\bcannot\s+be\s+(?:seen|confirmed|verified|established|determined)\b",

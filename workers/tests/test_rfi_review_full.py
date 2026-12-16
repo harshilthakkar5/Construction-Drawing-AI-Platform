@@ -1050,7 +1050,9 @@ def test_a_rejection_resting_on_evidence_it_was_not_shown_is_contested():
     for reason in ("The S3.2 text shown names BP1, BP2 and BP3 without any plate dimensions. Whether the sizes are "
                    "missing from the project cannot be settled from the evidence shown.",
                    "The base plate size is on S3.2, which is not among the evidence shown.",
-                   "The base plate size is covered by the BP detail references on S3.2."):
+                   "The base plate size is covered by the BP detail references on S3.2.",
+                   # 9502 C600 (bidder Q13): a box curb detail no plan points to.
+                   "No callout names it, but it might be used elsewhere, for example on sheets not shown."):
         assert rfi_review.contested({"decision": "reject", "basis": "other", "answeredBy": ["ev3"], "reason": reason},
                                     {"ev3"} if "covered" not in reason else set(), plate), reason
     # "Covered by problem 1" is a duplicate, not a value on another drawing.

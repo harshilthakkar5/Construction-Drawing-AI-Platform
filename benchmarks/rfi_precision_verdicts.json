@@ -515,6 +515,27 @@
    "subject": "Sheet FS7.2 referenced but not in the drawing set",
    "verdict": "real-other-trade",
    "why": "food service: FS7 detail note points to FS7.2; the index lists FS7 and FS8 only"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-U-03",
+   "subject": "Walk-in floor recess depth: 8\" on FS4 vs 7\" on FS7",
+   "verdict": "real",
+   "why": "bidder Q3: FS4 recess 8\", FS7 Bally header 7\" depression"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-Q01",
+   "subject": "Walk-in insulated floor assembly insulation thickness not given",
+   "verdict": "false",
+   "why": "FS4: walk-in floor panels by FEC, the maker's insulated floor"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-Q03",
+   "subject": "Walk-in slab recess not shown on structural plan S1.1A",
+   "verdict": "real",
+   "why": "S1.1A shows no depression; S8.00 detail 10 is not located"
   }
  ]
 }
