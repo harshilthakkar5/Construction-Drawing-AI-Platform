@@ -480,6 +480,13 @@
    "subject": "W4.2 footing mark on S100 has no entry in the footing schedule",
    "verdict": "false",
    "why": "no W4.2 on S100: text layer and whole-sheet OCR read only W1.5, W2.0, W4.0, F4.0 (AI misread a picture)"
+  },
+  {
+   "set": "9782-parks",
+   "check": "grid_mismatch",
+   "subject": "Grid numbered lines named differently on S200 and A101",
+   "verdict": "real",
+   "why": "both sheets bound the grid by BL-1 and BL-11; A101 numbers it 2..10 (2.3), S200 1..9 (1.3): every numbered line one off (bidder Q51)"
   }
  ]
 }
