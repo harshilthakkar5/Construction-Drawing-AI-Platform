@@ -380,9 +380,9 @@ type Editing = { id: string; name: string; sheets: string[]; items: { elementId:
  * RFI: its elements listed, its choice ticked, saved over it.
  */
 /** A numbered section of the Create RFI page. */
-function Step({ n, title, note, children }: { n: number; title: React.ReactNode; note?: React.ReactNode; children: React.ReactNode }) {
+function Step({ n, title, note, hidden, children }: { n: number; title: React.ReactNode; note?: React.ReactNode; hidden?: boolean; children: React.ReactNode }) {
   return (
-    <section className="bg-card flex flex-col gap-3 rounded-xl border p-4">
+    <section className={cn("bg-card flex flex-col gap-3 rounded-xl border p-4", hidden && "hidden")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2.5 text-base font-semibold">
           <span className="bg-primary text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-full text-xs">{n}</span>
@@ -392,6 +392,39 @@ function Step({ n, title, note, children }: { n: number; title: React.ReactNode;
       </div>
       {children}
     </section>
+  );
+}
+
+/** The three steps of one stage, as a vertical list on the left: number, title, hint. */
+function StepRail({ step, onStep, items }: {
+  step: number;
+  onStep: (n: number) => void;
+  items: { title: string; hint: string; done: boolean }[];
+}) {
+  return (
+    <ol aria-label="Steps" className="bg-card flex shrink-0 flex-col rounded-xl border p-3 md:sticky md:top-0 md:w-56">
+      {items.map((it, i) => {
+        const n = i + 1;
+        const current = n === step;
+        return (
+          <li key={it.title} className="relative flex">
+            {i < items.length - 1 && <span aria-hidden className="bg-border absolute top-10 bottom-0 left-[1.4rem] w-px" />}
+            <button type="button" onClick={() => onStep(n)} aria-current={current ? "step" : undefined}
+              className={cn("flex w-full items-start gap-3 rounded-lg p-2 pb-5 text-left", current ? "bg-primary/5" : "hover:bg-accent/50")}>
+              <span className={cn("relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
+                current ? "border-primary bg-primary text-primary-foreground"
+                  : it.done ? "border-primary/40 bg-primary/10 text-primary" : "bg-card text-muted-foreground")}>
+                {it.done && !current ? <CheckIcon className="size-4" /> : n}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className={cn("text-sm font-semibold", current ? "text-primary" : "text-foreground")}>{it.title}</span>
+                <span className="text-muted-foreground text-xs">{it.hint}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -419,6 +452,7 @@ function CreateRfiDialog({
   const [stageIdx, setStageIdx] = useState(0);
   const [outcomes, setOutcomes] = useState<Record<string, StageOutcome>>({});
   const [finished, setFinished] = useState(false);
+  const [step, setStep] = useState(1);
   const [name, setName] = useState(edit?.name ?? "");
   const autoName = useRef("");
   const [chosenSheets, setChosenSheets] = useState<string[]>(edit?.sheets ?? []);
@@ -455,6 +489,7 @@ function CreateRfiDialog({
   const openStage = (i: number) => {
     setStageIdx(i);
     setFinished(false);
+    setStep(1);
     setPicks({});
     setChosenSheets([]);
     setLevels([]);
@@ -599,32 +634,36 @@ function CreateRfiDialog({
             </div>
           </div>
           {!edit && packages.length > 0 && (
-            <ol aria-label="Stages" className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            <ol aria-label="Stages" className="-mx-2 mt-4 flex overflow-x-auto pb-1">
               {packages.map((p, i) => {
                 const o = outcomes[p.id];
                 const current = !finished && i === stageIdx;
+                const created = o?.kind === "created";
                 return (
-                  <li key={p.id} className="flex">
+                  <li key={p.id} className="relative flex min-w-20 flex-1 justify-center">
+                    {i > 0 && <span aria-hidden className={cn("absolute top-4 right-1/2 left-[-50%] h-px", outcomes[packages[i - 1]!.id] ? "bg-primary/60" : "bg-muted-foreground/30")} />}
                     <button
                       type="button"
-                      disabled={o?.kind === "created" || save.isPending}
+                      disabled={created || save.isPending}
                       onClick={() => openStage(i)}
                       aria-current={current ? "step" : undefined}
-                      title={`Stage ${Number(p.id)} · ${p.name}${o?.kind === "created" ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
-                      className={cn(
-                        "flex min-h-12 w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs leading-tight shadow-xs transition-colors",
-                        current ? "border-primary bg-primary text-primary-foreground shadow-md"
-                          : o?.kind === "created" ? "border-success/40 bg-success/10 text-foreground"
-                            : o?.kind === "skipped" ? "text-muted-foreground border-dashed"
-                              : "bg-card hover:bg-accent/50",
-                      )}
+                      title={`Stage ${Number(p.id)} · ${p.name}${created ? " · RFI created" : o?.kind === "skipped" ? " · skipped" : ""}`}
+                      className="group relative z-10 flex flex-col items-center gap-1.5 px-1 text-center"
                     >
-                      <span className={cn("text-xs font-medium tabular-nums", !current && "text-muted-foreground")}>{Number(p.id)}</span>
-                      {(() => { const Icon = STAGE_ICONS[p.id] ?? BoxIcon; return <Icon className={cn("size-5 shrink-0", !current && "text-primary")} />; })()}
-                      <span className={cn("min-w-0 flex-1 font-medium", o?.kind === "skipped" && !current && "line-through")}>{p.name}</span>
-                      {(current || o?.kind === "created") && (
-                        <CheckIcon className={cn("size-4 shrink-0 rounded-full p-0.5", current ? "bg-primary-foreground text-primary" : "text-success")} />
-                      )}
+                      <span className={cn(
+                        "flex size-8 items-center justify-center rounded-full border text-sm font-semibold transition-colors",
+                        current ? "border-primary bg-primary text-primary-foreground shadow-md"
+                          : created ? "border-success bg-success text-white"
+                            : o?.kind === "skipped" ? "bg-card text-muted-foreground border-dashed"
+                              : "bg-card text-foreground group-hover:border-primary/60",
+                      )}>
+                        {created ? <CheckIcon className="size-4" /> : Number(p.id)}
+                      </span>
+                      <span className={cn(
+                        "max-w-24 border-b-2 pb-1 text-[0.7rem] leading-tight font-medium",
+                        current ? "border-primary text-primary" : "text-muted-foreground border-transparent",
+                        o?.kind === "skipped" && !current && "line-through",
+                      )}>{p.name}</span>
                     </button>
                   </li>
                 );
@@ -688,8 +727,15 @@ function CreateRfiDialog({
               </label>
             </div>
 
-            <Step n={1} title="Questions to check"
-              note="Tick what you need. Each element is read on its own, so most of the price is per element; each question adds a little.">
+            <div className="flex flex-col gap-4 md:min-h-[55vh] md:flex-row md:items-start">
+            <StepRail step={step} onStep={setStep} items={[
+              { title: "Questions to check", hint: "Select what you need.", done: chosen.length > 0 },
+              { title: "Levels to read", hint: "Pick levels to tick.", done: levels.length > 0 },
+              { title: "Sheets to read", hint: "Search by sheet number or discipline.", done: chosenSheets.length > 0 },
+            ]} />
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+            <Step n={1} title="Questions to check" hidden={step !== 1}
+              note="Tick what you need. Each element is read on its own, so most of the price is per element.">
               <SearchBox value={query} onChange={setQuery}
                 placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
               {query.trim() ? (
@@ -710,7 +756,6 @@ function CreateRfiDialog({
                     const all = allQuestions(e).length;
                     const isOpen = expanded === e.id;
                     const p = priceOf.get(e.id);
-                    const each = money(p?.perQuestionUsd);
                     return (
                       <li key={e.id} className={cn("rounded-lg border shadow-xs", n ? "border-primary/40 bg-primary/5" : "bg-card")}>
                         <div className="flex items-center gap-3 px-3 py-2.5">
@@ -730,7 +775,6 @@ function CreateRfiDialog({
                           )}
                           <span className="text-muted-foreground w-36 shrink-0 border-l pl-3 text-right text-xs leading-tight whitespace-nowrap">
                             {n} of {all} questions
-                            {each && <span className="block">{each} a question</span>}
                           </span>
                           {e.custom && !edit && (
                             <button type="button" className="text-muted-foreground hover:text-destructive"
@@ -778,7 +822,7 @@ function CreateRfiDialog({
               )}
             </Step>
 
-            <Step n={2} title="Levels to read">
+            <Step n={2} title="Levels to read" hidden={step !== 2}>
               <LevelChooser
                 sheets={sheets}
                 onPick={({ levels: picked, added, removed, name: label }) => {
@@ -789,7 +833,7 @@ function CreateRfiDialog({
               />
             </Step>
 
-            <Step n={3} title={<>Sheets to read <span className="text-muted-foreground font-normal">(as many as you need)</span></>}>
+            <Step n={3} hidden={step !== 3} title={<>Sheets to read <span className="text-muted-foreground font-normal">(as many as you need)</span></>}>
               <SheetPicker
                 projectId={projectId}
                 sheets={sheets}
@@ -829,6 +873,8 @@ function CreateRfiDialog({
                 </div>
               )}
             </Step>
+            </div>
+            </div>
           </div>
         )}
 
@@ -853,6 +899,8 @@ function CreateRfiDialog({
               <>
                 <Button variant="outline" onClick={close}>{!edit && created.length ? "Finish" : "Cancel"}</Button>
                 {!edit && <Button variant="outline" disabled={save.isPending} onClick={skip}>Skip stage</Button>}
+                {step > 1 && <Button variant="outline" onClick={() => setStep(step - 1)}>Back</Button>}
+                {step < 3 && <Button variant="outline" onClick={() => setStep(step + 1)}>Next <ChevronRightIcon /></Button>}
                 <Button disabled={!ready || save.isPending} onClick={() => save.mutate()} title={missing ?? undefined}>
                   {save.isPending ? <Spinner /> : <SparklesIcon />}
                   {edit ? "Save changes" : "Create RFI"}
