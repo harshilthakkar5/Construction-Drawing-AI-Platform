@@ -487,6 +487,13 @@
    "subject": "Grid numbered lines named differently on S200 and A101",
    "verdict": "real",
    "why": "both sheets bound the grid by BL-1 and BL-11; A101 numbers it 2..10 (2.3), S200 1..9 (1.3): every numbered line one off (bidder Q51)"
+  },
+  {
+   "set": "9502",
+   "check": "CE-04-08-Q01",
+   "subject": "Frost wall thickness not given (1/S800 defers to plan)",
+   "verdict": "false",
+   "why": "S200 dimensions each wall's thickness across it (1'-4\" at W28, 1'-8\" at W90)"
   }
  ]
 }
