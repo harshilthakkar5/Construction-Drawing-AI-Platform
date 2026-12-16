@@ -2889,6 +2889,15 @@ false one is a question someone has to answer:
     keeping the best: one median over all three was pulled off a true offset sitting just past a
     bin edge (A1.01 against S2.01 at -27.3pt landed at -22.8, matched 2 lines instead of 17) and
     JETRIGHT's whole lettered axis, renamed one step (U = T, T = S …), went unreported.
+    BUILDING LINES ("BL-1", "BL-A", in a rounded box, `grid._building_line_boxes`; `GRID_CACHE_VERSION` /
+    `STYLED_VERSION` 10) settle an even grid named one step off: 9782 Parks A101 numbers the lines between BL-1 and
+    BL-11 2 .. 10 and S200 1 .. 9, and on a regular bay both namings fit equally. Only on a TIE does `align` retry
+    every half point across each candidate's bins (`_scan`) — on a clear win a scan reaches the tolerance's edge for
+    coincidences (JETRIGHT's F read as D). A building line against an ordinary line is never a renaming (Ops BL-5 on
+    13/6). `page_grid_with_bubbles` leaves them out, so `transposed` and every crossing reader see what they did. A
+    sheet of several views keeps an axis whose every line is bubbled more than once at one position
+    (`GridSystem.usable_axes`: A101's first-floor and mezzanine plans share the numbered lines). Five local sets: only
+    the new A101/S200 finding (bidder Q51's likely cause); Parks' mechanical sheets join the plumbing dispute.
 
 **The whole UT Law set (351 sheets, Oct 2025 issue) against the client's 17 RFIs.** Seven of the
 17 cite sheets this issue does not contain (A3.27–A3.35, issued later) and RFI 010 quotes a later

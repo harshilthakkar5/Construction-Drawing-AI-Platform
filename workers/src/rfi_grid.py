@@ -53,6 +53,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
+from grid import BUILDING_LINE
 from rfi_checks import MAX_EVIDENCE, Finding, Page, _cap, fingerprint, page_label
 
 CHECK_TYPE = "grid_mismatch"
@@ -105,15 +106,33 @@ class GridSystem:
     # Labels read by OCR (grid.ocr_systems): evidence says so, and rfi_checks.mark_ocr caps the finding.
     ocr: bool = field(default=False, hash=False, compare=False)
 
+    def _centres(self, label: str, i: int) -> list[float]:
+        return [(r[i] + r[i + 2]) / 2 for r in self.bubbles.get(label, [])]
+
+    def _repeats_on(self, axis: str) -> bool:
+        i = 0 if axis == "along_x" else 1
+        return any((c := self._centres(label, i)) and max(c) - min(c) > REPEAT_PT for label in getattr(self, axis))
+
     def repeats_a_label(self) -> bool:
         """True when one label is bubbled at two places on its axis: several
         views on one sheet, not one grid (see REPEAT_PT)."""
-        for axis, i in ((self.along_x, 0), (self.along_y, 1)):
-            for label in axis:
-                centres = [(r[i] + r[i + 2]) / 2 for r in self.bubbles.get(label, [])]
-                if centres and max(centres) - min(centres) > REPEAT_PT:
-                    return True
-        return False
+        return self._repeats_on("along_x") or self._repeats_on("along_y")
+
+    def usable_axes(self) -> tuple[str, ...]:
+        """The axes whose positions can be laid over another sheet. On a sheet
+        of several views, an axis whose labels repeat is paper-space and is
+        never compared; the OTHER axis is kept only when every one of its lines
+        is bubbled more than once at one position — the views share it (9782
+        Parks A101: a first-floor and a mezzanine plan stacked, every numbered
+        line bubbled over both at one x, the lettered lines at two heights).
+        Two side-by-side details bubbling a line once each say nothing about
+        the other axis (S1.102 against A3.36), so that sheet is not compared."""
+        axes = ("along_x", "along_y")
+        if not self.repeats_a_label():
+            return axes
+        i = {"along_x": 0, "along_y": 1}
+        return tuple(a for a in axes if not self._repeats_on(a) and getattr(self, a)
+                     and all(len(self._centres(label, i[a])) >= 2 for label in getattr(self, a)))
 
 
 def share_a_scale(a: tuple[float, ...], b: tuple[float, ...]) -> bool:
@@ -233,9 +252,29 @@ def align(a: dict[str, float], b: dict[str, float], fixed_offset: float | None =
     candidates.sort(key=lambda c: -c[0])
     best = candidates[0]
     runner_up = candidates[1][0] if len(candidates) > 1 else 0
+    if best[0] >= need and best[0] - runner_up < MIN_MARGIN:
+        # A tie only: retry each candidate at every half point across its bins.
+        # When two kinds of line sit a few points apart on the two sheets, the
+        # offset fitting both lies BETWEEN the medians (9782 Parks A101 over
+        # S200: numbered lines agree at 182.7pt, building lines at 187, and 185
+        # fits all eleven). Never run on a clear win: there a scan reaches the
+        # tolerance's edge for coincidences (JETRIGHT's F read as D).
+        candidates = sorted((_scan(pa, pb, c[1], c) for c in candidates), key=lambda c: -c[0])
+        best = candidates[0]
+        runner_up = candidates[1][0] if len(candidates) > 1 else 0
     if best[0] < need or best[0] - runner_up < MIN_MARGIN:
         return None
     return Alignment(best[1], tuple(best[2]))
+
+
+def _scan(pa, pb, around: float, best: tuple) -> tuple:
+    """The most lines matched at any half point within a bin and a half of `around`."""
+    for i in range(-9, 10):
+        offset = around + i * MATCH_TOL_PT / 6
+        pairs = _match(pa, pb, offset)
+        if len(pairs) > best[0]:
+            best = (len(pairs), offset, pairs)
+    return best
 
 
 def _renamed(alignment: Alignment | None) -> list[tuple[str, str]]:
@@ -259,7 +298,7 @@ def _comparable(a: GridSystem, b: GridSystem, pages: dict[str, Page]) -> bool:
     # whose kind was not read yet compares as before.
     if any(pages[s.page_id].sheet_kind not in (None, *PLAN_KINDS) for s in (a, b)):
         return False
-    return share_a_scale(a.scales, b.scales) and not a.repeats_a_label() and not b.repeats_a_label()
+    return share_a_scale(a.scales, b.scales) and bool(set(a.usable_axes()) & set(b.usable_axes()))
 
 
 def _signature(system: GridSystem) -> tuple:
@@ -383,11 +422,12 @@ def grid_mismatches(pages: list[Page], systems: list[GridSystem]) -> tuple[list[
     several_views: set[str] = set()
     for i, a in enumerate(reps):
         for b in reps[i + 1 :]:
+            if a.page_id != b.page_id:
+                for system in (a, b):
+                    if len(system.usable_axes()) < 2:
+                        several_views.add(page_label(by_page[system.page_id]))
             if not _comparable(a, b, by_page):
                 if a.page_id != b.page_id:
-                    for system in (a, b):
-                        if system.repeats_a_label():
-                            several_views.add(page_label(by_page[system.page_id]))
                     if not share_a_scale(a.scales, b.scales):
                         other_scale.add(tuple(sorted((page_label(by_page[a.page_id]), page_label(by_page[b.page_id])))))
                 continue
@@ -396,8 +436,13 @@ def grid_mismatches(pages: list[Page], systems: list[GridSystem]) -> tuple[list[
             same_page = a.page_id == b.page_id
             fixed = 0.0 if same_page else None
             for axis in ("along_x", "along_y"):
+                if a.page_id != b.page_id and not (axis in a.usable_axes() and axis in b.usable_axes()):
+                    continue
                 alignment = align(getattr(a, axis), getattr(b, axis), fixed)
-                raw = [(x, y) for x, y in _renamed(alignment) if canon(a, x) != canon(b, y)]
+                # A building line drawn where the other sheet has a grid line is ordinary
+                # drafting (Ops: BL-5 on 13/6), not a naming dispute; BL-1 = BL-2 still is.
+                raw = [(x, y) for x, y in _renamed(alignment) if canon(a, x) != canon(b, y)
+                       and bool(BUILDING_LINE.fullmatch(x)) == bool(BUILDING_LINE.fullmatch(y))]
                 renamed = [(canon(a, x), canon(b, y)) for x, y in raw]
                 if not renamed:
                     continue
@@ -444,7 +489,7 @@ def grid_mismatches(pages: list[Page], systems: list[GridSystem]) -> tuple[list[
     if several_views:
         notes.append(
             "Grid check: " + ", ".join(sorted(several_views)[:6]) + " show the same grid label in two places "
-            "(several views on one sheet), so their grids were not compared with other sheets."
+            "(several views on one sheet), so only grid lines every view shares were compared with other sheets."
         )
     groups, singles = _merge_by_discipline(found, by_page, aliases)
     findings: list[Finding] = [_merged_finding(group, by_page) for group in groups]

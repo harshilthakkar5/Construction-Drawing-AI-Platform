@@ -384,3 +384,33 @@ def test_a_row_is_grid_bubbles_only_when_lines_leave_them_across_the_row():
     assert not grid._line_leaves(bubble, False, underline)
     assert grid._line_leaves(bubble, True, underline)  # for a side row the same line runs across it
     assert not grid._line_leaves(bubble, False, [(118, 400, 118, 900)])  # a line nowhere near
+
+
+def test_a_building_line_in_a_rounded_box_is_a_grid_label():
+    """9782 Parks: S200 fills a 27pt box white and strokes it in separate pieces,
+    with a stub of the grid line just above it; A101 draws its box as corners."""
+    words = [(779.0, 2451.0, 788.0, 2469.0, "BL-1"), (900.0, 2451.0, 910.0, 2469.0, "NOTE")]
+    drawings = [
+        {"rect": (770.0, 2446.0, 797.0, 2473.0), "fill": (1.0, 1.0, 1.0), "items": [("re",)]},
+        {"rect": (774.0, 2446.0, 792.0, 2446.0), "color": (0.0, 0.0, 0.0), "items": [("l",)]},
+        {"rect": (783.0, 2436.0, 783.0, 2446.0), "color": (0.0, 0.0, 0.0), "items": [("l",)]},
+    ]
+    [(label, box, colour)] = grid._building_line_boxes(words, drawings)
+    assert label == "BL-1" and round(box.width) == 27 and round(box.height) == 27 and colour == "black"
+    pieces = [{"rect": (770.0, 2446.0, 776.0, 2452.0), "color": (0.0, 0.0, 0.0)},
+              {"rect": (791.0, 2467.0, 797.0, 2473.0), "color": (0.0, 0.0, 0.0)}]
+    assert round(grid._building_line_boxes(words, pieces)[0][1].width) == 27
+    # A plain word in a box is not a building line; a box holding two words is not one either.
+    assert grid._building_line_boxes([words[1]], drawings) == []
+    assert grid._building_line_boxes(words + [(781.0, 2455.0, 786.0, 2460.0, "X")], drawings) == []
+
+
+def test_building_lines_stay_out_of_the_crossing_readers(monkeypatch):
+    """Only the cross-sheet naming check uses them: a "BL-1" among the numbered
+    lines would stop `transposed` and put BL crossings into every mark reader."""
+    system = {"style": "black 27pt", "along_x": {"1": 100.0, "2": 300.0, "BL-1": 80.0},
+              "along_y": {"A": 100.0, "B": 300.0, "BL-A": 80.0},
+              "bubbles": {"1": [[90, 0, 110, 20]], "BL-1": [[70, 0, 90, 20]]}}
+    monkeypatch.setattr(grid, "styled_systems", lambda page: [system])
+    columns, rows, centres = grid.page_grid_with_bubbles(None)
+    assert set(columns) == {"1", "2"} and set(rows) == {"A", "B"} and set(centres) == {"1"}

@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 9
+STYLED_VERSION = 10
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
@@ -541,7 +541,8 @@ def _styled_systems(page: fitz.Page) -> list[dict]:
         return []
     to_display = ~page.derotation_matrix
     by_colour: dict[str, list[tuple[str, float, float, fitz.Rect, float]]] = {}
-    for drawing in page.get_cdrawings():
+    drawings = page.get_cdrawings()
+    for drawing in drawings:
         rect = fitz.Rect(drawing["rect"])
         if rect.width <= 0 or rect.height <= 0:
             continue
@@ -566,8 +567,56 @@ def _styled_systems(page: fitz.Page) -> list[dict]:
         for label, rect, colour in _ring_bubbles(page, words):
             shown = rect * to_display
             by_colour.setdefault(colour, []).append((label, *centre(shown), shown, rect.width))
+    if any(by_colour.values()):
+        for label, rect, colour in _building_line_boxes(words, drawings):
+            shown = rect * to_display
+            by_colour.setdefault(colour, []).append((label, *centre(shown), shown, rect.width))
 
     return _systems_from(page, by_colour)
+
+
+# A building line ("BL-1", "BL-A") bubbled in a ROUNDED BOX at the end of a grid
+# line. 9782 Parks: A101 numbers the lines between BL-1 and BL-11 as 2 .. 10 and
+# S200 as 1 .. 9; on an even grid both namings line up equally well, and only the
+# building lines, named alike on both, say which is right.
+BUILDING_LINE = re.compile(r"BL-[A-Z0-9]{1,3}")
+
+
+def _building_line_boxes(words, drawings) -> list[tuple[str, fitz.Rect, str]]:
+    """(label, unrotated rect, colour) for each building-line label inside a box
+    of bubble size. The box may be drawn in pieces (corner curves + sides), so it
+    is the union of every small drawing lying wholly within a bubble's reach of
+    the label — unless one drawing alone encloses it; it must enclose that label
+    and no other word."""
+    found = []
+    half = STYLED_MAX_PT / 2
+    for w in words:
+        if not BUILDING_LINE.fullmatch(w[4]):
+            continue
+        cx, cy = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
+        reach = fitz.Rect(cx - half, cy - half, cx + half, cy + half)
+        parts = [d for d in drawings if (r := fitz.Rect(d["rect"])).width + r.height > 0 and reach.contains(r)]
+        if not parts:
+            continue
+        label = fitz.Rect(w[:4])
+        whole = [fitz.Rect(d["rect"]) for d in parts if fitz.Rect(d["rect"]).contains(label)]
+        if whole:  # one drawing is the box; a stub of the grid line beside it is not part of it
+            box = min(whole, key=lambda r: r.width * r.height)
+        else:
+            box = fitz.Rect(parts[0]["rect"])
+            for d in parts[1:]:
+                box |= fitz.Rect(d["rect"])
+        if not (STYLED_MIN_PT < box.width < STYLED_MAX_PT
+                and BUBBLE_ASPECT[0] < box.width / box.height < BUBBLE_ASPECT[1]
+                and box.contains(label)):
+            continue
+        if sum(1 for o in words if box.contains(fitz.Point((o[0] + o[2]) / 2, (o[1] + o[3]) / 2))) != 1:
+            continue
+        # The OUTLINE's colour: S200 fills its box white and strokes it in separate black pieces.
+        stroked = [d["color"] for d in parts if d.get("color")]
+        colour = max(stroked, key=stroked.count) if stroked else parts[0].get("fill")
+        found.append((w[4], box, _colour_name(colour)))
+    return found
 
 
 def _systems_from(page: fitz.Page, by_colour: dict[str, list[tuple[str, float, float, fitz.Rect, float]]],
@@ -669,11 +718,14 @@ def page_grid_with_bubbles(
             systems,
             key=lambda s: (len(s["along_x"]) * len(s["along_y"]), s["style"]),
         )
+        # Building lines name the cross-sheet comparison only (rfi_grid): here a
+        # "BL-1" among numbers would stop `transposed` and every crossing reader.
+        keep = lambda axis: {k: v for k, v in axis.items() if not BUILDING_LINE.fullmatch(k)}  # noqa: E731
         centres = {
             label: [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for b in boxes]
-            for label, boxes in best["bubbles"].items()
+            for label, boxes in best["bubbles"].items() if not BUILDING_LINE.fullmatch(label)
         }
-        return dict(best["along_x"]), dict(best["along_y"]), centres
+        return keep(best["along_x"]), keep(best["along_y"]), centres
     found = bubbles(page)
     columns, rows = axes(found)
     centres: dict[str, list[tuple[float, float]]] = {}
