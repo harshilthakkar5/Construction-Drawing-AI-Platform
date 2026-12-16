@@ -536,6 +536,20 @@
    "subject": "Walk-in slab recess not shown on structural plan S1.1A",
    "verdict": "real",
    "why": "S1.1A shows no depression; S8.00 detail 10 is not located"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "18\" standard/mountable curb callouts lack governing detail reference",
+   "verdict": "unclear",
+   "why": "civil, read off drawn text; not checked against the City of Madison standards"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Curb and gutter height, radius and transitions",
+   "verdict": "unclear",
+   "why": "civil, read off drawn text; not checked against the City of Madison standards"
   }
  ]
 }
