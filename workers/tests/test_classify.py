@@ -195,6 +195,11 @@ class TestClassifyByRules:
         assert classify_by_rules("SHEET FA-101") == "fire_alarm"
         assert classify_by_rules("SHEET IT-101") == "information_technology"
         assert classify_by_rules("SHEET AV-101") == "audio_visual"
+        # 9358's food-service sheets (FS1..FS8.2): F + S4 is no sheet, so they had no number at all.
+        assert classify_by_rules("SHEET FS4") == "other"
+        assert classify_by_filename("FS7 FOODSERVICE WALK-IN.pdf") == "other"
+        assert classify.confident_sheet_from_region("FS5.1") == ("FS5.1", "other")
+        assert classify._sheet_from_payload({"sheet_number": "FS4", "confidence": 0.95}) == ("FS4", "other")
         # ...and the single-letter forms still map correctly.
         assert classify_by_rules("SHEET F-101") == "fire_protection"
         assert classify_by_rules("SHEET I-101") == "interiors"

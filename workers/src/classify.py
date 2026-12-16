@@ -51,6 +51,7 @@ log = logutil.get("classify")
 # order in SHEET_TOKEN guarantees (longest-match-first).
 PREFIX_TO_DISCIPLINE: dict[str, str] = {
     "FP": "fire_protection",
+    "FS": "other",  # food service (9358 FS1-FS8); without it F + S4 read as nothing
     "FA": "fire_alarm",
     "IT": "information_technology",
     "AV": "audio_visual",
@@ -101,13 +102,13 @@ DISCIPLINE_NAMES: dict[str, str] = {
 # second group ("A2.81.01", "A2.81.02": one sheet each). Without it every one of
 # those read as "S2.30" and a review of one sheet got the others mixed in.
 SHEET_TOKEN = re.compile(
-    r"\b(FP|FA|IT|AV|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
+    r"\b(FP|FA|FS|IT|AV|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
 )
 
 # The sheet number that leads a filename: 'A17-11 EQUIPMENT PLANS.pdf',
 # 'A00-01 - GENERAL NOTES.pdf'. Leading separators/spaces/underscores allowed.
 FILENAME_SHEET = re.compile(
-    r"^[\s_\-]*(FP|FA|IT|AV|[GASCLIMHPEFTX])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
+    r"^[\s_\-]*(FP|FA|FS|IT|AV|[GASCLIMHPEFTX])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
 )
 
 

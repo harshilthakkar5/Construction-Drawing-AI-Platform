@@ -57,7 +57,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\"",
+   "subject": "Open item on FS8.2: \"VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\"",
    "verdict": "false",
    "why": "VFD size 'determined by motor HP' is a rule, not a gap"
   },
@@ -71,7 +71,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"TO EXHAUST FAN VFD FOR HOOD #???\"",
+   "subject": "Open item on FS8.2: \"TO EXHAUST FAN VFD FOR HOOD #???\"",
    "verdict": "real-other-trade",
    "why": "MEP/telecom ??? / TBD values"
   },
@@ -99,14 +99,14 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"??/3/60-TBD HP\"",
+   "subject": "Open item on FS8.2: \"??/3/60-TBD HP\"",
    "verdict": "real-other-trade",
    "why": "MEP/telecom ??? / TBD values"
   },
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 217: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
+   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
    "verdict": "real-other-trade",
    "why": "civil: left to project engineer"
   },
@@ -508,6 +508,13 @@
    "subject": "Sidewalk callouts cite 8/C302, a roof drain detail",
    "verdict": "real-other-trade",
    "why": "one SIDEWALK, SEE DETAIL callout on C201 shows 8/C302, which is the ROOF DRAIN CONNECTION DETAIL"
+  },
+  {
+   "set": "9358",
+   "check": "dangling_reference",
+   "subject": "Sheet FS7.2 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "food service: FS7 detail note points to FS7.2; the index lists FS7 and FS8 only"
   }
  ]
 }
