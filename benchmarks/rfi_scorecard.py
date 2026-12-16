@@ -24,6 +24,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 
 KEY = Path(__file__).with_name("bidset_questions.json")
+VERDICTS = Path(__file__).with_name("rfi_precision_verdicts.json")
 
 
 def _norm(s: str) -> str:
@@ -96,6 +97,13 @@ def load_findings(project_id: str) -> list[dict]:
     return [dict(zip(("checkType", "subject", "question", "evidence", "origin", "status"), r)) for r in rows]
 
 
+def without_false(findings: dict[str, list[dict]], verdicts: list[dict]) -> dict[str, list[dict]]:
+    """Drop findings hand-judged false (rfi_precision_verdicts.json): a finding that is
+    wrong must not count as the hit on a bidder's question it happens to mention. Pure."""
+    false = {(v["set"], v["check"], v["subject"]) for v in verdicts if v["verdict"] == "false"}
+    return {s: [f for f in fs if (s, f["checkType"], f["subject"]) not in false] for s, fs in findings.items()}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", action="append", required=True, metavar="SET=PROJECT_ID")
@@ -103,6 +111,7 @@ def main() -> int:
     args = ap.parse_args()
     questions = json.loads(KEY.read_text())["questions"]
     findings = {s: load_findings(p) for s, p in (a.split("=", 1) for a in args.project)}
+    findings = without_false(findings, json.loads(VERDICTS.read_text())["verdicts"])
     result = score(questions, findings)
     print(json.dumps(result, indent=1, default=str) if args.json else report(result, findings))
     return 0

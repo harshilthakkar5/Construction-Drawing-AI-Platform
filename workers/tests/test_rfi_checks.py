@@ -648,6 +648,8 @@ def test_run_all_runs_every_check():
     pages.append(page("p8", "A-601"))
     chunks.append(chunk("ds", "p8", "DOOR SCHEDULE\n105D-1\n105D-2\n105D-3\n105D-4\n101A\n102A"))
     chunks.append(chunk("dp", "p7", "105D-1\n105D-2\n105D-3\n101A\n102A"))
+    # A base plate schedule beside the pile cap schedule, called out on no drawing.
+    chunks.append(chunk("bps", "p5", "BASE PLATE SCHEDULE\nBP1 (4) 3/4\" DIA\nBP2 (4) 3/4\" DIA", ["BP1", "BP2"]))
     # Two disciplines' notes sending the reader to each other for the ledge elevation.
     pages.append(dataclasses_replace(page("p9", "S-201"), discipline="structural"))
     pages.append(dataclasses_replace(page("p10", "A-401"), discipline="architectural"))
@@ -1163,3 +1165,37 @@ def test_a_tables_own_title_beats_the_title_block_text_above_it():
     text = "@COPYRIGHT ANY UNAUTHORIZED USE IS PROHIBITED\nMATERIALS LEGEND\nCR-1\nTBD"
     (f,) = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])[0]
     assert f.facts["table"] == "MATERIALS LEGEND"
+
+
+# --- a schedule none of whose marks is called out ---------------------------------
+
+def _bp_project(plan_text: str, *, landscape: str = "BP 1 BACKFLOW PREVENTER"):
+    from dataclasses import replace
+
+    pages = [replace(page("p1", "S0.02"), discipline="structural"), replace(page("p2", "S1.1A"), discipline="structural"),
+             replace(page("p3", "L100"), discipline="landscape")]
+    chunks = [
+        chunk("bp", "p1", "BASE PLATE SCHEDULE\nMARK ANCHOR RODS\nBP1 (4) 3/4\" DIA\nBP2 (4) 3/4\" DIA\nBP3 (4) 3/4\" DIA",
+              ["BP1", "BP2", "BP3"]),
+        chunk("pier", "p1", "CONCRETE PIER SCHEDULE\nMARK SIZE\nP1 24\" x 24\"\nP2 18\" x 18\"", ["P1", "P2"]),
+        chunk("plan", "p2", plan_text, ["P1", "P2"]),
+        chunk("land", "p3", landscape),
+    ]
+    return pages, chunks
+
+
+def test_a_schedule_whose_marks_no_drawing_calls_out_is_raised():
+    # 9358 S0.02: BP1-BP5 scheduled; the plans call out piers and footings and never a base plate.
+    found, _ = rfi_checks.schedules_never_used(*_bp_project("P1 P2 P1"))
+    assert [(f.facts["family"], f.facts["scheduledMarks"]) for f in found] == [("BP", ["BP1", "BP2", "BP3"])]
+    assert found[0].evidence[0]["sheetNumber"] == "S0.02"
+
+
+@pytest.mark.parametrize("callout", ["BP1", "BP-2", "BP(3)", "BP (2)"])
+def test_a_schedule_called_out_anywhere_in_its_discipline_is_not_raised(callout):
+    assert rfi_checks.schedules_never_used(*_bp_project(f"P1 P2 {callout}"))[0] == []
+
+
+def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_out():
+    # The plans print no pier mark either: their tags may not be text at all.
+    assert rfi_checks.schedules_never_used(*_bp_project("FOUNDATION PLAN"))[0] == []

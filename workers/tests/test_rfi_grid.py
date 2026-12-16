@@ -162,6 +162,29 @@ def test_a_sheet_showing_one_label_in_two_places_is_several_views_not_one_grid()
     assert any("A3.36" in n and "two places" in n for n in notes)
 
 
+def _stacked_views(row_bubbles_twice: bool):
+    """9782 Parks A101: a first-floor and a mezzanine plan stacked on one sheet.
+    Every ROW line (the axis compared here) is bubbled in both views at one y;
+    one COLUMN label is bubbled at two x positions, so the columns are paper-space."""
+    rows = shifted(ARCH_ROWS, -30)
+    bubbles = {"A": [[100.0, 50.0, 118.0, 68.0], [900.0, 50.0, 918.0, 68.0]]}
+    for label, y in rows.items():
+        bubbles[label] = [[40.0, y - 9, 58.0, y + 9]] + ([[1500.0, y - 9, 1518.0, y + 9]] if row_bubbles_twice else [])
+    pages = [page("s", "S200", "structural", 1), page("a", "A101", "architectural", 2)]
+    systems = [
+        GridSystem("s", "blue 27pt", COLUMNS, STRUCT_ROWS),
+        GridSystem("a", "grey 18pt", shifted(COLUMNS, -146), rows, bubbles=bubbles),
+    ]
+    return grid_mismatches(pages, systems)
+
+
+def test_a_sheet_of_several_views_still_compares_the_lines_every_view_shares():
+    findings, notes = _stacked_views(row_bubbles_twice=True)
+    assert len(findings) == 1 and any("A101" in n and "two places" in n for n in notes)
+    # A line bubbled once proves nothing about the views sharing it: not compared.
+    assert _stacked_views(row_bubbles_twice=False)[0] == []
+
+
 def test_the_two_ends_of_one_kinked_line_are_still_one_line():
     # S2.105's H is bubbled 18pt apart at its two ends.
     kinked = {"A": [[100.0, 50.0, 118.0, 68.0], [118.0, 1600.0, 136.0, 1618.0]]}
@@ -726,3 +749,28 @@ def test_two_names_drawn_apart_on_another_sheet_are_two_lines():
     apart = dict(STRUCT_ROWS, **{"2.4": STRUCT_ROWS["2"] + 90})
     systems = [GridSystem("s1", "blue 27pt", {}, two_names), GridSystem("s3", "blue 27pt", {}, apart)]
     assert rfi_grid.line_aliases(systems, {p.id: p for p in pages}) == {"structural": set()}
+
+
+# 9782 Parks, as read: A101 numbers the lines between BL-1 and BL-11 2 .. 10, S200 1 .. 9.
+_PARKS_A101 = {"BL-1": 394.62, "2": 411.57, "2.3": 471.57, "3": 636.57, "4": 861.57, "5": 1086.57, "6": 1311.57,
+               "7": 1536.57, "8": 1761.57, "9": 1986.57, "10": 2211.57, "BL-11": 2218.62}
+_PARKS_S200 = {"BL-1": 582.24, "1": 597.3, "1.3": 654.3, "2": 819.3, "3": 1044.29, "4": 1269.29, "5": 1494.29,
+               "6": 1719.29, "7": 1944.29, "8": 2169.3, "9": 2391.29, "BL-11": 2406.24}
+
+
+def test_building_lines_named_alike_settle_an_even_grid_renamed_one_step():
+    found = rfi_grid.align(_PARKS_A101, _PARKS_S200)
+    assert found is not None and ("BL-1", "BL-1") in found.pairs and ("BL-11", "BL-11") in found.pairs
+    assert ("2", "1") in found.pairs and ("9", "8") in found.pairs and ("2", "2") not in found.pairs
+    # Without the building lines the two namings fit equally well: no answer.
+    bare = lambda axis: {k: v for k, v in axis.items() if not k.startswith("BL")}  # noqa: E731
+    assert rfi_grid.align(bare(_PARKS_A101), bare(_PARKS_S200)) is None
+
+
+def test_a_building_line_on_a_grid_line_is_not_a_renaming():
+    """9782 Ops: one sheet draws BL-5 where the other draws grid 13/6 — ordinary, not a dispute."""
+    pages = [page("s", "S300", "structural", 1), page("a", "A101", "architectural", 2)]
+    rows_a = {("BL-5" if k == "6" else k): v for k, v in STRUCT_ROWS.items()}
+    systems = [GridSystem("s", "blue 27pt", COLUMNS, STRUCT_ROWS),
+               GridSystem("a", "grey 18pt", shifted(COLUMNS, 50), shifted(rows_a, 50))]
+    assert grid_mismatches(pages, systems)[0] == []

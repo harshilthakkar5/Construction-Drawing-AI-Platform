@@ -1132,3 +1132,49 @@ def test_an_inch_value_printed_as_a_bare_number_is_not_ruled_out():
     assert rfi_review.unprinted_lengths(cand, q, _DENVER_EV, words, set()) is None
     words[("s", 11)] = "PIT SLAB THICK"
     assert "8\"" in rfi_review.unprinted_lengths(cand, q, _DENVER_EV, words, set())
+
+
+# --- a finding must name marks its sheets print -------------------------------
+
+_PARKS_EV = {"ev1": _ev(1, "s", 3, "S100")}
+_PARKS_WORDS = {("s", 3): "FOOTING SCHEDULE W1.5 W2.0 W4.0 F4.0 SEE S501"}
+_PARKS_Q = {"subject": "W4.2 footing mark on S100 has no entry in the footing schedule",
+            "question": "Footing mark W4.2 on S100 is not in the schedule. What are its size and reinforcing?"}
+
+
+def test_a_mark_none_of_its_sheets_prints_is_rejected():
+    """9782 Parks: W4.2 read off S100's picture; its text and OCR print W1.5, W2.0, W4.0."""
+    why = rfi_review.unprinted_marks({"kind": "missing", "evidenceIds": ["ev1"]}, _PARKS_Q, _PARKS_EV,
+                                     _PARKS_WORDS, set())
+    assert why and "W4.2" in why and "S100" not in why.split("(")[0]
+
+
+@pytest.mark.parametrize("change", [
+    "printed",      # the mark really is on the sheet
+    "family",       # the sheet prints fewer than two other marks of the family: not readable as text there
+    "sheet",        # a sheet number of the project is never a mark
+    "drawn",        # a sheet drawn as lines can only be read off its picture
+    "no_words",     # a cited page whose words could not be read
+    "searched",     # printed on a sheet a search found for this finding
+])
+def test_a_mark_is_kept_when_the_rule_cannot_tell(change):
+    cand = {"kind": "missing", "evidenceIds": ["ev1"]}
+    ev, words, drawn, q, sheets = dict(_PARKS_EV), dict(_PARKS_WORDS), set(), dict(_PARKS_Q), frozenset()
+    if change == "printed":
+        words[("s", 3)] += " W4.2"
+    elif change == "family":
+        words[("s", 3)] = "FOOTING SCHEDULE W1.5 F4.0"
+    elif change == "sheet":
+        q["question"] = "See W4.2 detail."
+        words[("s", 3)] += " W4.2"
+        q["subject"] = "Footing W4.0 refers to W9.1"
+        sheets = frozenset({"W91"})
+    elif change == "drawn":
+        drawn = {"S100"}
+    elif change == "no_words":
+        words = {}
+    elif change == "searched":
+        ev["ev2"] = _ev(2, "s", 9, "S501")
+        words[("s", 9)] = "W4.2 2'-0\" WIDE"
+        cand["searched"] = ["ev2"]
+    assert rfi_review.unprinted_marks(cand, q, ev, words, drawn, sheets) is None

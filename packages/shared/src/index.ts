@@ -1338,6 +1338,8 @@ export const RFI_CONFIDENCES: RfiConfidence[] = ["high", "medium", "low"];
 export const RFI_CHECK_LABELS = {
   dangling_reference: "Sheet referenced but not in the set",
   unscheduled_mark: "Mark with no row in its schedule",
+  // rfi_checks.schedules_never_used: BP1-BP5 scheduled on S0.02, called out on no drawing.
+  schedule_not_used: "Schedule whose marks no drawing calls out",
   open_item_note: "Note left open on the drawing (TBD / verify)",
   grid_mismatch: "Grid line named differently between drawings",
   tag_value_conflict: "Same equipment tag, different rating on two drawings",
@@ -3155,6 +3157,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
 export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "dangling_reference",
   "unscheduled_mark",
+  "schedule_not_used",
   "open_item_note",
   "tag_value_conflict",
   "illegible_schedule",

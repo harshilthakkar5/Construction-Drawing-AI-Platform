@@ -43,3 +43,12 @@ def test_every_question_in_the_key_is_scorable():
         assert q["set"] in sets, q["id"]
         assert q["findable"] == bool(q.get("sheets")), q["id"]
         assert q["findable"] or q["whyNot"] in {"specs", "answer_in_drawings", "delegated", "out_of_scope", "design_choice"}, q["id"]
+
+
+def test_a_finding_judged_false_is_never_the_hit():
+    """9782 Parks: a review's false "W4.2 not in the schedule" counted as bidder Q50's hit."""
+    findings = {"s": [f(["FS7"])]}
+    false = [{"set": "s", "check": "c", "subject": "Floor recess differs", "verdict": "false"}]
+    assert rfi_scorecard.score([Q], rfi_scorecard.without_false(findings, false))["rows"][0]["result"] == "miss"
+    real = [{**false[0], "verdict": "real"}]
+    assert rfi_scorecard.score([Q], rfi_scorecard.without_false(findings, real))["rows"][0]["result"] == "hit"
