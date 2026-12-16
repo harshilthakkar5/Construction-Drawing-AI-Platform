@@ -2923,6 +2923,38 @@ def unprinted_lengths(candidate: dict, decision: dict, evidence: dict[str, Evide
             "a value read off a picture against the sheet's own words")
 
 
+def unprinted_marks(candidate: dict, decision: dict, evidence: dict[str, Evidence], printed: dict,
+                    drawn: set, sheets: frozenset = frozenset()) -> str | None:
+    """Why a kept finding names a mark none of its sheets print, or None. Pure.
+    9782 Parks S100: a review read "W4.2" off the whole-sheet picture and asked
+    for its schedule entry; S100's text and its OCR print W1.5, W2.0, W4.0 and
+    never W4.2. Only applied where the cited sheets have words of their own and
+    print at least two other marks of that family as text (so the family is
+    readable there); a sheet drawn as lines can only be read off its picture.
+    Sheet numbers (`sheets`, normalised) are never marks."""
+    ids = list(candidate["evidenceIds"]) + [e for e in candidate.get("searched") or [] if e in evidence]
+    cited = [ev for e in ids if (ev := evidence.get(e)) and ev.kind not in WEAK_KINDS]
+    texts = [printed.get((ev.document_id, ev.page_number)) for ev in cited]
+    if not cited or not all(texts) or any(ev.sheet_number in drawn for ev in cited):
+        return None
+    sheets = set(sheets) | {rfi_checks.normalize(ev.sheet_number) for ev in evidence.values() if ev.sheet_number}
+    have = {rfi_checks.normalize(t) for t in rfi_scan._IDENT.findall("\n".join(texts).upper())} - sheets
+    family = lambda key: re.match(r"[A-Z]+", key).group(0)  # noqa: E731
+    wording = _without_run_sheets(f"{decision.get('subject') or ''}\n{decision.get('question') or ''}".upper(), evidence)
+    missing: list[str] = []
+    for token in rfi_scan._IDENT.findall(wording):
+        key = rfi_checks.normalize(token)
+        if key in have or key in sheets or token in missing:
+            continue
+        if len({h for h in have if family(h) == family(key)}) >= 2:
+            missing.append(token)
+    if not missing:
+        return None
+    names = ", ".join(sorted({ev.sheet_number or ev.where for ev in cited}))
+    return (f"it names {', '.join(missing)}, which none of its sheets ({names}) prints in its own text or OCR, "
+            "though they print other marks of that kind: a mark read off a picture against the sheet's own words")
+
+
 def page_words(keys: set) -> dict:
     """(documentId, pageNumber) → the page's own words (text layer + OCR lines), read
     once. A read failure returns nothing, and then no finding is changed by it."""
@@ -5434,6 +5466,11 @@ def _finish(p, discover) -> dict:
         floors = page_floors(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
         floors_here = target_floors(scope, floors)
         printed = page_words(scope_keys | {(ev.document_id, ev.page_number) for ev in evidence.values()})
+        try:
+            sheet_keys = frozenset(project_sheets(project_id))
+        except Exception as exc:  # noqa: BLE001 — a wording rule must never fail a review
+            log.warning("rfi review: could not read the sheet numbers (%s); marks are checked without them", exc)
+            sheet_keys = frozenset()
 
         def accept(candidate: dict, decision: dict) -> None:
             """A kept verdict still has to pass the code's own rules."""
@@ -5449,6 +5486,12 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, why_not, "guard", decision)
                 diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
                                   reason=why_not, rule="length not printed on its sheets")
+                return
+            why_not = unprinted_marks(candidate, decision, evidence, printed, drawn_sheets, sheet_keys)
+            if why_not:
+                set_aside(candidate, why_not, "guard", decision)
+                diagnostics.event("rejected_after_verification", candidate=candidate, decision=decision,
+                                  reason=why_not, rule="mark not printed on its sheets")
                 return
             why_not = guard(candidate, decision, evidence, observations)
             if why_not:
