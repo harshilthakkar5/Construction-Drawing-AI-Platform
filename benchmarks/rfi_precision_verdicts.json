@@ -494,6 +494,20 @@
    "subject": "Frost wall thickness not given (1/S800 defers to plan)",
    "verdict": "false",
    "why": "S200 dimensions each wall's thickness across it (1'-4\" at W28, 1'-8\" at W90)"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-01-U-07",
+   "subject": "Thickened edge sidewalk callout cites 8/C301 (5\" sidewalk)",
+   "verdict": "real-other-trade",
+   "why": "C201's THICKENED EDGE SIDEWALK DETAIL note points to 8/C301 (5\" SIDEWALK); the thickened edge walk is in 3/C301 (bidder Q2)"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-01-U-07",
+   "subject": "Sidewalk callouts cite 8/C302, a roof drain detail",
+   "verdict": "real-other-trade",
+   "why": "one SIDEWALK, SEE DETAIL callout on C201 shows 8/C302, which is the ROOF DRAIN CONNECTION DETAIL"
   }
  ]
 }
