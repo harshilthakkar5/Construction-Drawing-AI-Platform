@@ -2244,6 +2244,10 @@ _UNPROVEN_ABSENCE = re.compile(
     r"|\bcannot\s+be\s+(?:settled|established|determined|confirmed|demonstrated|verified|shown)\s+(?:from|by|with)\s+"
     r"(?:the\s+)?(?:\w+\s+)?evidence\b"
     r"|\bnot\s+(?:among|in|part\s+of)\s+(?:the\s+)?evidence\s+shown\b"
+    # 9502 C600 (bidder Q13), a detail nothing points to: "It might be used elsewhere, for example on
+    # sheets not shown" — a guess that the answer is on a sheet nobody looked at.
+    r"|\b(?:on|in)\s+(?:other\s+|some\s+|another\s+)?(?:sheets?|drawings?|pages?)\s+(?:that\s+(?:are|were)\s+)?"
+    r"not\s+(?:shown|reviewed|provided|included)\b"
     # Victaulic RFI 003, 26 Nov paid run: "the cited crops show no footing-step symbol that lacks a
     # location, so a missing step dimension cannot be seen" — an absence it could not see is not answered.
     r"|\b(?:missing|absent|lack(?:ing)?|absence\s+of)\b[^.]{0,60}?\bcannot\s+be\s+(?:seen|confirmed|verified|established|determined)\b",
@@ -2305,6 +2309,67 @@ def answered_by_column_schedule(candidate: dict, schedule_sheets: list[str]) -> 
     return (f"The column schedule on {', '.join(schedule_sheets)} gives column sizes and reinforcement by grid "
             "location and level, read from the drawing by code. A column it lists without a size is reported by "
             "the column-schedule check, by location.")
+
+
+_WALL_THICKNESS = re.compile(r"\bwalls?\b[^.]*\bthick|\bthick\w*\b[^.]*\bwalls?\b", re.I)
+# ...and says the thickness is ABSENT ("prints no wall thickness", "thickness ... as SEE PLAN"),
+# not merely names it ("gives thickness (8\" or 4\") but no fire rating").
+_NO_THICKNESS = re.compile(r"\b(?:no|not|without|missing)\b[^.]{0,50}\bthick"
+                           r"|\bthick\w*\b[^.]{0,50}(?:\bnot\b|\bmissing\b|\bunclear\b|SEE\s+PLAN)", re.I)
+# A claim about one wall names where it is; that wall may be the one the plan left undimensioned.
+_AT_A_WALL = re.compile(r"\bgrids?\b|\bcol(?:umn)?\s+lines?\b|\balong\s+[A-Z]{1,2}\d*\b"
+                        r"|\b[A-Z]{1,2}\.?\d*\s*/\s*\d|\b\d+(?:\.\d+)?\s*/\s*[A-Z]{1,2}\b")
+
+
+def sheet_wide_wall_thickness(candidate: dict) -> bool:
+    """A missing/ambiguous wall thickness claim naming no grid or line. Pure."""
+    if candidate.get("kind") not in ("missing", "ambiguity"):
+        return False
+    text = f"{candidate.get('element') or ''}. {candidate.get('issue') or ''}"
+    return (bool(_WALL_THICKNESS.search(text)) and bool(_NO_THICKNESS.search(text))
+            and not _AT_A_WALL.search(f"{text} {candidate.get('location') or ''}"))
+
+
+def wall_thickness_on_plan(candidate: dict, plans: list[str]) -> str | None:
+    """Why a "no wall thickness is given" claim is answered, or None. Pure.
+    9502: 1/S800 prints the frost wall thickness as SEE PLAN, and the review kept
+    "S200 prints no wall thickness" while S200 dimensions it across the walls
+    (1'-4" at W28, 1'-8" at W90). `plans`: cited plans wall_thickness read as
+    dimensioning their walls. Only a sheet-wide claim: one naming a grid or a
+    line is about a wall the plan may have left out, and stands."""
+    if not plans or not sheet_wide_wall_thickness(candidate):
+        return None
+    verb = "dimensions its" if len(plans) == 1 else "dimension their"
+    return (f"{', '.join(plans)} {verb} walls' thickness: a short length drawn across each wall, matching its "
+            "drawn width, read from the drawing by code.")
+
+
+def dimensioned_plans(project_id: str, candidate: dict, evidence: dict) -> list[str]:
+    """The plans a wall thickness claim cites that dimension their walls (wall_thickness).
+    A read failure finds none: this may only set a claim aside, never raise one."""
+    import page_memo
+    import wall_thickness
+
+    keys = {(ev.document_id, ev.page_number): ev.sheet_number or ev.where
+            for e in candidate.get("evidenceIds") or [] if (ev := evidence.get(e)) and ev.kind not in WEAK_KINDS}
+    if not keys:
+        return []
+    out = []
+    try:
+        with db.connect() as conn:
+            kinds = dict(((d, n), k) for d, n, k in conn.execute(
+                'SELECT "documentId", "pageNumber", "sheetKind" FROM pages WHERE "documentId" = ANY(%s)',
+                (sorted({d for d, _ in keys}),)).fetchall())
+        plans = sorted(k for k in keys if kinds.get(k) in ("plan", "enlarged_plan"))
+        with _documents(project_id, sorted({d for d, _ in plans})) as open_page:
+            for key in plans:
+                page = open_page(*key)
+                read = page and page_memo.memo("wall_thickness@1", page, lambda: wall_thickness.read(page))
+                if read and wall_thickness.dimensions_walls(*read):
+                    out.append(keys[key])
+    except Exception:  # noqa: BLE001 — a drawing that will not read changes nothing
+        log.exception("rfi review: reading wall thickness dimensions failed")
+    return sorted(set(out))
 
 
 # Leland RFI 002: reasoning proposed "pier centre versus wall centreline is not dimensioned"
@@ -5454,6 +5519,13 @@ def _finish(p, discover) -> dict:
                 diagnostics.event("rejected_before_verification", candidate=candidate, reason=answered,
                                   rule="answered_by_column_schedule")
                 continue
+            if sheet_wide_wall_thickness(candidate):
+                answered = wall_thickness_on_plan(candidate, dimensioned_plans(project_id, candidate, evidence))
+                if answered:
+                    set_aside(candidate, answered, "wall thickness read by code")
+                    diagnostics.event("rejected_before_verification", candidate=candidate, reason=answered,
+                                      rule="wall_thickness_on_plan")
+                    continue
             early = occurrence_check(candidate, None, measured, evidence)
             if early.rejected:
                 set_aside(candidate, early.reason, "measured column positions")

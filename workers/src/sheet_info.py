@@ -48,8 +48,9 @@ import sheetllm
 log = logutil.get("sheet-info")
 
 # Bump when the prompt or the stored shape changes: the cache key carries it, so
-# a new prompt re-reads instead of serving the old one's answers.
-INFO_VERSION = 1
+# a new prompt re-reads instead of serving the old one's answers. 2: the FS (food
+# service) prefix — answers cached before it hold no sheet for 9358's FS1-FS8.
+INFO_VERSION = 2
 KINDS = ("plan", "enlarged_plan", "section", "elevation", "detail", "schedule", "notes", "cover", "other")
 
 TITLE_LINES = 12          # biggest lines kept per sheet

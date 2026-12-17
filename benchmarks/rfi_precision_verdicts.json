@@ -57,7 +57,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\"",
+   "subject": "Open item on FS8.2: \"VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\"",
    "verdict": "false",
    "why": "VFD size 'determined by motor HP' is a rule, not a gap"
   },
@@ -71,7 +71,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"TO EXHAUST FAN VFD FOR HOOD #???\"",
+   "subject": "Open item on FS8.2: \"TO EXHAUST FAN VFD FOR HOOD #???\"",
    "verdict": "real-other-trade",
    "why": "MEP/telecom ??? / TBD values"
   },
@@ -99,14 +99,14 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 220: \"??/3/60-TBD HP\"",
+   "subject": "Open item on FS8.2: \"??/3/60-TBD HP\"",
    "verdict": "real-other-trade",
    "why": "MEP/telecom ??? / TBD values"
   },
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on page 217: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
+   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
    "verdict": "real-other-trade",
    "why": "civil: left to project engineer"
   },
@@ -487,6 +487,76 @@
    "subject": "Grid numbered lines named differently on S200 and A101",
    "verdict": "real",
    "why": "both sheets bound the grid by BL-1 and BL-11; A101 numbers it 2..10 (2.3), S200 1..9 (1.3): every numbered line one off (bidder Q51)"
+  },
+  {
+   "set": "9502",
+   "check": "CE-04-08-Q01",
+   "subject": "Frost wall thickness not given (1/S800 defers to plan)",
+   "verdict": "false",
+   "why": "S200 dimensions each wall's thickness across it (1'-4\" at W28, 1'-8\" at W90)"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-01-U-07",
+   "subject": "Thickened edge sidewalk callout cites 8/C301 (5\" sidewalk)",
+   "verdict": "real-other-trade",
+   "why": "C201's THICKENED EDGE SIDEWALK DETAIL note points to 8/C301 (5\" SIDEWALK); the thickened edge walk is in 3/C301 (bidder Q2)"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-01-U-07",
+   "subject": "Sidewalk callouts cite 8/C302, a roof drain detail",
+   "verdict": "real-other-trade",
+   "why": "one SIDEWALK, SEE DETAIL callout on C201 shows 8/C302, which is the ROOF DRAIN CONNECTION DETAIL"
+  },
+  {
+   "set": "9358",
+   "check": "dangling_reference",
+   "subject": "Sheet FS7.2 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "food service: FS7 detail note points to FS7.2; the index lists FS7 and FS8 only"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-U-03",
+   "subject": "Walk-in floor recess depth: 8\" on FS4 vs 7\" on FS7",
+   "verdict": "real",
+   "why": "bidder Q3: FS4 recess 8\", FS7 Bally header 7\" depression"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-Q01",
+   "subject": "Walk-in insulated floor assembly insulation thickness not given",
+   "verdict": "false",
+   "why": "FS4: walk-in floor panels by FEC, the maker's insulated floor"
+  },
+  {
+   "set": "9358",
+   "check": "CE-06-07-Q03",
+   "subject": "Walk-in slab recess not shown on structural plan S1.1A",
+   "verdict": "real",
+   "why": "S1.1A shows no depression; S8.00 detail 10 is not located"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "18\" standard/mountable curb callouts lack governing detail reference",
+   "verdict": "unclear",
+   "why": "civil, read off drawn text; not checked against the City of Madison standards"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Curb and gutter height, radius and transitions",
+   "verdict": "unclear",
+   "why": "civil, read off drawn text; not checked against the City of Madison standards"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-06-Q01",
+   "subject": "Trash enclosure pad and apron size and thickness not given",
+   "verdict": "real",
+   "why": "bidder Q12; the addendum added sheet A221 for the enclosure"
   }
  ]
 }

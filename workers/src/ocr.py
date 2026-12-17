@@ -665,7 +665,7 @@ def ocr_png_bytes(png: bytes, stage: str = "upload") -> str:
 # printed "SO.1" twenty times for S0.1 (so no reference reached the footing
 # schedule's sheet), "1O psf", "3OOO psi" and "IBC 17O4". Two narrow shapes only:
 # a discipline prefix before ".digit", and an O inside a run that starts with digits.
-_SHEET_O = re.compile(r"\b(FP|FA|IT|AV|A|C|E|F|G|H|I|L|M|P|S|T|X)O(?=\.\d)")
+_SHEET_O = re.compile(r"\b(FP|FA|FS|IT|AV|A|C|E|F|G|H|I|L|M|P|S|T|X)O(?=\.\d)")
 _NUMBER_O = re.compile(r"(?<![A-Za-z0-9.])\d+[O\d]*O[O\d]*(?![A-Za-z0-9])")
 
 
