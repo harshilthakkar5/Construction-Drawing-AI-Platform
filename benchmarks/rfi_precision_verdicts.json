@@ -550,6 +550,13 @@
    "subject": "Curb and gutter height, radius and transitions",
    "verdict": "unclear",
    "why": "civil, read off drawn text; not checked against the City of Madison standards"
+  },
+  {
+   "set": "8027",
+   "check": "CE-10-06-Q01",
+   "subject": "Trash enclosure pad and apron size and thickness not given",
+   "verdict": "real",
+   "why": "bidder Q12; the addendum added sheet A221 for the enclosure"
   }
  ]
 }
