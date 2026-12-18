@@ -46,6 +46,11 @@ const ACTIVE: RfiReviewStatus[] = ["queued", "running"];
 const allQuestions = (e: RfiLibraryElementDto) => flat(e.questions).map((q) => q.id).slice(0, QUESTIONS_PER_ELEMENT);
 /** What ticking an element ticks: the client's primary questions; the rest wait for the person. */
 const startQuestions = (e: RfiLibraryElementDto) => defaultQuestions(e).slice(0, QUESTIONS_PER_ELEMENT);
+/** A stage as it opens (client, 18 Dec): every element's PRIMARY questions ticked, nothing else;
+ * an element with no primary question starts unticked. */
+const primaryPicks = (pkg: RfiLibraryDto["packages"][number] | undefined): Picks =>
+  Object.fromEntries((pkg?.elements ?? []).map((e) => [e.id, flat(e.questions).filter((q) => q.tier === "primary")
+    .map((q) => q.id).slice(0, QUESTIONS_PER_ELEMENT)] as const).filter(([, ids]) => ids.length));
 
 /** Every word of the search, anywhere in the text, any case. */
 const matcher = (query: string) => {
@@ -487,12 +492,22 @@ function CreateRfiDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage?.id, levelsLabel, edit]);
 
-  /** Start a stage afresh: nothing ticked, no sheets, the stage's own name. */
+  // The first stage's primary questions, once the library has loaded.
+  const seeded = useRef<string | null>(null);
+  useEffect(() => {
+    if (edit || !stage || seeded.current) return;
+    seeded.current = stage.id;
+    setPicks(primaryPicks(stage));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage?.id, edit]);
+
+  /** Start a stage afresh: its primary questions ticked, no sheets, the stage's own name. */
   const openStage = (i: number) => {
+    seeded.current = packages[i]?.id ?? null;
     setStageIdx(i);
     setFinished(false);
     setStep(1);
-    setPicks({});
+    setPicks(primaryPicks(packages[i]));
     setChosenSheets([]);
     setLevels([]);
     setLevelsLabel("");
@@ -598,7 +613,7 @@ function CreateRfiDialog({
   });
 
   // Search: which stage, element and question each match is in. Ticking a hit in
-  // another stage moves to that stage with just that ticked.
+  // another stage moves to that stage, its primary questions ticked, plus the hit.
   const hits = useMemo(() => searchLibrary(edit ? packages.filter((p) => p.elements.some((e) => elements.includes(e))) : packages, query), [packages, elements, edit, query]);
   const inStage = (elementId: string) => packages.find((p) => p.elements.some((e) => e.id === elementId));
   const tickFromSearch = (elementId: string, ids: string[] | ((had: string[]) => string[])) => {
@@ -606,10 +621,7 @@ function CreateRfiDialog({
     if (!pkg) return;
     const fresh = !edit && pkg.id !== stage?.id;
     if (fresh) openStage(packages.indexOf(pkg));
-    setPicks((prev) => {
-      const base = fresh ? {} : prev;
-      return { ...base, [elementId]: typeof ids === "function" ? ids(base[elementId] ?? []) : ids };
-    });
+    setPicks((prev) => ({ ...prev, [elementId]: typeof ids === "function" ? ids(prev[elementId] ?? []) : ids }));
   };
   const tooMany = chosen.length > RFI_SET_MAX_ELEMENTS;
   const stillProcessing = chosenSheets.filter((n) => sheets.find((x) => x.sheetNumber === n)?.processed === false);
@@ -737,7 +749,7 @@ function CreateRfiDialog({
             ]} />
             <div className="flex min-w-0 flex-1 flex-col gap-4">
             <Step n={1} title="Questions to check" hidden={step !== 1}
-              note="Ticking an element ticks its primary questions; open it to add others. Each element is read on its own, so most of the price is per element.">
+              note="Primary questions start ticked; open an element to add others, or untick what you do not need. Each element is read on its own, so most of the price is per element.">
               <SearchBox value={query} onChange={setQuery}
                 placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
               {query.trim() ? (
