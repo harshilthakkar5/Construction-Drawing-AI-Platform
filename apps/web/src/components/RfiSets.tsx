@@ -23,7 +23,7 @@ import { userMessage,
   type DismissChoice,
 } from "@cdip/shared";
 import { api } from "@/api";
-import { AllBox, flat, QuestionTree, SheetPicker, useLibrarySheets } from "@/components/LibraryPicker";
+import { AllBox, defaultQuestions, flat, QuestionTree, SheetPicker, useLibrarySheets } from "@/components/LibraryPicker";
 import { CandidateCard } from "@/components/RfiReview";
 import { useRfiSettings } from "@/components/ProjectSettings";
 import { ConfirmDialog, JobProgress, Notice, ProblemNotice, SheetLink, Spinner } from "@/components/shared";
@@ -44,6 +44,8 @@ const QUESTIONS_PER_ELEMENT = 60;
 const ACTIVE: RfiReviewStatus[] = ["queued", "running"];
 
 const allQuestions = (e: RfiLibraryElementDto) => flat(e.questions).map((q) => q.id).slice(0, QUESTIONS_PER_ELEMENT);
+/** What ticking an element ticks: the client's primary questions; the rest wait for the person. */
+const startQuestions = (e: RfiLibraryElementDto) => defaultQuestions(e).slice(0, QUESTIONS_PER_ELEMENT);
 
 /** Every word of the search, anywhere in the text, any case. */
 const matcher = (query: string) => {
@@ -735,7 +737,7 @@ function CreateRfiDialog({
             ]} />
             <div className="flex min-w-0 flex-1 flex-col gap-4">
             <Step n={1} title="Questions to check" hidden={step !== 1}
-              note="Tick what you need. Each element is read on its own, so most of the price is per element.">
+              note="Ticking an element ticks its primary questions; open it to add others. Each element is read on its own, so most of the price is per element.">
               <SearchBox value={query} onChange={setQuery}
                 placeholder={edit ? "Search these elements and questions" : "Search every stage, e.g. elevator pit, dowel, top of slab"} />
               {query.trim() ? (
@@ -744,7 +746,7 @@ function CreateRfiDialog({
                   more={hits.more}
                   query={query}
                   picks={picks}
-                  onElement={(e, on) => tickFromSearch(e.id, on ? allQuestions(e) : [])}
+                  onElement={(e, on) => tickFromSearch(e.id, on ? startQuestions(e) : [])}
                   onQuestion={(elementId, id, on) =>
                     tickFromSearch(elementId, (had) => (on ? [...new Set([...had, id])] : had.filter((x) => x !== id)))}
                   onOpenStage={edit ? undefined : (id) => openStage(packages.findIndex((p) => p.id === id))}
@@ -760,7 +762,7 @@ function CreateRfiDialog({
                       <li key={e.id} className={cn("rounded-lg border shadow-xs", n ? "border-primary/40 bg-primary/5" : "bg-card")}>
                         <div className="flex items-center gap-3 px-3 py-2.5">
                           <AllBox label="" count={n} total={all}
-                            onChange={(on) => setPicks((prev) => ({ ...prev, [e.id]: on ? allQuestions(e) : [] }))} />
+                            onChange={() => setPicks((prev) => ({ ...prev, [e.id]: n ? [] : startQuestions(e) }))} />
                           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left"
                             onClick={() => setExpanded(isOpen ? null : e.id)}>
                             {isOpen ? <ChevronDownIcon className="size-4 shrink-0" /> : <ChevronRightIcon className="size-4 shrink-0" />}
@@ -970,7 +972,7 @@ function SearchResults({
                       label={`${element.name} (${chosen.length} of ${total} questions)`}
                       count={chosen.length}
                       total={total}
-                      onChange={(on) => onElement(element, on)}
+                      onChange={() => onElement(element, chosen.length === 0)}
                     />
                     {questions.length > 0 && (
                       <ul className="flex flex-col gap-1 pl-6">
@@ -1157,7 +1159,7 @@ function RfiSetDialog({
                         <div className="flex items-center gap-3 px-3 py-2.5">
                           {active === 0 && element && (
                             <AllBox label="" count={item.questionIds.length} total={total}
-                              onChange={(on) => setPick(elementId, on ? allQuestions(element) : [])} />
+                              onChange={() => setPick(elementId, item.questionIds.length ? [] : startQuestions(element))} />
                           )}
                           <button type="button" disabled={!element || active > 0}
                             className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"

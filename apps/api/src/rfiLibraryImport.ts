@@ -17,15 +17,19 @@
  * ADDED is ours too: questions the workbook does not ask, appended to an
  * element and marked `added`. Ids end in -X01.. so they never collide with
  * the client's -Q01..; an element the workbook dropped fails the import.
+ *
+ * Each question's TIER is the client's colour on its row (18 Dec): green =
+ * primary (ticked by default in Create RFI), red = tertiary, any other colour
+ * secondary. White and the light grey of the row banding are no colour.
  */
 import { writeFileSync } from "node:fs";
 import { LIBRARY_URL } from "./rfiLibrary.js";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
-import type { RfiCheckType, RfiLibraryFile, RfiReviewCheckId } from "@cdip/shared";
+import type { RfiCheckType, RfiLibraryFile, RfiQuestionTier, RfiReviewCheckId } from "@cdip/shared";
 
 type Link = { catalogue?: RfiReviewCheckId[]; codeChecks?: RfiCheckType[] };
-type Added = { id: string; elementId: string; category: string; text: string; whereToLook: string[]; codeChecks: RfiCheckType[] };
+type Added = { id: string; elementId: string; category: string; text: string; whereToLook: string[]; codeChecks: RfiCheckType[]; tier: RfiQuestionTier };
 
 /** Questions of ours. No question in the workbook asks whether every level has
  * its plan, so the client's RFI 007 ("provide the forming plan at level 6") was
@@ -38,6 +42,7 @@ export const ADDED: Added[] = [
     text: "Does every plan series (forming, framing, floor plans) have a plan for each level it covers, with no level missing from the set or listed in the sheet index but not issued?",
     whereToLook: ["Sheet index", "Struct plans", "Arch plans"],
     codeChecks: ["missing_plan_level"],
+    tier: "secondary",
   },
   {
     id: "CE-08-01-X01",
@@ -46,6 +51,7 @@ export const ADDED: Added[] = [
     text: "Is there a forming or framing plan for every elevated level, with no level skipped in the plan series?",
     whereToLook: ["Sheet index", "Struct framing plans"],
     codeChecks: ["missing_plan_level"],
+    tier: "secondary",
   },
 ];
 
@@ -166,6 +172,23 @@ const text = (cell: ExcelJS.Cell): string => {
   if (typeof v === "object" && "text" in v) return String(v.text).trim();
   return String(v).trim();
 };
+/** A row's tier from its cells' solid fills (ARGB hex). Pure. */
+export function tierOf(fills: string[]): RfiQuestionTier {
+  const rgb = fills.map((f) => f.slice(-6)).filter((f) => /^[0-9A-F]{6}$/i.test(f))
+    .map((f) => [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16)) as [number, number, number])
+    .filter(([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 40); // white and greys are no colour
+  if (rgb.some(([r, g, b]) => g > r && g > b)) return "primary";
+  if (rgb.some(([r, g, b]) => r > g + 80 && r > b + 80)) return "tertiary";
+  return "secondary";
+}
+const fillsOf = (row: ExcelJS.Row): string[] => {
+  const out: string[] = [];
+  row.eachCell((c) => {
+    const f = c.fill;
+    if (f?.type === "pattern" && f.pattern === "solid" && f.fgColor?.argb) out.push(f.fgColor.argb);
+  });
+  return out;
+};
 const list = (s: string): string[] => s.split(",").map((x) => x.trim()).filter(Boolean);
 
 function rows(sheet: ExcelJS.Worksheet): ExcelJS.Row[] {
@@ -227,6 +250,7 @@ export async function readLibrary(
       active: element.active,
       catalogue: links[id]?.catalogue ?? [],
       codeChecks: links[id]?.codeChecks ?? [],
+      tier: tierOf(fillsOf(r)),
     };
   });
 

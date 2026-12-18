@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   RFI_CHECK_LABELS,
   RFI_CUSTOM_QUESTION_CHARS,
+  defaultQuestionIds,
   libraryCatalogueIds,
   sheetTitleFrom,
   suggestSheets,
@@ -50,6 +51,9 @@ function saveChoice(projectId: string, choice: LibraryChoice) {
 }
 
 export const flat = (qs: RfiLibraryQuestionDto[]): RfiLibraryQuestionDto[] => qs.flatMap((q) => [q, ...flat(q.children)]);
+
+/** The questions an element starts with when picked (the client's primary ones). */
+export const defaultQuestions = (e: RfiLibraryElementDto): string[] => defaultQuestionIds(e.questions);
 
 /** What the review can ask today for this choice, and what is ready to plan. */
 export function choiceSummary(element: RfiLibraryElementDto | undefined, choice: LibraryChoice) {
@@ -109,8 +113,8 @@ export function LibraryPicker({
   const pickElement = (id: string) => {
     const next = elements.find((e) => e.id === id);
     if (!next) return;
-    // Every built-in question of the element to start with; the person narrows it.
-    const questionIds = next.questions.filter((q) => q.source === "library").map((q) => q.id);
+    // The element's primary questions to start with; the person adds or removes.
+    const questionIds = defaultQuestions(next);
     set({ elementId: id, questionIds, sheets: value.sheets.length ? value.sheets : suggestSheets(next.compareAcross, sheets, Infinity, next.name, library.data?.packages.find((p) => p.elements.includes(next))?.name).sheets });
   };
   // A choice remembered from an element the library no longer has starts over.
@@ -321,6 +325,12 @@ export function QuestionTree({
             {q.text}
             <span className="ml-1 inline-flex flex-wrap gap-1 align-middle">
               {q.source === "custom" && <Badge variant="outline" className="h-4 px-1 text-[10px]">yours</Badge>}
+              {q.source === "library" && q.tier !== "secondary" && (
+                <Badge variant="outline" title={q.tier === "primary" ? "Most relevant (green in the library)" : "Least relevant (red in the library)"}
+                  className={`h-4 px-1 text-[10px] ${q.tier === "primary" ? "border-success/50 text-success" : "text-muted-foreground"}`}>
+                  {q.tier === "primary" ? "Primary" : "Tertiary"}
+                </Badge>
+              )}
               {q.catalogue.map((id) => (
                 <Badge key={id} variant="secondary" className="h-4 px-1 text-[10px]">
                   {id}
