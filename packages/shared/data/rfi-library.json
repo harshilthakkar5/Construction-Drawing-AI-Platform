@@ -2526,7 +2526,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {
@@ -3174,8 +3176,12 @@
     "Energy/MEP"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {
@@ -8775,8 +8781,12 @@
     "Arch"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL03"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -9198,8 +9208,13 @@
     "Arch"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02",
+    "FL04"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {

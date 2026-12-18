@@ -662,6 +662,9 @@ def test_run_all_runs_every_check():
     # A 6" slab on grade on an architectural section where structural gives only 4".
     chunks.append(chunk("sg1", "p10", "6\" CONCRETE SLAB ON GRADE"))
     chunks.append(chunk("sg2", "p9", "4\" CONCRETE SLAB ON GRADE"))
+    # A trench drain at 4000 psi on one sheet and 5000 psi on another: element_value_conflict.
+    chunks.append(chunk("tv1", "p9", "TRENCH DRAIN 4000 PSI"))
+    chunks.append(chunk("tv2", "p11", "TRENCH DRAIN 5,000 PSI"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

@@ -2786,6 +2786,15 @@ false one is a question someone has to answer:
     Silent on all five bid sets (only 8027's architect prints a thickness, and S101 prints both); positive case is
     a test. Linked to CE-06-01-Q01. 9358's walk-in recess (bidder Q3, 8" on FS4 vs 7" on FS7) stays with the AI
     review: FS7's 7" exists only as OCR text, read "T".
+  * `element_value_conflict` (`workers/src/two_values.py`, text) — one concrete element given two values on two sheets,
+    the commonest real concrete RFI (Port Authority PAT-784.219's bidders: trench drain 4000 psi on S100 and 5000 on
+    C706, housekeeping pads 6" against 4"). Reads three values: concrete STRENGTH right beside an element's name
+    ("FOOTINGS 3000 PSI", "SLAB-ON-GROUND (F'C=4,000 PSI)"; INTERIOR/EXTERIOR make another element; masonry, grout and
+    MIN/MAX never), housekeeping/equipment PAD thickness, and INSULATION under or at the edge of a slab. A sheet
+    printing two values for one element, or three values in all, says nothing; a pad or insulation needs two
+    DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
+    Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
+    CE-09-03-Q02, CE-10-01-Q02.
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a

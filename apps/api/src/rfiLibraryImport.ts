@@ -166,6 +166,11 @@ export const LINKS: Record<string, Link> = {
   "CE-05-04-Q01": { codeChecks: ["pit_depth_conflict"] },
   // sog_thickness.py: an architectural slab on grade thickness structural never gives.
   "CE-06-01-Q01": { catalogue: ["FL02"], codeChecks: ["slab_thickness_conflict"] },
+  // two_values.py: one element's strength, pad thickness or insulation given two values.
+  "CE-01-04-Q01": { codeChecks: ["element_value_conflict"] },
+  "CE-02-03-Q02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
+  "CE-09-03-Q02": { catalogue: ["FL03"], codeChecks: ["element_value_conflict"] },
+  "CE-10-01-Q02": { catalogue: ["FL02", "FL04"], codeChecks: ["element_value_conflict"] },
   "U-01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "U-07": { codeChecks: ["dangling_reference", "missing_detail"] },
 };
