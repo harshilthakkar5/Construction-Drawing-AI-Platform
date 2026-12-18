@@ -7,6 +7,7 @@ import {
   RFI_CHECK_LABELS,
   RFI_REVIEW_CHECKS,
   compareAcrossNeeds,
+  defaultQuestionIds,
   headingScore,
   libraryCatalogueIds,
   elementLevel,
@@ -20,7 +21,7 @@ import {
   type RfiLibraryQuestionDto,
 } from "@cdip/shared";
 import { buildLibrary, library, questionIdsOf, resolveLibraryChoice, type CustomQuestionRow } from "./rfiLibrary.js";
-import { readLibrary } from "./rfiLibraryImport.js";
+import { readLibrary, tierOf } from "./rfiLibraryImport.js";
 
 const { file, version } = library();
 // The shipped library now has every element on; one switched off by hand
@@ -36,6 +37,11 @@ describe("the shipped library (the client's workbook)", () => {
     expect(file.elements.filter((e) => e.active)).toHaveLength(120);
     expect(file.questions.filter((q) => q.active && !q.added)).toHaveLength(572);
     expect(file.packages.filter((p) => !p.active)).toEqual([]);
+  });
+
+  it("carries the client's 18 Dec tiers: 191 primary (green), 197 tertiary (red), the rest secondary", () => {
+    const n = (t: string) => file.questions.filter((q) => !q.added && q.tier === t).length;
+    expect([n("primary"), n("secondary"), n("tertiary")]).toEqual([191, 184, 197]);
   });
 
   it("has unique ids and no question outside an element", () => {
@@ -97,6 +103,23 @@ describe("buildLibrary", () => {
     expect(u.text).not.toContain("{element}");
     expect(find(grids.questions, "CE-01-01-Q01")!.codeChecks).toEqual(["grid_mismatch"]);
     expect(grids.questions.filter((q) => q.source === "library")).toHaveLength(10);
+    expect(u.tier).toBe("secondary");
+    expect(find(grids.questions, "CE-01-01-Q01")!.tier).toBe("primary");
+    expect(find(grids.questions, "c3")!.tier).toBe("primary"); // a project's own question is wanted
+  });
+
+  it("starts a picked element with its primary questions, else its secondary ones, else all", () => {
+    const q = (id: string, tier: RfiLibraryQuestionDto["tier"], children: RfiLibraryQuestionDto[] = []): RfiLibraryQuestionDto =>
+      ({ id, tier, source: "library", category: null, text: id, whereToLook: [], catalogue: [], codeChecks: [], children });
+    expect(defaultQuestionIds([q("a", "primary", [q("a1", "primary")]), q("b", "secondary"), q("c", "tertiary")])).toEqual(["a", "a1"]);
+    expect(defaultQuestionIds([q("b", "secondary"), q("c", "tertiary")])).toEqual(["b"]);
+    expect(defaultQuestionIds([q("c", "tertiary"), q("d", "tertiary")])).toEqual(["c", "d"]);
+    expect(defaultQuestionIds([])).toEqual([]);
+    const picked = defaultQuestionIds(grids.questions);
+    expect(picked).toContain("CE-01-01-Q01"); // green in the workbook
+    expect(picked).toContain("c3"); // the project's own question
+    expect(picked).not.toContain("CE-01-01-Q05"); // white: secondary
+    expect(picked).not.toContain("CE-01-01-U-02"); // asked of every element: secondary
   });
 
   it("allows follow-ups only under a question of the same active element", () => {
@@ -118,8 +141,14 @@ describe("readLibrary (the importer)", () => {
     red.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFF0000" } };
     const qb = book.addWorksheet("Question Bank");
     qb.addRow(["Q-ID", "Element ID", "Package", "Element", "Category", "Question", "Where"]);
-    qb.addRow(["CE-01-01-Q01", "CE-01-01", "01 Setup", "Grid lines", "Coordination", "Do labels match?", "Arch plans"]);
-    qb.addRow(["CE-02-01-Q01", "CE-02-01", "02 Subgrade", "Mud mat", "Geometry", "Thickness?", ""]);
+    const banded = (row: ExcelJS.Row, argb: string) =>
+      row.eachCell((c) => { c.fill = { type: "pattern", pattern: "solid", fgColor: { argb } }; });
+    const green = qb.addRow(["CE-01-01-Q01", "CE-01-01", "01 Setup", "Grid lines", "Coordination", "Do labels match?", "Arch plans"]);
+    banded(green, "FFF2F2F2");
+    green.getCell(6).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF92D050" } };
+    const redQ = qb.addRow(["CE-02-01-Q01", "CE-02-01", "02 Subgrade", "Mud mat", "Geometry", "Thickness?", ""]);
+    redQ.getCell(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFF0000" } };
+    banded(qb.addRow(["CE-02-01-Q02", "CE-02-01", "02 Subgrade", "Mud mat", "Geometry", "Strength?", ""]), "FFFFFFFF");
     const u = book.addWorksheet("Universal Questions");
     u.addRow(["U-ID", "Category", "Template"]);
     u.addRow(["U-01", "Missing", "Is every {element} tagged?"]);
@@ -134,13 +163,26 @@ describe("readLibrary (the importer)", () => {
     expect(lib.packages).toEqual([{ id: "01", name: "Setup", active: true }, { id: "02", name: "Subgrade", active: true }]);
     expect(lib.elements.map((e) => [e.id, e.active])).toEqual([["CE-01-01", true], ["CE-02-01", true]]);
     expect(lib.elements[0]!.compareAcross).toEqual(["Arch plans", "Struct plans"]);
-    expect(lib.questions.map((q) => [q.id, q.active])).toEqual([["CE-01-01-Q01", true], ["CE-02-01-Q01", true]]);
+    expect(lib.questions.map((q) => [q.id, q.active])).toEqual([["CE-01-01-Q01", true], ["CE-02-01-Q01", true], ["CE-02-01-Q02", true]]);
     expect(lib.questions[0]!.codeChecks).toEqual(["grid_mismatch"]);
     expect(lib.universal.map((x) => x.id)).toEqual(["U-01"]);
   });
 
+  it("reads the client's colours: green primary, red tertiary, banding and anything else secondary", async () => {
+    const lib = await readLibrary(await workbook(), {}, []);
+    expect(lib.questions.map((q) => [q.id, q.tier])).toEqual([
+      ["CE-01-01-Q01", "primary"], ["CE-02-01-Q01", "tertiary"], ["CE-02-01-Q02", "secondary"],
+    ]);
+    expect(tierOf([])).toBe("secondary");
+    expect(tierOf(["FFF2F2F2", "FFFFFFFF", "FFD9D9D9"])).toBe("secondary"); // white and greys are no colour
+    expect(tierOf(["FF00B050"])).toBe("primary"); // another green
+    expect(tierOf(["FFC00000"])).toBe("tertiary"); // dark red
+    expect(tierOf(["FFFFC000"])).toBe("secondary"); // orange
+    expect(tierOf(["FF00B0F0"])).toBe("secondary"); // blue
+  });
+
   it("appends our own questions, marked, and refuses one on an element the workbook dropped", async () => {
-    const ours = { id: "CE-01-01-X01", elementId: "CE-01-01", category: "Missing", text: "Every level?", whereToLook: [], codeChecks: ["missing_plan_level" as const] };
+    const ours = { id: "CE-01-01-X01", elementId: "CE-01-01", category: "Missing", text: "Every level?", whereToLook: [], codeChecks: ["missing_plan_level" as const], tier: "secondary" as const };
     const lib = await readLibrary(await workbook(), {}, [ours]);
     const q = lib.questions.find((x) => x.id === "CE-01-01-X01");
     expect(q).toMatchObject({ elementId: "CE-01-01", added: true, active: true, codeChecks: ["missing_plan_level"] });

@@ -95,14 +95,14 @@ export function buildLibrary(
   for (const q of file.questions) {
     if (!q.active || !elements.has(q.elementId)) continue;
     place(q.elementId, q.parentId, {
-      id: q.id, source: "library", category: q.category, text: q.text, whereToLook: q.whereToLook,
+      id: q.id, source: "library", tier: q.tier ?? "secondary", category: q.category, text: q.text, whereToLook: q.whereToLook,
       catalogue: q.catalogue, codeChecks: q.codeChecks, children: [],
     });
   }
   for (const [elementId, e] of elements) {
     for (const u of file.universal) {
       place(elementId, null, {
-        id: universalId(elementId, u.id), source: "universal", category: u.category,
+        id: universalId(elementId, u.id), source: "universal", tier: "secondary", category: u.category,
         text: u.template.replaceAll("{element}", e.name), whereToLook: e.compareAcross,
         catalogue: [], codeChecks: u.codeChecks, children: [],
       });
@@ -111,7 +111,7 @@ export function buildLibrary(
   for (const c of customs) {
     if (!elements.has(c.elementId)) continue;
     place(c.elementId, c.parentId, {
-      id: c.id, source: "custom", category: c.category, text: c.text, whereToLook: [],
+      id: c.id, source: "custom", tier: "primary", category: c.category, text: c.text, whereToLook: [],
       catalogue: [], codeChecks: [], children: [],
     });
   }

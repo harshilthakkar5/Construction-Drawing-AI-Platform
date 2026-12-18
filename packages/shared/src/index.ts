@@ -2643,6 +2643,8 @@ export interface RfiLibraryFile {
     codeChecks: RfiCheckType[];
     /** Ours, not the client's workbook (rfiLibraryImport ADDED). */
     added?: boolean;
+    /** The client's marking in the workbook: green = primary, red = tertiary, else secondary. */
+    tier: RfiQuestionTier;
   }[];
   /** U-01..: asked of every element, `{element}` filled with its name. */
   universal: { id: string; category: string; template: string; codeChecks: RfiCheckType[] }[];
@@ -2651,9 +2653,28 @@ export interface RfiLibraryFile {
 /** A question as a project sees it: the library's, a universal one expanded
  * for this element (id `<element>-U-01`), or one the project added. Any
  * question can carry follow-up questions, to any depth. */
+/** How relevant the client rates a library question. Create RFI ticks primary
+ * questions by default; secondary and tertiary wait for the person to tick them. */
+export type RfiQuestionTier = "primary" | "secondary" | "tertiary";
+
+/** The questions an element starts with when picked: the client's primary ones
+ * (green in their workbook), else its secondary ones, else all of them, follow-ups included. */
+export function defaultQuestionIds(questions: RfiLibraryQuestionDto[]): string[] {
+  const all: RfiLibraryQuestionDto[] = [];
+  const walk = (qs: RfiLibraryQuestionDto[]) => qs.forEach((q) => (all.push(q), walk(q.children)));
+  walk(questions);
+  for (const tier of ["primary", "secondary"] as const) {
+    const ids = all.filter((q) => q.tier === tier).map((q) => q.id);
+    if (ids.length) return ids;
+  }
+  return all.map((q) => q.id);
+}
+
 export interface RfiLibraryQuestionDto {
   id: string;
   source: "library" | "universal" | "custom";
+  /** Universal questions are secondary; a project's own question is primary. */
+  tier: RfiQuestionTier;
   category: string | null;
   text: string;
   whereToLook: string[];
