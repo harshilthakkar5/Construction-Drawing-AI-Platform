@@ -26,6 +26,7 @@ ITEM_FACT = {
     "door_not_on_plan": "door",
     "schedule_not_used": "family",
     "deferral_loop": "topic",
+    "pit_depth_conflict": "kind",
     "footing_size_conflict": "mark",
     "pier_above_grade_beam": "mark",
     "pilaster_width": "detail",

@@ -655,6 +655,10 @@ def test_run_all_runs_every_check():
     pages.append(dataclasses_replace(page("p10", "A-401"), discipline="architectural"))
     chunks.append(chunk("dl1", "p9", "SEE ARCH FOR LEDGE ELEVATIONS, TYP"))
     chunks.append(chunk("dl2", "p10", "CONCRETE LEDGE - SEE STRUCTURAL FOR ELEVATIONS"))
+    # One sump pit, 2'-6" deep in the structural detail and 36" in the plumbing schedule.
+    pages.append(dataclasses_replace(page("p11", "P-600"), discipline="plumbing"))
+    chunks.append(chunk("sp1", "p9", "24\"x24\"x2'-6\" DEEP SUMP PIT"))
+    chunks.append(chunk("sp2", "p11", "PROVIDE WITH 36\" DEEP, 24\" DIAMETER SUMP BASIN"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

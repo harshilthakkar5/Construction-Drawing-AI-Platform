@@ -2770,6 +2770,13 @@ false one is a question someone has to answer:
     both notes must share a value word (`FIELD`: elevation, size, location …) AND an element word — Ops' "EQUIPMENT
     SUPPORT FRAME; SEE STRUCTURAL" / "HOSE REEL SUPPORT, SEE ARCH" share words and name no value. Medium. Over all ten
     local sets (~1,700 sheets) it fires once, on that ledge. Not linked to a review question.
+  * `pit_depth_conflict` (`workers/src/pit_depths.py`, text) — one sump, elevator pit or dock leveler pit printed with
+    two depths by two DISCIPLINES ("36\" DEEP … SUMP BASIN" on P600, "24\"x24\"x3'-0\" DEEP SUMP PIT" on S8.00 — 9358,
+    which agree). A depth counts only beside the pit's name in its own sentence and alone there; MIN/MAX never; a
+    sheet printing two depths, three depths in all, or pits named for different uses (ELEVATOR/SEWAGE) are several
+    pits and say nothing. Medium. Over the five bid sets it fires nowhere (9358's one pair agrees), so its positive
+    case is held only by a test. Linked to CE-05-01-Q01, CE-05-02-Q02, CE-05-04-Q01. Nothing is built for embeds
+    (CE-12-*): the bid sets hold no embed, anchor or sleeve question to build one against.
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a

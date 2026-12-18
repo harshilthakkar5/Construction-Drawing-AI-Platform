@@ -79,6 +79,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "schedule_not_used",
                # deferral_loops.py: two disciplines' notes sending the reader to each other for one value
                "deferral_loop",
+               # pit_depths.py: one sump / elevator pit given two depths by two disciplines
+               "pit_depth_conflict",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -1738,6 +1740,12 @@ def run_all(
         import deferral_loops
 
         found, said = deferral_loops.deferral_loops(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("pit_depth_conflict"):
+        import pit_depths
+
+        found, said = pit_depths.pit_depth_conflicts(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

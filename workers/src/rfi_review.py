@@ -851,7 +851,8 @@ _TRUST_RULES = (
 # project, filtered to the review's sheets; element_marks / column_schedule on
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
-                    "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used")
+                    "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
+                    "pit_depth_conflict")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
@@ -871,6 +872,7 @@ CODE_CHECK_WORDS = {
     "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
     "door_not_on_plan": "a door in the door schedule that no floor plan tags",
     "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
+    "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",

@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workers" / "src"))
 VERDICTS = Path(__file__).with_name("rfi_precision_verdicts.json")
 TEXT_CHECKS = {"dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict",
                "undefined_tag", "door_not_on_plan", "deferral_loop", "missing_plan_level",
-               "schedule_not_used"}
+               "schedule_not_used", "pit_depth_conflict"}
 
 
 def score(findings: list[dict], verdicts: dict[tuple, str]) -> dict:

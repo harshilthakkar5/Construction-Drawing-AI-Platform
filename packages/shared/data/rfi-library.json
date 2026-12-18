@@ -5276,7 +5276,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -5418,7 +5420,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -5560,7 +5564,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {

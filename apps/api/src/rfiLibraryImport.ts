@@ -160,6 +160,10 @@ export const LINKS: Record<string, Link> = {
   "CE-12-07": { catalogue: ["FL02", "O01"] },
   "CE-12-09": { catalogue: ["FL01"] },
   "CE-12-12": { catalogue: ["FL02", "C01", "C02"] },
+  // pit_depths.py: a pit given two depths by two disciplines.
+  "CE-05-01-Q01": { codeChecks: ["pit_depth_conflict"] },
+  "CE-05-02-Q02": { codeChecks: ["pit_depth_conflict"] },
+  "CE-05-04-Q01": { codeChecks: ["pit_depth_conflict"] },
   "U-01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "U-07": { codeChecks: ["dangling_reference", "missing_detail"] },
 };
