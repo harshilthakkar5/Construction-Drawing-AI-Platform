@@ -659,6 +659,9 @@ def test_run_all_runs_every_check():
     pages.append(dataclasses_replace(page("p11", "P-600"), discipline="plumbing"))
     chunks.append(chunk("sp1", "p9", "24\"x24\"x2'-6\" DEEP SUMP PIT"))
     chunks.append(chunk("sp2", "p11", "PROVIDE WITH 36\" DEEP, 24\" DIAMETER SUMP BASIN"))
+    # A 6" slab on grade on an architectural section where structural gives only 4".
+    chunks.append(chunk("sg1", "p10", "6\" CONCRETE SLAB ON GRADE"))
+    chunks.append(chunk("sg2", "p9", "4\" CONCRETE SLAB ON GRADE"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

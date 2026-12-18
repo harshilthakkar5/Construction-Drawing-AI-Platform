@@ -27,6 +27,7 @@ ITEM_FACT = {
     "schedule_not_used": "family",
     "deferral_loop": "topic",
     "pit_depth_conflict": "kind",
+    "slab_thickness_conflict": "thickness",
     "footing_size_conflict": "mark",
     "pier_above_grade_beam": "mark",
     "pilaster_width": "detail",

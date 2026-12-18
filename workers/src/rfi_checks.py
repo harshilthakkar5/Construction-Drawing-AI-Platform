@@ -81,6 +81,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "deferral_loop",
                # pit_depths.py: one sump / elevator pit given two depths by two disciplines
                "pit_depth_conflict",
+               # sog_thickness.py: a slab-on-grade thickness architectural prints and structural never does
+               "slab_thickness_conflict",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -1746,6 +1748,12 @@ def run_all(
         import pit_depths
 
         found, said = pit_depths.pit_depth_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("slab_thickness_conflict"):
+        import sog_thickness
+
+        found, said = sog_thickness.slab_thickness_conflicts(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

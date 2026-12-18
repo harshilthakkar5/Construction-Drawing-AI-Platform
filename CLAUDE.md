@@ -2777,6 +2777,15 @@ false one is a question someone has to answer:
     pits and say nothing. Medium. Over the five bid sets it fires nowhere (9358's one pair agrees), so its positive
     case is held only by a test. Linked to CE-05-01-Q01, CE-05-02-Q02, CE-05-04-Q01. Nothing is built for embeds
     (CE-12-*): the bid sets hold no embed, anchor or sleeve question to build one against.
+  * `slab_thickness_conflict` (`workers/src/sog_thickness.py`, text) — a slab-on-grade thickness an ARCHITECTURAL
+    sheet prints ("8\" CONCRETE SLAB ON GRADE") that no structural sheet prints, when structural prints at least one.
+    Projects carry several (8027: 4" and 8" at the apparatus bay), so it never asks for one. Only a thickness right
+    before the words (never a feet-inch run, "3'-8\" SLAB ON GRADE"), never OCR text, and not when the note's own
+    line or the next names an exterior or topping slab (STOOP, SIDEWALK, PAD, WALK-IN …): reading a wider window,
+    a "STOOP" label near S101's "TYP 8\" CONCRETE SLAB" hid structural's 8" and raised a false 8027 finding. Medium.
+    Silent on all five bid sets (only 8027's architect prints a thickness, and S101 prints both); positive case is
+    a test. Linked to CE-06-01-Q01. 9358's walk-in recess (bidder Q3, 8" on FS4 vs 7" on FS7) stays with the AI
+    review: FS7's 7" exists only as OCR text, read "T".
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a

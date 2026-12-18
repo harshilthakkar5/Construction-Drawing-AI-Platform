@@ -164,6 +164,8 @@ export const LINKS: Record<string, Link> = {
   "CE-05-01-Q01": { codeChecks: ["pit_depth_conflict"] },
   "CE-05-02-Q02": { codeChecks: ["pit_depth_conflict"] },
   "CE-05-04-Q01": { codeChecks: ["pit_depth_conflict"] },
+  // sog_thickness.py: an architectural slab on grade thickness structural never gives.
+  "CE-06-01-Q01": { catalogue: ["FL02"], codeChecks: ["slab_thickness_conflict"] },
   "U-01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "U-07": { codeChecks: ["dangling_reference", "missing_detail"] },
 };

@@ -1365,6 +1365,8 @@ export const RFI_CHECK_LABELS = {
   deferral_loop: "Two drawings each refer to the other for one value",
   // workers/src/pit_depths.py: a sump or elevator pit given one depth by plumbing, another by structural.
   pit_depth_conflict: "Pit given two different depths",
+  // workers/src/sog_thickness.py: an architectural section's slab on grade thickness no structural drawing gives.
+  slab_thickness_conflict: "Slab on grade thickness differs from structural",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
@@ -3196,6 +3198,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "door_not_on_plan",
   "deferral_loop",
   "pit_depth_conflict",
+  "slab_thickness_conflict",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",

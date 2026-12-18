@@ -5773,8 +5773,12 @@
     "Specs"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "slab_thickness_conflict"
+   ],
    "tier": "primary"
   },
   {
