@@ -1369,6 +1369,8 @@ export const RFI_CHECK_LABELS = {
   slab_thickness_conflict: "Slab on grade thickness differs from structural",
   // workers/src/two_values.py: one concrete element (strength, pad, insulation) given two values on two sheets.
   element_value_conflict: "Element given two different values",
+  // workers/src/level_elevations.py: one named floor level marked at two heights on two sheets.
+  level_elevation_conflict: "Level marked at two different elevations",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
@@ -3202,6 +3204,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "pit_depth_conflict",
   "slab_thickness_conflict",
   "element_value_conflict",
+  "level_elevation_conflict",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",

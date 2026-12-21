@@ -81,3 +81,40 @@ def test_ocr_text_never_counts():
     chunks = [Chunk("c0", "p0", "TRENCH DRAIN 4000 PSI", None),
               Chunk("c1", "p1", "TRENCH DRAIN 5000 PSI", None, ocr=True)]
     assert element_value_conflicts(pages, chunks)[0] == []
+
+
+def test_reads_concrete_on_metal_deck_only_when_the_note_says_which_thickness():
+    from two_values import deck_readings
+    # 9358 S1.2A's own note, wrapped notes, and an explicit total before the deck.
+    assert [r[:3] for r in deck_readings(
+        "1. 3\" CONCRETE ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\" THICKNESS. REINFORCE")] == [(1.5, 3, 4.5)]
+    assert [r[:3] for r in deck_readings(
+        "3 1/4\" LW CONCRETE ON\n3\" COMPOSITE METAL DECK (6 1/4\" TOTAL)")] == [(3, 3.25, 6.25)]
+    assert [r[:3] for r in deck_readings("5\" TOTAL SLAB ON 2\" COMPOSITE DECK")] == [(2, None, 5)]
+    # "6\" SLAB ON 1 1/2\" DECK": total or concrete above the flutes? Not said, not read.
+    assert deck_readings("6\" SLAB ON 1 1/2\" 18 GA COMP. FLOOR DECK.") == []
+    assert deck_readings("2\" LW INSULATING CONCRETE FILL ON 1 1/2\" METAL DECK") == []
+
+
+def test_a_deck_note_whose_parts_do_not_add_up_is_raised_once():
+    found = _run(
+        ("S-001", "structural", "3\" NW CONC ON 2\" COMPOSITE DECK, TOTAL THICKNESS 5 1/2\""),
+        ("S-201", "structural", "3\" NW CONC ON 2\" COMPOSITE DECK, TOTAL THICKNESS 5 1/2\""),
+    )
+    assert len(found) == 1
+    assert found[0].subject == ('Slab on 2" deck: 3" concrete plus the deck is 5", the note says 5 1/2" total')
+    # A note that adds up says nothing.
+    assert _run(("S-001", "structural", "3\" NW CONC ON 2\" DECK, TOTAL THICKNESS 5\"")) == []
+
+
+def test_deck_slab_totals_disagreeing_between_disciplines():
+    found = _run(
+        ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
+        ("A-501", "architectural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
+    )
+    assert [f.facts["values"] for f in found] == [['6 1/4"', '6 1/2"']]
+    # One engineer printing two totals is two slabs, as for pads.
+    assert _run(
+        ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
+        ("S-201", "structural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
+    ) == []

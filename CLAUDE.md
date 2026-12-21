@@ -2795,6 +2795,17 @@ false one is a question someone has to answer:
     DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
     CE-09-03-Q02, CE-10-01-Q02.
+    Slab ON METAL DECK too (CE-08-08-Q01): a note giving the deck and the concrete over it or the TOTAL ("3\" CONCRETE
+    ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\"", 9358 S1.2A); a note whose concrete plus deck is not its own total is raised
+    alone, and two disciplines giving one deck two totals is a conflict. "6\" SLAB ON 1 1/2\" DECK" never counts: some
+    mean the total, some the concrete over the flutes.
+  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text) — one named floor level marked at two heights
+    on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
+    just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
+    alone on the next line or after EL./=; a sheet giving two heights (split level), three heights in all, 10 ft or
+    more apart (another datum) or under 1" say nothing. Medium. Two buildings sharing floor names would read as a
+    conflict. Reads ~200 level heads over the five bid sets, all agreeing, so silent; positive case is a test. Linked
+    to CE-01-02-Q03, CE-08-01-Q03, CE-08-13-Q02.
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a

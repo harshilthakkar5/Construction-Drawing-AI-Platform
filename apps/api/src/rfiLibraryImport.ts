@@ -77,7 +77,7 @@ export const LINKS: Record<string, Link> = {
   "CE-01-01-Q02": { catalogue: ["G01"], codeChecks: ["grid_spacing"] },
   "CE-01-01-Q08": { codeChecks: ["grid_mismatch", "grid_spacing"] },
   "CE-01-02-Q01": { catalogue: ["G02"] },
-  "CE-01-02-Q03": { catalogue: ["G02"] },
+  "CE-01-02-Q03": { catalogue: ["G02"], codeChecks: ["level_elevation_conflict"] },
   "CE-03-01": { catalogue: ["F04"] },
   "CE-03-03": { catalogue: ["F04"] },
   "CE-03-04": { catalogue: ["F04"] },
@@ -171,6 +171,10 @@ export const LINKS: Record<string, Link> = {
   "CE-02-03-Q02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-09-03-Q02": { catalogue: ["FL03"], codeChecks: ["element_value_conflict"] },
   "CE-10-01-Q02": { catalogue: ["FL02", "FL04"], codeChecks: ["element_value_conflict"] },
+  "CE-08-08-Q01": { codeChecks: ["element_value_conflict"] },
+  // level_elevations.py: one named level marked at two heights.
+  "CE-08-01-Q03": { catalogue: ["FL02"], codeChecks: ["level_elevation_conflict"] },
+  "CE-08-13-Q02": { catalogue: ["FL04"], codeChecks: ["level_elevation_conflict"] },
   "U-01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "U-07": { codeChecks: ["dangling_reference", "missing_detail"] },
 };

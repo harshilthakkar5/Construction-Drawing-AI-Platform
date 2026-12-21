@@ -2334,7 +2334,9 @@
    "catalogue": [
     "G02"
    ],
-   "codeChecks": [],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -7425,8 +7427,12 @@
     "MEP"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -7995,7 +8001,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -8387,8 +8395,12 @@
     "Civil"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL04"
+   ],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {

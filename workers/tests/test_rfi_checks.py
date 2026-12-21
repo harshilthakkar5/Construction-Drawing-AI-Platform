@@ -665,6 +665,9 @@ def test_run_all_runs_every_check():
     # A trench drain at 4000 psi on one sheet and 5000 psi on another: element_value_conflict.
     chunks.append(chunk("tv1", "p9", "TRENCH DRAIN 4000 PSI"))
     chunks.append(chunk("tv2", "p11", "TRENCH DRAIN 5,000 PSI"))
+    # The second floor marked at two heights: level_elevation_conflict.
+    chunks.append(chunk("lv1", "p9", "SECOND FLOOR\n114'-0\""))
+    chunks.append(chunk("lv2", "p11", "SECOND FLOOR\n114'-8\""))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

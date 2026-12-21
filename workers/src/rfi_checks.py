@@ -85,6 +85,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "slab_thickness_conflict",
                # two_values.py: one concrete element's strength, pad or insulation given two values
                "element_value_conflict",
+               # level_elevations.py: one named floor level marked at two heights
+               "level_elevation_conflict",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -1762,6 +1764,12 @@ def run_all(
         import two_values
 
         found, said = two_values.element_value_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("level_elevation_conflict"):
+        import level_elevations
+
+        found, said = level_elevations.level_elevation_conflicts(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):
