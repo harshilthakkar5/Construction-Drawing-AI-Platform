@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import re
 
-from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _upper, fingerprint
+from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _quote, _upper, fingerprint
 
 CHECK = "element_value_conflict"
 
@@ -120,7 +120,7 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
         if page is None or not page.sheet_number or chunk.ocr:
             continue
         for kind, element, value, printed, start, end in readings(chunk.text):
-            quote = " ".join(chunk.text[max(0, start - 30):end + 10].split())
+            quote = _quote(chunk.text, start, end)
             seen.setdefault((kind, element), []).append((page, chunk, value, printed, quote))
 
     findings: list[Finding] = []

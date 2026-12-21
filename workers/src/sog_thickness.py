@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import re
 
-from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _upper, fingerprint
+from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _quote, _upper, fingerprint
 
 CHECK = "slab_thickness_conflict"
 MIN_DIFF_IN = 1.0
@@ -66,7 +66,7 @@ def slab_thickness_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[li
         if page is None or page.discipline not in seen or chunk.ocr:
             continue
         for value, printed, start, end in thicknesses(chunk.text):
-            quote = " ".join(chunk.text[max(0, start - 40):end + 40].split())
+            quote = _quote(chunk.text, start, end)
             seen[page.discipline].setdefault(value, []).append((page, chunk, printed, quote))
 
     findings: list[Finding] = []

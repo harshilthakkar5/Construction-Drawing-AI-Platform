@@ -45,8 +45,10 @@ def test_limits_masonry_and_lengths_are_not_values():
 
 
 def test_trench_drain_strength_on_two_sheets_is_raised():
-    found = _run(("S100", "structural", "TRENCH DRAIN 4000 PSI CONCRETE ENCASEMENT"),
+    found = _run(("S100", "structural", "24\"x24\"x2'-6\" DEEP SUMP PIT\nTRENCH DRAIN 4000 PSI CONCRETE ENCASEMENT\nFOOTINGS"),
                  ("C706", "civil", "TRENCH DRAIN - CONCRETE 5,000 PSI"))
+    # The quote is the drawing's own line, never a window cut mid-word into its neighbours.
+    assert found[0].evidence[0]["quote"] == "TRENCH DRAIN 4000 PSI CONCRETE ENCASEMENT"
     assert [f.facts["values"] for f in found] == [["4000 PSI", "5,000 PSI"]]
     assert found[0].facts["sheets"] == ["S100", "C706"]
     assert found[0].confidence == "medium"

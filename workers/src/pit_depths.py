@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _upper, fingerprint
+from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _quote, _upper, fingerprint
 
 CHECK = "pit_depth_conflict"
 MIN_DIFF_IN = 2.0
@@ -66,7 +66,7 @@ def depth_readings(text: str) -> list[tuple[str, float, str, str, int, int]]:
             near = upper[start:end]
             use = next((u for u in _USES if re.search(rf"\b{u}\b", near)), "")
             out.append((kind, inches(printed), " ".join(printed.split()), use,
-                        min(start, d.start()), max(end, d.end())))
+                        min(m.start(), d.start()), max(m.end(), d.end())))
     return out
 
 
@@ -78,7 +78,7 @@ def pit_depth_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         if page is None or not page.discipline or chunk.ocr:
             continue
         for kind, depth, printed, use, start, end in depth_readings(chunk.text):
-            quote = " ".join(chunk.text[start:end].split())
+            quote = _quote(chunk.text, start, end)
             readings.setdefault(kind, []).append((page, chunk, depth, printed, use, quote))
 
     findings: list[Finding] = []
