@@ -60,3 +60,11 @@ def test_quantities_and_sheet_numbers_are_not_doors():
     pages = list(PAGES) + [Page("p4", "d1", 4, 4, "A101A", sheet_kind="plan")]
     chunks = [Chunk("c0", "p3", sched, None), Chunk("c1", "p1", PLAN + "\n105D-4 1200 A101", None)]
     assert doors_not_on_plans(pages, chunks)[0] == []
+
+
+def test_a_quoted_schedule_title_after_see_is_a_pointer():
+    """9361: SEE "DOOR SCHEDULE - PHASE 1 / PHASE 2" ON A6000-1 made every plan a schedule page."""
+    a102 = Page("p4", "d1", 4, 4, "A102", sheet_kind="plan")
+    chunks = [Chunk("c0", A610.id, SCHEDULE, None), Chunk("c1", A101.id, PLAN + "\n1187-01", None),
+              Chunk("c2", a102.id, 'SEE "DOOR SCHEDULE - PHASE 1" ON A6000\nKEYNOTES\n1187-01 BENCH\n1187-02 BOLLARD', None)]
+    assert [f.facts["door"] for f in doors_not_on_plans([*PAGES, a102], chunks)[0]] == ["105D-4"]

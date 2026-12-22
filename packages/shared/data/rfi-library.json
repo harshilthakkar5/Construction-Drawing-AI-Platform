@@ -2334,7 +2334,9 @@
    "catalogue": [
     "G02"
    ],
-   "codeChecks": [],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -2526,7 +2528,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {
@@ -3174,8 +3178,12 @@
     "Energy/MEP"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {
@@ -5276,7 +5284,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -5418,7 +5428,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -5560,7 +5572,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "pit_depth_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -5767,8 +5781,12 @@
     "Specs"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "slab_thickness_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -7409,8 +7427,12 @@
     "MEP"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02"
+   ],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -7979,7 +8001,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -8371,8 +8395,12 @@
     "Civil"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL04"
+   ],
+   "codeChecks": [
+    "level_elevation_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -8765,8 +8793,12 @@
     "Arch"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL03"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "primary"
   },
   {
@@ -9188,8 +9220,13 @@
     "Arch"
    ],
    "active": true,
-   "catalogue": [],
-   "codeChecks": [],
+   "catalogue": [
+    "FL02",
+    "FL04"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
+   ],
    "tier": "tertiary"
   },
   {

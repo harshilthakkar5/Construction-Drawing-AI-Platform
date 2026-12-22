@@ -1,0 +1,120 @@
+"""two_values: one concrete element given two values on two sheets. The positive
+shapes are Port Authority PAT-784.219 bidder questions (trench drain 4000 vs 5000 psi,
+housekeeping pad 6" vs 4"); the negatives are the five local bid sets' own text."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from rfi_checks import Chunk, Page  # noqa: E402
+from two_values import element_value_conflicts, readings  # noqa: E402
+
+
+def _page(pid, sheet, discipline):
+    return Page(pid, "d", 1, 1, sheet, discipline=discipline)
+
+
+def _run(*sheets):
+    pages, chunks = [], []
+    for i, (sheet, discipline, text) in enumerate(sheets):
+        pages.append(_page(f"p{i}", sheet, discipline))
+        chunks.append(Chunk(f"c{i}", f"p{i}", text, None))
+    return element_value_conflicts(pages, chunks)[0]
+
+
+def test_reads_a_value_only_beside_its_element():
+    got = {(k, e, v) for k, e, v, *_ in readings(
+        "MINIMUM 28 DAY COMPRESSIVE STRENGTH (F'C) FOOTINGS 4,000 PSI PIERS, WALLS 4,000 PSI "
+        "SLAB-ON-GRADE (INTERIOR) 3,500 PSI SLAB-ON-GRADE (EXTERIOR) 4,500 PSI\n"
+        "GARAGE SLAB: 9\" CONCRETE SLAB-ON-GROUND (F'C=4,000 PSI) W/ 6X6 WWF\n"
+        "4\" THICK HOUSEKEEPING PAD, SEE 17/S501\n2\" RIGID INSULATION ALL AROUND SLAB PERIMETER")}
+    assert got == {
+        ("strength", "footings", 4000), ("strength", "foundation walls", 4000),
+        ("strength", "slab on grade (interior)", 3500), ("strength", "slab on grade (exterior)", 4500),
+        ("strength", "slab on grade", 4000), ("pad", "housekeeping pads", 4),
+        ("insulation", "slab edge insulation", 2),
+    }
+
+
+def test_limits_masonry_and_lengths_are_not_values():
+    assert readings(
+        "GROUT FOR MASONRY 2000 PSI\nCMU WALLS 3,000 PSI\nSTRUCTURAL STEEL 50,000 PSI\n"
+        "PAD SHALL EXTEND MINIMUM 6\" BEYOND EQUIPMENT\nHOUSEKEEPING PAD 4\" MIN.\n"
+        "3'-6\" HOUSEKEEPING PAD\nFOOTINGS 3000 PSI MIN") == []
+
+
+def test_trench_drain_strength_on_two_sheets_is_raised():
+    found = _run(("S100", "structural", "24\"x24\"x2'-6\" DEEP SUMP PIT\nTRENCH DRAIN 4000 PSI CONCRETE ENCASEMENT\nFOOTINGS"),
+                 ("C706", "civil", "TRENCH DRAIN - CONCRETE 5,000 PSI"))
+    # The quote is the drawing's own line, never a window cut mid-word into its neighbours.
+    assert found[0].evidence[0]["quote"] == "TRENCH DRAIN 4000 PSI CONCRETE ENCASEMENT"
+    assert [f.facts["values"] for f in found] == [["4000 PSI", "5,000 PSI"]]
+    assert found[0].facts["sheets"] == ["S100", "C706"]
+    assert found[0].confidence == "medium"
+
+
+def test_pad_thickness_across_disciplines_is_raised_within_one_is_not():
+    assert len(_run(("A511", "architectural", "6\" CONCRETE HOUSEKEEPING PAD"),
+                    ("S303", "structural", "4\" THICK HOUSEKEEPING PAD, SEE DETAIL"))) == 1
+    # One engineer, two pads (9782 Ops S101A vault pad, S201 mezzanine units).
+    assert _run(("S101A", "structural", "4\" THICK HOUSEKEEPING PAD, SEE 17/S501"),
+                ("S201", "structural", "6\" THICK HOUSEKEEPING PAD, SEE MECHANICAL DWGS")) == []
+
+
+def test_agreement_several_values_or_qualifiers_say_nothing():
+    assert _run(("S001", "structural", "SLABS ON GRADE 4000 PSI"),
+                ("S101", "structural", "6\" CONCRETE SLAB-ON-GROUND (F'C=4,000 PSI)")) == []
+    # INTERIOR and EXTERIOR are two elements.
+    assert _run(("S001", "structural", "SLAB-ON-GRADE (INTERIOR) 3,500 PSI"),
+                ("S101", "structural", "SLAB-ON-GRADE (EXTERIOR) 4,500 PSI")) == []
+    # One sheet printing two strengths: the project has several such slabs.
+    assert _run(("S001", "structural", "SLAB ON GRADE 3500 PSI\nSLAB ON GRADE 4500 PSI"),
+                ("S101", "structural", "SLAB ON GRADE 4000 PSI")) == []
+    # Three values is not a two-way disagreement.
+    assert _run(("S1", "structural", "FOOTINGS 3000 PSI"), ("S2", "structural", "FOOTINGS 4000 PSI"),
+                ("S3", "structural", "FOOTINGS 5000 PSI")) == []
+
+
+def test_ocr_text_never_counts():
+    pages = [_page("p0", "S100", "structural"), _page("p1", "C706", "civil")]
+    chunks = [Chunk("c0", "p0", "TRENCH DRAIN 4000 PSI", None),
+              Chunk("c1", "p1", "TRENCH DRAIN 5000 PSI", None, ocr=True)]
+    assert element_value_conflicts(pages, chunks)[0] == []
+
+
+def test_reads_concrete_on_metal_deck_only_when_the_note_says_which_thickness():
+    from two_values import deck_readings
+    # 9358 S1.2A's own note, wrapped notes, and an explicit total before the deck.
+    assert [r[:3] for r in deck_readings(
+        "1. 3\" CONCRETE ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\" THICKNESS. REINFORCE")] == [(1.5, 3, 4.5)]
+    assert [r[:3] for r in deck_readings(
+        "3 1/4\" LW CONCRETE ON\n3\" COMPOSITE METAL DECK (6 1/4\" TOTAL)")] == [(3, 3.25, 6.25)]
+    assert [r[:3] for r in deck_readings("5\" TOTAL SLAB ON 2\" COMPOSITE DECK")] == [(2, None, 5)]
+    # "6\" SLAB ON 1 1/2\" DECK": total or concrete above the flutes? Not said, not read.
+    assert deck_readings("6\" SLAB ON 1 1/2\" 18 GA COMP. FLOOR DECK.") == []
+    assert deck_readings("2\" LW INSULATING CONCRETE FILL ON 1 1/2\" METAL DECK") == []
+
+
+def test_a_deck_note_whose_parts_do_not_add_up_is_raised_once():
+    found = _run(
+        ("S-001", "structural", "3\" NW CONC ON 2\" COMPOSITE DECK, TOTAL THICKNESS 5 1/2\""),
+        ("S-201", "structural", "3\" NW CONC ON 2\" COMPOSITE DECK, TOTAL THICKNESS 5 1/2\""),
+    )
+    assert len(found) == 1
+    assert found[0].subject == ('Slab on 2" deck: 3" concrete plus the deck is 5", the note says 5 1/2" total')
+    # A note that adds up says nothing.
+    assert _run(("S-001", "structural", "3\" NW CONC ON 2\" DECK, TOTAL THICKNESS 5\"")) == []
+
+
+def test_deck_slab_totals_disagreeing_between_disciplines():
+    found = _run(
+        ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
+        ("A-501", "architectural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
+    )
+    assert [f.facts["values"] for f in found] == [['6 1/4"', '6 1/2"']]
+    # One engineer printing two totals is two slabs, as for pads.
+    assert _run(
+        ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
+        ("S-201", "structural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
+    ) == []

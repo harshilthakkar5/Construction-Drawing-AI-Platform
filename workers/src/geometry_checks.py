@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import logging
 import math
+import re
 from dataclasses import dataclass, field
 
 import fitz
@@ -236,6 +237,13 @@ def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[lis
 COLUMN_DISCIPLINES = {"architectural", "structural", "interiors"}
 
 
+# A ceiling or code plan draws columns as pale background: 9361's A1010-B slab
+# edge plan over the A1100-1 ceiling plan read light fixtures as columns.
+_NO_DESIGN_COLUMNS = re.compile(
+    r"\b(?:CEILING|RCP|REFLECTED|LIFE\s+SAFETY|EGRESS|FURNITURE|SIGNAGE|FINISH(?:ES)?\s+PLAN)\b"
+)
+
+
 def _column_pair(pair) -> bool:
     a, b = pair.a.discipline, pair.b.discipline
     if pair.kind == "sections":
@@ -261,6 +269,9 @@ def column_findings(pairs, pages: dict[str, Page], open_page, cache: dict | None
             continue
         rows = pages.get(pair.a.page_id), pages.get(pair.b.page_id)
         if None in rows:
+            continue
+        if any(_NO_DESIGN_COLUMNS.search(f"{f.title or ''} {row.region_text or ''}".upper())
+               for f, row in zip((pair.a, pair.b), rows)):
             continue
         sheets = []
         for f, row in zip((pair.a, pair.b), rows):

@@ -320,6 +320,14 @@ class TestClassifyRegionText:
         sheet, discipline, source = classify.classify_region_text("S-003.0", None, None)
         assert (sheet, discipline, source) == ("S-003.0", "structural", "region_rules")
 
+    def test_rules_fallback_sheet_number_is_the_token_it_decided_by(self, monkeypatch):
+        # 9361: a level name ("P2 FLR") comes before the sheet number in the box.
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        _offline(monkeypatch)
+        box = "PROJECT NUMBER P2 FLR FRAMING PLAN - ZONE A - PHASE 1 S1002-A-1 720448"
+        sheet, discipline, source = classify.classify_region_text(box, None, None)
+        assert (sheet, discipline, source) == ("S1002-A", "structural", "region_rules")
+
     def test_falls_back_to_the_filename_when_the_box_is_empty(self, monkeypatch):
         _offline(monkeypatch)
         assert classify.classify_region_text("", "E1.1 POWER PLAN.pdf", None) == (

@@ -473,7 +473,9 @@ word-overlap pass (≥30% of a word inside the box) → OCR the rendered crop.
 
 Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), the filename sheet
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
-still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. There is NO content-based
+still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
+it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
+stored as plumbing sheet P2. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
 no region defined; the document pipeline no longer calls it. Editing the region bumps
 `sheet_regions.version`, and the pages to re-scrape are exactly those whose `pages.regionVersion`
@@ -2635,7 +2637,9 @@ false one is a question someone has to answer:
     DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
     MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
     writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
-    S174 SMOKE"). Over every set here it adds S8.13 only.
+    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" names a run of sheets, never
+    one (Madison 9361), and in a set numbering its package after the sheet ("A1007-A-1", phase 1) a reference
+    with another package digit ("A0010-2") is another package's sheet and is low.
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered
@@ -2681,9 +2685,20 @@ false one is a question someone has to answer:
     A503": Ops numbers details by sheet zone and sheets without a dot, so `detail_ids`' dotted pattern missed them and
     five callouts read as equipment/doors missing from a schedule), nor is a schedule title right after SEE/REFER TO
     on the line before ("ROLL UP GARAGE DOOR, SEE / DOOR SCHEDULE"). Over the ten local sets only those five go.
+    A mark within 200 characters of a legend line "… MARK, REFER TO/SEE …" is the legend's sample (9361's foundation
+    legend: F30 beside "ISOLATED FOOTING MARK, REFER TO ISOLATED FOOTING SCHEDULE"), and an ACI exposure class next
+    to the word EXPOSURE ("F0, S0, W0, AND C0") is no column C0.
     A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
     work never lists (Warner Park P-8/9/10). A schedule row listing a RANGE ("CH-1 THRU CH-4", THROUGH/TO, at most
     `MAX_RANGE` wide) lists every mark in it (Warner Park M800 chillers CH-2/CH-3).
+    A schedule listing ONE mark of a family counts only as a row under a MARK column and only for a family of two
+    or more letters (`_MARK_COLUMN`): 9361's masonry wall schedule lists MW-1 alone and MW-2 is drawn on five
+    framing plans (bidder Q 02.27). Over the six bid sets it adds that finding only.
+  * `unmarked_element` (`workers/src/element_marks.py`) learns a symbol from its OUTLINE strokes; when that finds
+    nothing, a FILL colour that sits beside the marks is learned on its own (`_unmarked_of_style(nearest_only=True)`:
+    a filled box is 1-3 paths, and a mark labels only the box nearest it, since filled columns sit closer than a
+    mark's reach). 9361 S2000-1 fills every column grey and the one on grid H between 2 and 3 has no mark
+    (bidder Q 02.31); over the six bid sets it adds that finding only.
   * `tag_value_conflict` — one equipment tag (letters-hyphen-number: RTU-3, CF-2) printed with
     two different ratings of one equipment unit (MBH, HP, CFM, GPM, KW, KVA, TONS, BTUH) on two
     SHEETS: RTU-3 at 80 MBH on P0.02 and P1.03, 100 MBH on P1.04 (a reviewer's JR-002). The tag is
@@ -2770,10 +2785,46 @@ false one is a question someone has to answer:
     both notes must share a value word (`FIELD`: elevation, size, location …) AND an element word — Ops' "EQUIPMENT
     SUPPORT FRAME; SEE STRUCTURAL" / "HOSE REEL SUPPORT, SEE ARCH" share words and name no value. Medium. Over all ten
     local sets (~1,700 sheets) it fires once, on that ledge. Not linked to a review question.
+  * `pit_depth_conflict` (`workers/src/pit_depths.py`, text) — one sump, elevator pit or dock leveler pit printed with
+    two depths by two DISCIPLINES ("36\" DEEP … SUMP BASIN" on P600, "24\"x24\"x3'-0\" DEEP SUMP PIT" on S8.00 — 9358,
+    which agree). A depth counts only beside the pit's name in its own sentence and alone there; MIN/MAX never; a
+    sheet printing two depths, three depths in all, or pits named for different uses (ELEVATOR/SEWAGE) are several
+    pits and say nothing. Medium. Over the five bid sets it fires nowhere (9358's one pair agrees), so its positive
+    case is held only by a test. Linked to CE-05-01-Q01, CE-05-02-Q02, CE-05-04-Q01. Nothing is built for embeds
+    (CE-12-*): the bid sets hold no embed, anchor or sleeve question to build one against.
+  * `slab_thickness_conflict` (`workers/src/sog_thickness.py`, text) — a slab-on-grade thickness an ARCHITECTURAL
+    sheet prints ("8\" CONCRETE SLAB ON GRADE") that no structural sheet prints, when structural prints at least one.
+    Projects carry several (8027: 4" and 8" at the apparatus bay), so it never asks for one. Only a thickness right
+    before the words (never a feet-inch run, "3'-8\" SLAB ON GRADE"), never OCR text, and not when the note's own
+    line or the next names an exterior or topping slab (STOOP, SIDEWALK, PAD, WALK-IN …): reading a wider window,
+    a "STOOP" label near S101's "TYP 8\" CONCRETE SLAB" hid structural's 8" and raised a false 8027 finding. Medium.
+    Silent on all five bid sets (only 8027's architect prints a thickness, and S101 prints both); positive case is
+    a test. Linked to CE-06-01-Q01. 9358's walk-in recess (bidder Q3, 8" on FS4 vs 7" on FS7) stays with the AI
+    review: FS7's 7" exists only as OCR text, read "T".
+  * `element_value_conflict` (`workers/src/two_values.py`, text) — one concrete element given two values on two sheets,
+    the commonest real concrete RFI (Port Authority PAT-784.219's bidders: trench drain 4000 psi on S100 and 5000 on
+    C706, housekeeping pads 6" against 4"). Reads three values: concrete STRENGTH right beside an element's name
+    ("FOOTINGS 3000 PSI", "SLAB-ON-GROUND (F'C=4,000 PSI)"; INTERIOR/EXTERIOR make another element; masonry, grout and
+    MIN/MAX never), housekeeping/equipment PAD thickness, and INSULATION under or at the edge of a slab. A sheet
+    printing two values for one element, or three values in all, says nothing; a pad or insulation needs two
+    DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
+    Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
+    CE-09-03-Q02, CE-10-01-Q02.
+    Slab ON METAL DECK too (CE-08-08-Q01): a note giving the deck and the concrete over it or the TOTAL ("3\" CONCRETE
+    ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\"", 9358 S1.2A); a note whose concrete plus deck is not its own total is raised
+    alone, and two disciplines giving one deck two totals is a conflict. "6\" SLAB ON 1 1/2\" DECK" never counts: some
+    mean the total, some the concrete over the flutes.
+  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text) — one named floor level marked at two heights
+    on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
+    just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
+    alone on the next line or after EL./=; a sheet giving two heights (split level), three heights in all, 10 ft or
+    more apart (another datum) or under 1" say nothing. Medium. Two buildings sharing floor names would read as a
+    conflict. Reads ~200 level heads over the five bid sets, all agreeing, so silent; positive case is a test. Linked
+    to CE-01-02-Q03, CE-08-01-Q03, CE-08-13-Q02.
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a
-    schedule page; a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
+    schedule page, quoted or not (9361's plans print SEE "DOOR SCHEDULE - PHASE 1 …", and their keynotes 1187-02 read as doors); a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
     every local set it raises 105D-4 and Bartillon's 114B (drawn on A1.1A to the staff patio, untagged), nothing else.
   * `footing_size_conflict` (`workers/src/footing_sizes.py`, PDF) — the plan puts a footing mark right beside a detail
     symbol (≤ `NEAR_PT`, no other mark within `MARGIN_PT` more), a WALL / CONTINUOUS footing schedule with a WIDTH
@@ -3109,7 +3160,8 @@ plans) reported planters and light fixtures as 17 "missing" columns. Same scale 
 disciplines; an enlarged plan over its overall plan is unaffected. Columns are compared only between
 architectural, structural and interiors sheets (`geometry_checks._column_pair`), an enlarged pair
 included: a consultant's columns are copied background — Victaulic M2-1 over M1-3 read a ceiling-fan
-hub as a column moved 2'-0".
+hub as a column moved 2'-0". A ceiling, life-safety, egress, finish, furniture or signage plan (its title or
+title-block text) is never overlaid for columns: 9361's A1010-B slab edge plan over its A1100-1 ceiling plan.
 `plan_match.differences` reports a difference only where it can be true, and each rule is a false
 finding from the offline sweep of every library element (Leland S2.30-A/B and A2.30-A/B over
 S2.20/A2.20): inside the area the matched columns span plus one typical spacing (`COVER_BAYS`; a

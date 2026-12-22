@@ -248,3 +248,20 @@ def test_triage_sends_a_blank_sheet_away_and_a_known_finding_back_to_the_ai():
     # ...and WHERE on sheet B, so an AI finding there can be matched to it.
     [at] = hint["measuredAt"]
     assert at["rect"] == pytest.approx([50.0, 200.0, 400.0, 204.5]) and at["note"] == hint["measured"][0]
+
+
+def test_a_ceiling_or_code_plan_is_never_overlaid_for_columns():
+    """9361: A1010-B slab edge plan over the A1100-1 ceiling plan read light fixtures as columns."""
+    from rfi_checks import Page
+    a = _facts("p1", "A1.01", "architectural", A, {})
+    b = _facts("p2", "A2.01", "architectural", A, {})
+    opened = []
+    def open_page(doc, n):
+        opened.append(n)
+        return None
+    for title, expect in (("LL OVERALL CEILING PLAN - PHASE 1", []), ("LOWER LEVEL SLAB EDGE PLAN", [1])):
+        opened.clear()
+        rows = {"p1": Page("p1", "d", 1, 1, "A1.01", region_text="SLAB EDGE PLAN"),
+                "p2": Page("p2", "d", 2, 2, "A2.01", region_text=title)}
+        gc.column_findings([fp.Pair("enlarged", a, b, "")], rows, open_page)
+        assert opened == expect
