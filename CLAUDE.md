@@ -2635,7 +2635,9 @@ false one is a question someone has to answer:
     DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
     MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
     writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
-    S174 SMOKE"). Over every set here it adds S8.13 only.
+    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" names a run of sheets, never
+    one (Madison 9361), and in a set numbering its package after the sheet ("A1007-A-1", phase 1) a reference
+    with another package digit ("A0010-2") is another package's sheet and is low.
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered
@@ -2681,6 +2683,9 @@ false one is a question someone has to answer:
     A503": Ops numbers details by sheet zone and sheets without a dot, so `detail_ids`' dotted pattern missed them and
     five callouts read as equipment/doors missing from a schedule), nor is a schedule title right after SEE/REFER TO
     on the line before ("ROLL UP GARAGE DOOR, SEE / DOOR SCHEDULE"). Over the ten local sets only those five go.
+    A mark within 200 characters of a legend line "… MARK, REFER TO/SEE …" is the legend's sample (9361's foundation
+    legend: F30 beside "ISOLATED FOOTING MARK, REFER TO ISOLATED FOOTING SCHEDULE"), and an ACI exposure class next
+    to the word EXPOSURE ("F0, S0, W0, AND C0") is no column C0.
     A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
     work never lists (Warner Park P-8/9/10). A schedule row listing a RANGE ("CH-1 THRU CH-4", THROUGH/TO, at most
     `MAX_RANGE` wide) lists every mark in it (Warner Park M800 chillers CH-2/CH-3).
@@ -2809,7 +2814,7 @@ false one is a question someone has to answer:
   * `door_not_on_plan` (`workers/src/door_tags.py`, text) — a door the DOOR / OPENING SCHEDULE lists (105D-4, 114B; a
     room number plus a suffix) that no floor plan tags, while a plan tags another door of the same room and the plans tag
     ≥5 scheduled doors. Warner Park (9502) bidder Q41, "where is opening 105D-4 on A101?". "SEE DOOR SCHEDULE" is not a
-    schedule page; a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
+    schedule page, quoted or not (9361's plans print SEE "DOOR SCHEDULE - PHASE 1 …", and their keynotes 1187-02 read as doors); a plan page printing the schedule is not a plan; OCR may show a door, never list one. Medium. Over
     every local set it raises 105D-4 and Bartillon's 114B (drawn on A1.1A to the staff patio, untagged), nothing else.
   * `footing_size_conflict` (`workers/src/footing_sizes.py`, PDF) — the plan puts a footing mark right beside a detail
     symbol (≤ `NEAR_PT`, no other mark within `MARGIN_PT` more), a WALL / CONTINUOUS footing schedule with a WIDTH
@@ -3145,7 +3150,8 @@ plans) reported planters and light fixtures as 17 "missing" columns. Same scale 
 disciplines; an enlarged plan over its overall plan is unaffected. Columns are compared only between
 architectural, structural and interiors sheets (`geometry_checks._column_pair`), an enlarged pair
 included: a consultant's columns are copied background — Victaulic M2-1 over M1-3 read a ceiling-fan
-hub as a column moved 2'-0".
+hub as a column moved 2'-0". A ceiling, life-safety, egress, finish, furniture or signage plan (its title or
+title-block text) is never overlaid for columns: 9361's A1010-B slab edge plan over its A1100-1 ceiling plan.
 `plan_match.differences` reports a difference only where it can be true, and each rule is a false
 finding from the offline sweep of every library element (Leland S2.30-A/B and A2.30-A/B over
 S2.20/A2.20): inside the area the matched columns span plus one typical spacing (`COVER_BAYS`; a

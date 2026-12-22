@@ -1212,3 +1212,40 @@ def test_a_schedule_called_out_anywhere_in_its_discipline_is_not_raised(callout)
 def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_out():
     # The plans print no pier mark either: their tags may not be text at all.
     assert rfi_checks.schedules_never_used(*_bp_project("FOUNDATION PLAN"))[0] == []
+
+
+def test_a_series_of_sheets_is_not_a_missing_sheet():
+    """9361: "REFER TO S0000 SERIES SHEETS FOR GENERAL NOTES" names a run of sheets."""
+    findings, _ = dangling_references(SET, [chunk("c1", "p1", "REFER TO S-501 SERIES SHEETS FOR NOTES"), index()])
+    assert findings == []
+
+
+def test_a_sheet_of_another_numbered_package_is_low():
+    """9361 numbers its phase-1 sheets A1000-1; "SEE SHEET A0010-2" points into phase 2."""
+    # As that scan stored them: zone sheets lose the package digit ("A1000-A").
+    pages = [page("p1", "A1000-1"), page("p2", "A1000-A"), page("p3", "A1001-B"), page("p4", "A3203")]
+    idx = index(sheets=("G0000-1", "A1000-1", "A1000-A", "A1001-B", "A1003-A", "S1000-1"))
+    other, _ = dangling_references(pages, [chunk("c1", "p2", "REFER TO SHEET A0010-2 FOR TYPES"), idx])
+    same, _ = dangling_references(pages, [chunk("c1", "p2", "REFER TO SHEET A1009-A-1 FOR TYPES"), idx])
+    assert [f.confidence for f in other] == ["low"]
+    assert [f.confidence for f in same] == ["high"]
+
+
+def test_a_legend_sample_mark_is_not_a_missing_mark():
+    """9361's foundation legend: "ISOLATED FOOTING MARK, REFER TO … SCHEDULE" beside a sample F30."""
+    legend = ("PILE CAP MARK, REFER TO PILE CAP SCHEDULE TOP OF CAP ELEVATION LEDGE LINE "
+              "WALL FOOTING MARK, REFER TO WALL FOOTING SCHEDULE 96'-0'' W20 96'-0'' PC4 99'-4''")
+    pages, chunks = mark_project([("p1", legend, ["PC4"])])
+    assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "96'-0'' PC4 99'-4''", ["PC4"])])
+    assert len(unscheduled_marks(pages, chunks)[0]) == 1
+
+
+def test_an_exposure_class_is_not_a_mark():
+    """ACI exposure classes ("F0, S0, W0, AND C0") are not column C0."""
+    pages = SET + [page("p5", "S-201")]
+    chunks = [chunk("s", "p5", "CONCRETE COLUMN SCHEDULE\nC1 C2 C3", ["C1", "C2", "C3"]),
+              chunk("n", "p1", "CORROSION EXPOSURE SHALL BE F0, S0, W0, AND C0 UNO", ["C0"]),
+              chunk("m", "p2", "C0 AT GRID 7/D\nC0 AT 8/D", ["C0"])]
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["C0"]
+    assert unscheduled_marks(pages, chunks[:2])[0] == []

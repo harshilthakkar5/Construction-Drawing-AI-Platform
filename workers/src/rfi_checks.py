@@ -345,6 +345,9 @@ _KEYWORD_REF = re.compile(
 )
 
 
+_SERIES_AFTER = re.compile(r"\s+SERIES\b")
+
+
 def sheet_references(text: str) -> list[tuple[str, int, int]]:
     """Every (raw sheet token, start, end) the text POINTS AT.
 
@@ -362,6 +365,9 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
             if token_start in seen:
                 continue
             seen.add(token_start)
+            # "REFER TO S0000 SERIES SHEETS": a run of sheets, not one sheet.
+            if _SERIES_AFTER.match(upper, m.end()):
+                continue
             found.append((token, m.start(), m.end()))
     return found
 
@@ -480,6 +486,10 @@ def _line_at(text: str, start: int, end: int) -> str:
     return text[text.rfind("\n", 0, start) + 1 : (text.find("\n", end) + 1 or len(text) + 1) - 1]
 
 
+_PACKAGE_SUFFIX = re.compile(r"-(\d{1,2})$")
+_PACKAGE_AFTER = re.compile(r"-(\d{1,2})(?![\d.])")
+
+
 def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     """A sheet the drawings point at that is not in the ISSUED set.
 
@@ -529,6 +539,9 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     index_pages = index_page_ids(chunks)
     title_block_text = " ".join(normalize(p.region_text or "") for p in pages)
     unread = sum(1 for p in pages if not p.sheet_number)
+    # A set numbering its package after the sheet (9361's "A1007-A-1", phase 1):
+    # "SEE SHEET A0010-2" points into phase 2, another package's set.
+    packages = {m[1] for p in live if (m := _PACKAGE_SUFFIX.search(p.sheet_number))}
 
     by_page = {p.id: p for p in pages}
     hits: dict[str, list[dict]] = {}
@@ -576,6 +589,9 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             if prefix in digits_by_prefix and digits not in digits_by_prefix[prefix]:
                 continue
             if (digits, trailing) not in shapes:
+                off_pattern.add(ref)
+            package = _PACKAGE_AFTER.match(chunk.text.upper(), end)
+            if packages and package and package[1] not in packages:
                 off_pattern.add(ref)
             # The sheet may be in the set with its number misread by the
             # classifier; its title block text would still carry it.
@@ -870,6 +886,25 @@ def catalogue_ids(texts) -> set[str]:
     return out
 
 
+# A plan legend shows a sample of each symbol beside its label: 9361's foundation
+# legend prints "ISOLATED FOOTING MARK, REFER TO ISOLATED FOOTING SCHEDULE … F30"
+# and F30 is nobody's footing.
+_LEGEND_DEFINITION = re.compile(r"\bMARK,?\s+(?:REFER\s+TO|SEE)\b")
+LEGEND_WINDOW = 200
+# ACI 318 exposure classes (F0-F3, S0-S3, W0-W2, C0-C2): "CORROSION EXPOSURE
+# SHALL BE F0, S0, W0, AND C0" lists no column C0.
+_EXPOSURE_CLASS = re.compile(r"[FSWC]-?[0-3]")
+_EXPOSURE_WORD = re.compile(r"\bEXPOSURE\b")
+
+
+def legend_sample(upper: str, start: int, end: int) -> bool:
+    """Whether the mark at upper[start:end] is a legend's sample or an exposure class."""
+    if _LEGEND_DEFINITION.search(upper[max(0, start - LEGEND_WINDOW) : end + LEGEND_WINDOW]):
+        return True
+    return bool(_EXPOSURE_CLASS.fullmatch(upper[start:end])
+                and _EXPOSURE_WORD.search(upper[max(0, start - 100) : end + 100]))
+
+
 def in_listing(upper: str, start: int, end: int) -> bool:
     """Whether the token at upper[start:end] is a fire-rating listing number."""
     return bool(_LISTING_BEFORE.search(upper[max(0, start - 60) : start])
@@ -1141,6 +1176,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                      and not in_listing(upper, h.start(), h.end())
                      and not part_of_other_label(upper, h.start(), h.end())
                      and not referenced(upper, h.start())
+                     and not legend_sample(upper, h.start(), h.end())
                      # "WIND LOADS ON S0.0": the start of sheet S0.01, cut off.
                      and not ("." in h.group(0) and any(s.startswith(h.group(0)) for s in sheet_numbers))
                      # "FP3-1": sheet FP3-1 (Victaulic), not fire pump FP3.

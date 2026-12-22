@@ -32,7 +32,8 @@ MIN_SHOWN = 5
 PLAN_KINDS = ("plan", "enlarged_plan")
 
 _HEADING = re.compile(r"\b(?:DOOR|OPENING)S?\s+(?:(?:AND|&)\s+FRAME\s+)?SCHEDULE")
-_POINTER = re.compile(r"\b(?:SEE|REFER\s+TO|PER|IN)\s+(?:THE\s+)?$")
+# 9361: SEE "DOOR SCHEDULE - PHASE 1 / PHASE 2" ON A6000-1 — a quote mark before the title.
+_POINTER = re.compile(r"\b(?:SEE|REFER\s+TO|PER|IN)\s+(?:THE\s+)?[\"'\u201c\u2018(]?\s*$")
 # 105D-4, 105-2 / 114B, D101A. Not a length (5'-0"), not part of a sheet or detail number.
 DOOR = re.compile(r"""(?<![\w./'"-])(\d{3,4}[A-Z]?-\d{1,2}[A-Z]?|[A-Z]?\d{3,4}[A-Z]{1,2})(?![\w/'"-]|\.\d)""")
 # "1200SF", "450LB": a quantity, not a door.
