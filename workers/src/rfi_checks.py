@@ -125,6 +125,7 @@ MAX_FINDINGS_PER_CHECK = 100
 # A schedule needs at least this many marks of a family before a mark missing
 # from it means anything: one row is as likely a note as a schedule.
 MIN_SCHEDULE_MARKS = 2
+_MARK_COLUMN = re.compile(r"(?m)^\s*MARK\s*$")
 # Below this many sheet numbers read, the set's numbering FORMAT is unknown and
 # every reference would look dangling.
 MIN_KNOWN_SHEETS = 2
@@ -1039,8 +1040,12 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
         for c in body:
             for family, marks in marks_of(c).items():
                 families.setdefault(family, set()).update(marks)
+        has_mark_column = any(_MARK_COLUMN.search(c.text.upper()) for c in body)
         for family, marks in families.items():
-            if len(marks) < MIN_SCHEDULE_MARKS:
+            # One listed mark is a schedule only as a row under a MARK column, and only for a
+            # family of two or more letters: 9361's masonry wall schedule lists MW-1 alone, and
+            # MW-2 on five framing plans had no row (bidder Q 02.27).
+            if len(marks) < MIN_SCHEDULE_MARKS and not (has_mark_column and len(family) >= 2):
                 continue
             # The schedule must be a heading, and a heading about THIS family.
             named = [t for t in titles if title_names_family(t, family)]

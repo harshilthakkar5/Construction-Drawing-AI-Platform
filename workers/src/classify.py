@@ -160,20 +160,23 @@ def classify_by_rules(text: str | None) -> str | None:
       3. Any strong token (formal sheet number shape).
       4. Any token at all (weak content callouts like 'TYPE E2' / 'C1').
     """
+    chosen = _rules_match(text)
+    return PREFIX_TO_DISCIPLINE[chosen.group(1)] if chosen else None
+
+
+def _rules_match(text: str | None) -> re.Match | None:
+    """The sheet-number token classify_by_rules decides by (its tiers, above)."""
     if not text:
         return None
     matches = list(SHEET_TOKEN.finditer(text))
     if not matches:
         return None
-
     strong = [m for m in matches if _is_strong(m)]
     own_line = [m for m in strong if _line_containing(text, m) == m.group(0)]
     clean_line = [
         m for m in strong if not DISQUALIFYING_CONTEXT.search(_line_containing(text, m))
     ]
-
-    chosen = (own_line or clean_line or strong or matches)[-1]
-    return PREFIX_TO_DISCIPLINE[chosen.group(1)]
+    return (own_line or clean_line or strong or matches)[-1]
 
 
 def title_block_snippet(text: str, limit: int = 800) -> str:
@@ -682,10 +685,11 @@ def _region_fallback(
     """What resolves a page once the model has had its chance (or was never
     asked): the permissive pattern match, then the filename's sheet number."""
     if text:
-        discipline = classify_by_rules(text)
-        if discipline:
-            match = SHEET_TOKEN.search(text.upper())
-            return (match.group(0) if match else None), discipline, "region_rules"
+        # The sheet number is the token the discipline was read from: the FIRST token
+        # stored 9361's "P2 FLR FRAMING PLAN … S1002-A-1" as plumbing sheet "P2".
+        match = _rules_match(text)
+        if match:
+            return match.group(0), PREFIX_TO_DISCIPLINE[match.group(1)], "region_rules"
 
     from_filename = classify_by_filename(filename)
     if from_filename:

@@ -473,7 +473,9 @@ word-overlap pass (≥30% of a word inside the box) → OCR the rendered crop.
 
 Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), the filename sheet
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
-still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. There is NO content-based
+still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
+it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
+stored as plumbing sheet P2. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
 no region defined; the document pipeline no longer calls it. Editing the region bumps
 `sheet_regions.version`, and the pages to re-scrape are exactly those whose `pages.regionVersion`
@@ -2689,6 +2691,14 @@ false one is a question someone has to answer:
     A mark printed EXISTING beside it anywhere ("P-8 (E)") is existing equipment, which a schedule of new
     work never lists (Warner Park P-8/9/10). A schedule row listing a RANGE ("CH-1 THRU CH-4", THROUGH/TO, at most
     `MAX_RANGE` wide) lists every mark in it (Warner Park M800 chillers CH-2/CH-3).
+    A schedule listing ONE mark of a family counts only as a row under a MARK column and only for a family of two
+    or more letters (`_MARK_COLUMN`): 9361's masonry wall schedule lists MW-1 alone and MW-2 is drawn on five
+    framing plans (bidder Q 02.27). Over the six bid sets it adds that finding only.
+  * `unmarked_element` (`workers/src/element_marks.py`) learns a symbol from its OUTLINE strokes; when that finds
+    nothing, a FILL colour that sits beside the marks is learned on its own (`_unmarked_of_style(nearest_only=True)`:
+    a filled box is 1-3 paths, and a mark labels only the box nearest it, since filled columns sit closer than a
+    mark's reach). 9361 S2000-1 fills every column grey and the one on grid H between 2 and 3 has no mark
+    (bidder Q 02.31); over the six bid sets it adds that finding only.
   * `tag_value_conflict` — one equipment tag (letters-hyphen-number: RTU-3, CF-2) printed with
     two different ratings of one equipment unit (MBH, HP, CFM, GPM, KW, KVA, TONS, BTUH) on two
     SHEETS: RTU-3 at 80 MBH on P0.02 and P1.03, 100 MBH on P1.04 (a reviewer's JR-002). The tag is

@@ -156,3 +156,36 @@ def test_marks_mostly_beside_no_symbol_teach_nothing():
         for y in range(100, 500, 50):
             page.insert_text((x, y), "P30-12", fontsize=7)
     assert em.unmarked_on_page(page)[0] == []
+
+
+def column_sheet(bare: list[tuple[float, float]]) -> fitz.Page:
+    """9361 S2000-1: every column a grey FILLED box (one path) with its mark beside it,
+    a few of them also outlined, as a Revit column key plan prints them."""
+    doc = fitz.open()
+    page = doc.new_page(width=1600, height=1000)
+    for x in range(100, 1500, 50):
+        page.draw_line((x, 50), (x, 950), width=GRID, dashes="[6 3] 0")
+    n = 0
+    for row in range(4):
+        for col in range(6):
+            x, y = 150 + col * 200, 150 + row * 200
+            page.draw_rect(fitz.Rect(x - 4, y - 4, x + 4, y + 4), color=None, fill=(0.75, 0.75, 0.75))
+            if n < 3:
+                pier(page, x, y)  # a few outlined (round) columns, too few to learn from
+            page.insert_text((x + 10, y - 10), f"C{1 + n % 3}-1", fontsize=7)
+            n += 1
+    for x, y in bare:
+        page.draw_rect(fitz.Rect(x - 4, y - 4, x + 4, y + 4), color=None, fill=(0.75, 0.75, 0.75))
+    return page
+
+
+def test_finds_an_unmarked_filled_column():
+    found, notes = em._unmarked_on_page(column_sheet([(1350, 750)]))
+    assert [tuple(round(v) for v in u.box) for u in found] == [(1346, 746, 1354, 754)], notes
+    assert em._unmarked_on_page(column_sheet([]))[0] == []
+
+
+def test_a_neighbours_mark_does_not_label_a_filled_column():
+    # 9361 H row: the bare column is 39pt from C1-1, which labels the column 16pt from it.
+    found, _ = em._unmarked_on_page(column_sheet([(190, 150)]))
+    assert [tuple(round(v) for v in u.box) for u in found] == [(186, 146, 194, 154)]

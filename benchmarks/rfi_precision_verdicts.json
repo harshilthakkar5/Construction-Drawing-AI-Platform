@@ -585,6 +585,20 @@
    "subject": "Open item on C300: \"NUMBER OF EMPLOYEES: TBD\"",
    "verdict": "unclear",
    "why": "a permit data box on a civil sheet; nothing to build is left open"
+  },
+  {
+   "set": "9361-garage",
+   "check": "unscheduled_mark",
+   "subject": "MW-2 has no entry in the bearing masonry wall reinforcing schedule",
+   "verdict": "real",
+   "why": "bidder Q 02.27: MW-2 labelling was in error, fixed in Addendum 2"
+  },
+  {
+   "set": "9361-garage",
+   "check": "unmarked_element",
+   "subject": "Element with no type mark on S2000-1 at grid line H",
+   "verdict": "real",
+   "why": "bidder Q 02.31: unmarked column on grid H, S2000-1 updated to call out 9/S4010-1"
   }
  ]
 }

@@ -1249,3 +1249,17 @@ def test_an_exposure_class_is_not_a_mark():
               chunk("m", "p2", "C0 AT GRID 7/D\nC0 AT 8/D", ["C0"])]
     assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["C0"]
     assert unscheduled_marks(pages, chunks[:2])[0] == []
+
+
+def test_a_one_row_schedule_under_a_mark_column_counts():
+    """9361: the masonry wall schedule lists MW-1 alone; MW-2 on the framing plans has no row."""
+    pages = SET + [page("p5", "S-401")]
+    table = "LOAD BEARING MASONRY WALL REINFORCING SCHEDULE\nMARK\nNOMINAL WALL THICKNESS\nMW-1\n8\"/12\""
+    plan = chunk("m", "p2", "B6-1\nMW-1\nMW-2", ["MW1", "MW2"])
+    chunks = [chunk("s", "p5", table, ["MW1"]), plan]
+    assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["MW-2"]
+    # No MARK column, or a one-letter family: one listed mark says nothing.
+    chunks = [chunk("s", "p5", table.replace("MARK\n", ""), ["MW1"]), plan]
+    assert unscheduled_marks(pages, chunks)[0] == []
+    chunks = [chunk("s", "p5", "WALL SCHEDULE\nMARK\nW1", ["W1"]), chunk("m", "p2", "W2", ["W2"])]
+    assert unscheduled_marks(pages, chunks)[0] == []

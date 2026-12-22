@@ -106,12 +106,12 @@ def _pct(values: list[float], q: float) -> float:
     return values[int(q * (len(values) - 1))]
 
 
-def symbol_range(owned: list[tuple[Rect, int]]) -> tuple[float, float, float, float, float] | None:
+def symbol_range(owned: list[tuple[Rect, int]], min_strokes: int = MIN_SYMBOL_STROKES) -> tuple[float, float, float, float, float] | None:
     """(fewest strokes, most strokes, shortest long side, longest long side,
     shortest short side) the marked symbols span, trimmed of the outer 10%
     (a mark's nearest symbol is sometimes a stray tick). Pure. None when the
     marked symbols are too small to be anything but ticks."""
-    owned = [o for o in owned if o[1] >= MIN_SYMBOL_STROKES]
+    owned = [o for o in owned if o[1] >= min_strokes]
     if len(owned) < MIN_MARKS:
         return None
     counts = [n for _, n in owned]
@@ -178,67 +178,95 @@ def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect
             if near_mark(*centre(box), NEAR_PT):
                 beside[style] += 1
         styles = [s for s in beside if beside[s] >= len(members) and beside[s] / total[s] >= MIN_STYLE_SHARE]
-        if not styles:
-            continue
-        style = max(styles, key=lambda s: (beside[s] / total[s], beside[s]))
-        syms = symbols([box for s, box in strokes if s == style])
-        if not syms:
-            continue
-        # The symbol nearest each mark, within NEAR_PT, is that mark's. A
-        # sheet draws one element a few ways (a pier in open floor, a pier at
-        # a wall corner), so what is learned is the RANGE its marked symbols
-        # span — stroke count and size — not one exact shape.
-        owned = []
-        inside = 0
-        for _, box in members:
-            mx, my = centre(box)
-            sym = min(syms, key=lambda s: math.hypot(centre(s[0])[0] - mx, centre(s[0])[1] - my))
-            (x0, y0, x1, y1), _ = sym
-            d = math.hypot(centre(sym[0])[0] - mx, centre(sym[0])[1] - my)
-            if x0 <= mx <= x1 and y0 <= my <= y1:
-                inside += 1
-            if d <= NEAR_PT:
-                owned.append((sym, d))
-        if inside * 2 >= len(members):
-            continue  # a bubble or a tag: drawn with its label, never without
-        if len(owned) < MIN_MARKS:
-            continue
-        # Most marks of a real family sit beside a whole symbol. 9782 Ops S202: 116 wall-type tags
-        # (MW1…), 15 beside a symbol and the rest beside 1-2 stroke scraps of the pale background
-        # plan — what was learned is linework, and a light-gauge wall read as an "unmarked" MW.
-        if 2 * sum(1 for s, _ in owned if s[1] >= MIN_SYMBOL_STROKES) < len(members):
-            continue
-        span = symbol_range([s for s, _ in owned])
-        if span is None:
-            continue
-        dists = sorted(d for _, d in owned)
-        # Twice the usual distance: an element is often drawn as two pieces
-        # (a pier's circle split by its column) and only one is nearest.
-        reach = min(2 * NEAR_PT, 2 * dists[int(0.9 * (len(dists) - 1))])
-        has_mark = _near(centres, reach)
-        word_centres = _near([centre(w) for w in words], SYMBOL_MAX_PT)
-        alike = [s for s in syms if in_range(s, span)]
-        bare = [s for s in alike if not has_mark(*centre(s[0]), reach)]
-        if not alike or (len(alike) - len(bare)) / len(alike) < MIN_SHAPE_SHARE:
-            continue
-        candidates: list[Unmarked] = []
-        for s in bare:
-            (x0, y0, x1, y1), _ = s
-            # A word inside the symbol labels it (a callout, a tag of another
-            # family): only an EMPTY copy is unmarked.
-            cx, cy = centre(s[0])
-            if word_centres(cx, cy, min(x1 - x0, y1 - y0) / 2):
-                continue
-            candidates.append(Unmarked(fam, s[0], tuple(sorted({t for t, _ in members}))[:4], len(alike) - len(bare)))
-        # One element can be several symbols (a pile's circle cut in two by
-        # the wall line over it): pieces closer than one symbol are one element.
-        candidates = _merge(candidates, span[3])
-        if len(candidates) > MAX_UNMARKED:
-            notes.append(f"{len(candidates)} symbols look like the {fam} elements but carry no mark: "
-                         "too many to be omissions, so none is reported.")
-            continue
-        found += candidates
+        outlines = [s for s in styles if s[0] != "fill"]
+        got = []
+        if outlines:
+            style = max(outlines, key=lambda s: (beside[s] / total[s], beside[s]))
+            got, more = _unmarked_of_style(fam, members, centres, symbols([box for s, box in strokes if s == style]),
+                                           words, MIN_SYMBOL_STROKES)
+            notes += more
+        # A FILLED symbol (a grey column box) is one to three paths, never the strokes an
+        # outline is learned from, so a filled style is learned on its own: 9361 S2000-1
+        # outlines a few columns and fills them all, and the unmarked one on grid H is a fill.
+        fills = [s for s in styles if s[0] == "fill"]
+        if fills and not got:
+            fill = max(fills, key=lambda s: (beside[s] / total[s], beside[s]))
+            got, more = _unmarked_of_style(fam, members, centres, symbols([box for s, box in strokes if s == fill]),
+                                           words, 1, nearest_only=True)
+            notes += more
+        found += got
     return found, notes
+
+
+def _unmarked_of_style(fam, members, centres, syms, words, min_strokes,
+                       nearest_only: bool = False) -> tuple[list[Unmarked], list[str]]:
+    """find_unmarked for one family and one learned symbol style. Pure. `nearest_only`: a mark
+    labels only the symbol nearest it (filled columns sit closer together than a mark's reach)."""
+    if not syms:
+        return [], []
+    # The symbol nearest each mark, within NEAR_PT, is that mark's. A
+    # sheet draws one element a few ways (a pier in open floor, a pier at
+    # a wall corner), so what is learned is the RANGE its marked symbols
+    # span — stroke count and size — not one exact shape.
+    owned = []
+    inside = 0
+    for _, box in members:
+        mx, my = centre(box)
+        sym = min(syms, key=lambda s: math.hypot(centre(s[0])[0] - mx, centre(s[0])[1] - my))
+        (x0, y0, x1, y1), _ = sym
+        d = math.hypot(centre(sym[0])[0] - mx, centre(sym[0])[1] - my)
+        if x0 <= mx <= x1 and y0 <= my <= y1:
+            inside += 1
+        if d <= NEAR_PT:
+            owned.append((sym, d))
+    if inside * 2 >= len(members):
+        return [], []  # a bubble or a tag: drawn with its label, never without
+    if len(owned) < MIN_MARKS:
+        return [], []
+    # Most marks of a real family sit beside a whole symbol. 9782 Ops S202: 116 wall-type tags
+    # (MW1…), 15 beside a symbol and the rest beside 1-2 stroke scraps of the pale background
+    # plan — what was learned is linework, and a light-gauge wall read as an "unmarked" MW.
+    if 2 * sum(1 for s, _ in owned if s[1] >= min_strokes) < len(members):
+        return [], []
+    span = symbol_range([s for s, _ in owned], min_strokes)
+    if span is None:
+        return [], []
+    dists = sorted(d for _, d in owned)
+    # Twice the usual distance: an element is often drawn as two pieces
+    # (a pier's circle split by its column) and only one is nearest.
+    reach = min(2 * NEAR_PT, 2 * dists[int(0.9 * (len(dists) - 1))])
+    has_mark = _near(centres, reach)
+    word_centres = _near([centre(w) for w in words], SYMBOL_MAX_PT)
+    alike = [s for s in syms if in_range(s, span)]
+    if nearest_only:
+        labelled = {o[0] for o in owned}
+        # A box against a labelled one is a piece of that element, not another element.
+        bare = [s for s in alike if s not in labelled
+                and not any(_gap(s[0], o[0]) <= span[3] for o in labelled)]
+    else:
+        bare = [s for s in alike if not has_mark(*centre(s[0]), reach)]
+    if not alike or (len(alike) - len(bare)) / len(alike) < MIN_SHAPE_SHARE:
+        return [], []
+    candidates: list[Unmarked] = []
+    for s in bare:
+        (x0, y0, x1, y1), _ = s
+        # A word inside the symbol labels it (a callout, a tag of another
+        # family): only an EMPTY copy is unmarked.
+        cx, cy = centre(s[0])
+        if word_centres(cx, cy, min(x1 - x0, y1 - y0) / 2):
+            continue
+        candidates.append(Unmarked(fam, s[0], tuple(sorted({t for t, _ in members}))[:4], len(alike) - len(bare)))
+    # One element can be several symbols (a pile's circle cut in two by
+    # the wall line over it): pieces closer than one symbol are one element.
+    candidates = _merge(candidates, span[3])
+    if len(candidates) > MAX_UNMARKED:
+        return [], [f"{len(candidates)} symbols look like the {fam} elements but carry no mark: "
+                    "too many to be omissions, so none is reported."]
+    return candidates, []
+
+
+def _gap(a: Rect, b: Rect) -> float:
+    return max(b[0] - a[2], a[0] - b[2], b[1] - a[3], a[1] - b[3], 0)
 
 
 def _merge(found: list[Unmarked], within: float) -> list[Unmarked]:
@@ -251,7 +279,7 @@ def unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
     """`_unmarked_on_page`, reused for a page a review already read (page_memo)."""
     import page_memo
 
-    return page_memo.memo("unmarked_on_page@1", page, lambda: _unmarked_on_page(page))
+    return page_memo.memo("unmarked_on_page@2", page, lambda: _unmarked_on_page(page))
 
 
 def _unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
@@ -264,13 +292,15 @@ def _unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
         return [], []
     strokes = []
     for d in page.get_cdrawings():
-        if d.get("type") == "f":
-            continue  # fills are masks and poché, not a symbol's outline
         r = d["rect"]
         if max(r[2] - r[0], r[3] - r[1]) > SYMBOL_MAX_PT:
             continue
-        style = (tuple(round(c, 2) for c in (d.get("color") or ())), round(d.get("width") or 0, 2),
-                 str(d.get("dashes")))
+        if d.get("type") == "f":
+            # A fill is a mask or poché unless one fill colour sits beside the marks (find_unmarked).
+            style = ("fill", tuple(round(c, 2) for c in (d.get("fill") or ())))
+        else:
+            style = (tuple(round(c, 2) for c in (d.get("color") or ())), round(d.get("width") or 0, 2),
+                     str(d.get("dashes")))
         strokes.append((style, tuple(r)))
     return find_unmarked(marks, strokes, [tuple(w[:4]) for w in words])
 
