@@ -557,6 +557,34 @@
    "subject": "Trash enclosure pad and apron size and thickness not given",
    "verdict": "real",
    "why": "bidder Q12; the addendum added sheet A221 for the enclosure"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet A1007-A referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "7th floor zone A plan referenced, absent from the set and its index; Addendum 2 issues A1007-A-1"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet A1007-B referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "7th floor zone B plan referenced, absent from the set and its index; Addendum 2 issues A1007-B-1"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet A0010 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "A0010-2 is a phase 2 sheet, another package (now raised low)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on C300: \"NUMBER OF EMPLOYEES: TBD\"",
+   "verdict": "unclear",
+   "why": "a permit data box on a civil sheet; nothing to build is left open"
   }
  ]
 }
