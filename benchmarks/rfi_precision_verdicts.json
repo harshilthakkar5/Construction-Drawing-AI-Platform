@@ -732,6 +732,20 @@
    "subject": "Open item on S4001-1: \"BAR x XX\"\"",
    "verdict": "real",
    "why": "EP9-1 anchor bar length left as XX\" in the embed schedule"
+  },
+  {
+   "set": "9361-garage",
+   "check": "slab_opening_conflict",
+   "subject": "Slab opening near grid 3/I not on the structural plan",
+   "verdict": "real",
+   "why": "A1012-B..A1016-B dimension the shaft beside stair 05 (3'-4 1/2\" x 1'-10 1/8\" OPNG); S1002-B..S1006-B draw a solid PT slab there and S4001-1 says to notify the EOR of openings not shown"
+  },
+  {
+   "set": "9361-garage",
+   "check": "slab_opening_conflict",
+   "subject": "Slab opening near grid 7/D sized differently by architect and structure",
+   "verdict": "real",
+   "why": "A1013-A..A1016-A dimension the upper of two openings 3'-5 1/2\", set off the wall; S1003-A..S1006-A draw it 4'-0\", up to the wall"
   }
  ]
 }

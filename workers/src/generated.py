@@ -257,6 +257,7 @@ RFI_CHECK_LABELS = {
     "footing_size_conflict": "Footing detail sized differently from its schedule mark",
     "wall_without_section": "Foundation wall with no section cut through it",
     "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
+    "slab_opening_conflict": "Slab opening missing or another size on the structural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "pilaster_width": "Pilaster drawn a different width from its detail",
@@ -915,6 +916,9 @@ RFI_QUESTION_CODE_CHECKS = {
         "column_mismatch",
         "pier_off_grid",
     ],
+    "O01": [
+        "slab_opening_conflict",
+    ],
 }
 RFI_QUESTION_DISCIPLINES = {
     "F01": [
@@ -999,6 +1003,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "footing_size_conflict",
     "wall_without_section",
     "wall_material_conflict",
+    "slab_opening_conflict",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

@@ -5,7 +5,7 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 
 | # | Check | Elements | Why | Status |
 |---|---|---|---|---|
-| 1 | Slab openings: one drawn on the architectural plan and not on the structural plan of the same level (or the reverse), or a structural opening with no size | CE-08-10, CE-07-05 | UT Law RFIs 005 and 006 | building |
+| 1 | Slab openings: one drawn on the architectural plan and not on the structural plan of the same level (or the reverse), or a structural opening with no size | CE-08-10, CE-07-05 | UT Law RFIs 005 and 006 | done |
 | 2 | Slab edges: the edge drawn in a different place on the architectural and structural plans | CE-08-09 | Garage slab edge questions | todo |
 | 3 | Wall layout: walls drawn in different places on the architectural and structural plans | CE-07-03, CE-07-06, CE-04-08 | 9782-a2-q51 | todo |
 | 4 | Drawn size against its label: a detail labels a wall or slab 8" and draws it 12" at its own scale | CE-04-08 | 9502-a3-q32 | todo |
@@ -17,6 +17,10 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 | 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | todo |
 
 An element number above is a starting point: check it against `packages/shared/data/rfi-library.json`.
+
+## Results
+
+- **1, done.** `slab_opening_conflict` (`workers/src/slab_openings.py`), run through O01 by CE-08-10, CE-07-05 and the other opening elements. 9361-garage 2 findings, both real: the shaft beside stair 05 dimensioned on A1012-B to A1016-B and absent from S1002-B to S1006-B; an opening at 7/D 3'-5 1/2" on A1013-A to A1016-A and 4'-0" on S1003-A to S1006-A. The other five sets: 0 (none marks slab openings with a crossed box and a length). 2.3 s on a three-sheet review, 0.2 s when the sheets are already read. Not built: a structural opening with no size (the garage sizes every one on the architect's slab edge plans, so all of them would be flagged).
 
 ## Test sets
 

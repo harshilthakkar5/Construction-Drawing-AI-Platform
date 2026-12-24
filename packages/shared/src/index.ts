@@ -1377,6 +1377,8 @@ export const RFI_CHECK_LABELS = {
   wall_without_section: "Foundation wall with no section cut through it",
   // workers/src/wall_materials.py: a CMU-wall section cut through walls drawn like the ones a concrete-wall section cuts.
   wall_material_conflict: "CMU and concrete wall sections on walls drawn alike",
+  // workers/src/slab_openings.py: an opening the architect dimensions "OPNG" that the same floor's structural plan does not draw so.
+  slab_opening_conflict: "Slab opening missing or another size on the structural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
   pier_off_grid: "Pier drawn off its grid line with no dimension",
   // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
@@ -3183,6 +3185,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   B01: ["schedule_plan_loop"],
   B03: ["pier_above_grade_beam"],
   C03: ["column_mismatch", "pier_off_grid"],
+  O01: ["slab_opening_conflict"],
 };
 
 /** The whole-project text checks — run when `projectChecks` is ticked. */
@@ -3211,6 +3214,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",
+  "slab_opening_conflict",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

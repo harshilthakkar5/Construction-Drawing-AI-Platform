@@ -2857,6 +2857,17 @@ false one is a question someone has to answer:
     weight does not move it). Same within 2". S200 reads both walls 16", which its own 1'-4" dimensions print. Low
     confidence, linked to F02, `every=` in a review. Over every local set (8 projects) only S200 cuts walls with both
     materials, and it fires once there.
+  * `slab_opening_conflict` (`workers/src/slab_openings.py`, PDF) — an opening the architectural plan dimensions that the
+    same floor's structural plan leaves out, or draws 3" or more another size (UT Law RFIs 005/006 are this kind). The
+    architect's opening is a box with both diagonals AND a length printed with OPNG / OPENING that measures one of its
+    sides: a crossed box alone may be a duct, a skylight or a shaft that starts on this floor. The sheets must be one
+    floor ("7TH FLR"; a structural "P2 FLR" is the architect's "2ND FLR" only when structure has no level 2), one scale,
+    and line up by grid names, and at least one other opening must agree. Pale grey lines on the structural sheet are the
+    architect's background and never count as drawn. `_grid` reads ring bubbles even when one curve bubble on the page made
+    `grid.styled_systems` skip them (garage A101x). One finding per opening across floors. Linked to O01, `every=` in a
+    review. Fires twice over the six bid sets, both on 9361 and real: the shaft beside stair 05, absent from S1002-B ..
+    S1006-B, and an opening at 7/D drawn 4'-0" against a dimensioned 3'-5 1/2". Floors are read from the title-block text
+    only, so a set whose box holds just the sheet number is silent.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
