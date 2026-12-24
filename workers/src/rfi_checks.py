@@ -1337,6 +1337,9 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?C\.?(?![A-Z0-9]|\.[A-Z0-9])"), "medium", "to be confirmed"),
     (re.compile(r"\?{2,}"), "medium", "unresolved"),
     (re.compile(r"\bPENDING (?:APPROVAL|CONFIRMATION|DESIGN|REVIEW|INFORMATION)\b"), "medium", "pending"),
+    # A length left as X's: EP9-1's anchor "BAR x XX\"" (9361 S4001-1), "MAXIMUM OF X'-XX\" OC"
+    # (9502 S800). Two X's in the inches at least: a legend's sample symbol is X'-X" (Ops S100, A001).
+    (re.compile(r"(?<![A-Z0-9'-])(?:X{1,3}'\s*-\s*)?XX+\"(?![A-Z0-9])"), "medium", "placeholder never filled in"),
 ]
 # "VERIFY IN FIELD" is not on this list on purpose. It is an instruction to the
 # contractor — take the measurement on site — and the contract makes that the

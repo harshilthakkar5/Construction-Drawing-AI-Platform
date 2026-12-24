@@ -545,6 +545,8 @@ def test_a_schedule_title_names_its_mark_family(title, family, names):
         ("ELEVATION TO BE DETERMINED", "high"),
         ("FINISH TBC", "medium"),
         ("ANCHOR EMBED ???", "medium"),
+        ('(4) #5 A706 HOOKED BAR x XX"', "medium"),
+        ('MAXIMUM OF X\'-XX" OC', "medium"),
     ],
 )
 def test_open_item_markers(text, confidence):
@@ -566,7 +568,8 @@ def test_overlapping_patterns_report_once_at_the_stronger_confidence(monkeypatch
 @pytest.mark.parametrize(
     "text",
     ["STBD SIDE", "TBDX", "WHAT? YES", "VIFTER", "VERIFY IN FIELD", "DIM V.I.F.",
-     "TRAFFIC BEARING (T.B.C.O.)"],  # C-301: a cover rating, not "to be confirmed"
+     "TRAFFIC BEARING (T.B.C.O.)",
+     "FLOOR ELEVATION X'-X\"", "XXX'-X\" FLOOR ELEVATION SYMBOL", "3XX\" BOX"],  # C-301: a cover rating, not "to be confirmed"
 )
 def test_look_alikes_are_not_open_items(text):
     assert open_items(text) == []

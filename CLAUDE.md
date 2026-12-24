@@ -2719,7 +2719,9 @@ false one is a question someone has to answer:
     under 72 DPI, full of text, mostly unreadable). One finding per sheet asking for a legible copy;
     no value is ever read off it. E0.05 is that case, which is why CF-2 is still not compared.
   * `open_item_note` — TBD / TO BE DETERMINED / TO BE CONFIRMED (high), TBC / ??? / PENDING …
-    (medium). Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
+    (medium), and a length left as X's (`XX"`, `X'-XX"`; two X's in the inches at least, since a legend's
+    sample symbol is `X'-X"`): over every local set exactly 9361 EP9-1, 9361 S2010-1 dowels and 9502 S800's
+    control joints, all real. Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
     with up to five evidence locations. VERIFY IN FIELD is NOT an open item: field verification is
     the contractor's contractual duty, not a question for the designer. Nor is a note that hands
     the item to another party (`_OTHER_PARTY`, read on the note's own sentence: BY CONTRACTOR,

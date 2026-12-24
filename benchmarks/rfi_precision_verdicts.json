@@ -704,6 +704,34 @@
    "subject": "Missing bearing elevations for Detail 6/S4030-1 and Lintel L1",
    "verdict": "false",
    "why": "a structural lintel schedule deferring opening locations and heights to the architect is normal practice, and beam bearing follows the framing plans; nothing shows those sheets lack them"
+  },
+  {
+   "set": "9502",
+   "check": "open_item_note",
+   "subject": "Open item on S800: \"1. MAXIMUM OF X'-XX\" OC.\"",
+   "verdict": "real",
+   "why": "CMU control joint spacing on S800 left as X'-XX\", never filled in"
+  },
+  {
+   "set": "9502",
+   "check": "open_item_note",
+   "subject": "Open item on S800: \"2. MAXIMUM OF X'-XX\" FROM WALL\"",
+   "verdict": "real",
+   "why": "distance of the control joint from wall intersections left as X'-XX\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S2010-1: \"#5 DOWELS AT xx\" o/c BENT OUT OF\"",
+   "verdict": "real",
+   "why": "dowel spacing at the wall block-out left as xx\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S4001-1: \"BAR x XX\"\"",
+   "verdict": "real",
+   "why": "EP9-1 anchor bar length left as XX\" in the embed schedule"
   }
  ]
 }
