@@ -395,6 +395,10 @@ def test_mark_families_do_not_answer_the_wrong_element():
     wall_footings = {"name": "Continuous / strip / wall footings"}
     assert rr.credited(mark("WF-2"), linked, wall_footings) == ["Q"]
     assert rr.credited(mark("W-1"), linked, wall_footings) == []
+    for name, answers in (("Bearing / interior concrete walls", True), ("Grouted CMU cells / bond beams (if in scope)", True),
+                          ("Foundation / stem / frost walls", False), ("Shear walls / core walls", False),
+                          ("Continuous / strip / wall footings", False), ("Columns", False)):
+        assert bool(rr.credited(mark("MW-2"), linked, {"name": name})) == answers, name
     assert rr.credited(mark("C-4"), linked, {"name": "Columns"}) == ["Q"]
     assert rr.credited(mark("C-4"), linked, {"name": "Column blockouts / diamonds"}) == []
     assert rr.credited(mark("C-4"), linked, {"name": "Drop panels / shear caps / column capitals"}) == []

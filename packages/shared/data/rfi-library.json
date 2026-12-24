@@ -951,6 +951,9 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark"
    ]
   },
   {
@@ -1034,6 +1037,9 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark"
    ]
   },
   {

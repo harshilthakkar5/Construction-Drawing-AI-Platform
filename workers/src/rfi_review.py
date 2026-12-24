@@ -980,6 +980,8 @@ MARK_ELEMENTS = (
     ("C", re.compile(r"\bcolumns?\b(?!\s*(?:blockouts?|capitals?|footings?))|pilaster", re.I)),
     ("SW", re.compile(r"\bwalls?\b(?!\s*footings?)", re.I)),
     ("W", re.compile(r"\bwalls?\b(?!\s*footings?)", re.I)),
+    # Masonry wall: block, or the bearing walls it is scheduled with; never a frost, basement or shear wall.
+    ("MW", re.compile(r"masonry|\bCMU\b|\bbearing\b.*\bwalls?\b(?!\s*footings?)", re.I)),
     ("B", re.compile(r"\bbeams?\b|girder", re.I)),
 )
 MARK_CHECKS = ("unmarked_element", "unscheduled_mark")

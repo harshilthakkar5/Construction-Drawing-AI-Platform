@@ -72,7 +72,9 @@ export const LINKS: Record<string, Link> = {
   "CE-04-10": { catalogue: ["C01"] },
   "CE-06-02": { catalogue: ["FL03"] },
   "CE-07-02": { catalogue: ["C01"] },
-  "CE-07-06": { catalogue: ["C02"] },
+  // A masonry wall mark (MW-2) with no schedule row, 9361 garage bidder Q27: on the element, since the
+  // questions these two start with ask about elevations and connections.
+  "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark"] },
   "CE-08-04": { catalogue: ["B01", "B02", "B03"] },
   "CE-08-05": { catalogue: ["B01", "B02", "B03"] },
   "CE-12-04": { catalogue: ["O01"] },
@@ -130,7 +132,7 @@ export const LINKS: Record<string, Link> = {
   "CE-06-07": { catalogue: ["FL02", "FL03"] },
   "CE-06-09": { catalogue: ["FL01", "FL03"] },
   "CE-07-10": { catalogue: ["C02", "O01"] },
-  "CE-07-11": { catalogue: ["C02"] },
+  "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark"] },
   "CE-09-01": { catalogue: ["G02", "FL02"] },
   "CE-09-02": { catalogue: ["FL02"] },
   "CE-09-03": { catalogue: ["FL03"] },
