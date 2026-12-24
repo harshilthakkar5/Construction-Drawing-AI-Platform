@@ -646,8 +646,8 @@
    "set": "9361-garage",
    "check": "CE-08-14-Q04",
    "subject": "Electrical Vault Roof Slab Thickness, Elevation, and Curb Width Missing",
-   "verdict": "real",
-   "why": "sections 3, 4 and 6/S3010-1 send roof slab, T/SLAB and curb wall to plan; both vault plans on S3010-1 print none of them"
+   "verdict": "false",
+   "why": "S1001-B prints the vault roof slab as 12\" concrete, T/ SLAB = 97'-11\"; at most the curb wall width is missing"
   },
   {
    "set": "9361-garage",

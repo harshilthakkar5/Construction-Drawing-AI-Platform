@@ -2903,7 +2903,7 @@ false one is a question someone has to answer:
     `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
   * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
     STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both
-    silent), or a flight that does not add up (A3.5 "16 RISERS @ 7\" = 9'-7\""; allows 1/8" a riser). Pan and precast stairs are the
+    silent), or a flight that does not add up (A3.5 "16 RISERS @ 7" = 9'-7""; allows 1/8" a riser). Pan and precast stairs are the
     supplier's; a discipline with a sheet under 400 characters of text is never called silent. Medium. Both 9358 findings are real, none
     on the other five sets. CE-09-01 and CE-09-02 run it.
   * Retaining walls (CE-04-12, CE-10-07) and basement walls (CE-04-09) run the wall checks by default; `schedule_blank_cell` also reads a
