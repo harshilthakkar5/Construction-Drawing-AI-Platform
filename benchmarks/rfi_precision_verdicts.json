@@ -774,6 +774,13 @@
    "subject": "No piles shown at the 10/A column footing on S002",
    "verdict": "real",
    "why": "S002 prints 30/15/10 KIPS at 10/A and draws no pile in its widened footing; the other loaded footings have them. Bidder Q6, addendum 2"
+  },
+  {
+   "set": "9782-parks",
+   "check": "footing_removal_narrow",
+   "subject": "Slab removal on AD101 narrower than the new footings on S100",
+   "verdict": "real",
+   "why": "AD101 hatches 2'-8\" strips on the centre lines of three 4'-0\" (W4.0) wall footings on S100. Bidder Q50, addendum 2"
   }
  ]
 }

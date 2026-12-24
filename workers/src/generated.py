@@ -260,6 +260,7 @@ RFI_CHECK_LABELS = {
     "slab_opening_conflict": "Slab opening missing or another size on the structural plan",
     "wall_thickness_conflict": "Wall drawn one thickness on the plan and dimensioned another in its section",
     "footing_without_piles": "Loaded column footing drawn with no pile, where the others have them",
+    "footing_removal_narrow": "Slab removal narrower than the new footing on it",
     "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
@@ -892,6 +893,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "footing_size_conflict",
         "wall_without_section",
         "wall_material_conflict",
+        "footing_removal_narrow",
     ],
     "F04": [
         "unmarked_element",
@@ -1016,6 +1018,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "wall_layout_conflict",
     "wall_thickness_conflict",
     "footing_without_piles",
+    "footing_removal_narrow",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

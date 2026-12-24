@@ -1,0 +1,206 @@
+"""Slab to be removed for a new footing, shown narrower than the footing. Read
+off both drawings, no model.
+
+Madison 9782 Parks, bidder Q50 ("new footings are 2'-0\" and 4'-0\" wide but demo
+is shown 2'-7\" wide"): AD101 hatches 2'-8" strips of floor to remove, and S100
+puts 4'-0" wall footings on the same centre lines. A strip WIDER than its footing
+is ordinary working room and says nothing.
+
+A strip is a hatched band between two dashed lines on the demolition plan; its
+footing is the band between two dashed lines on the foundation plan with the same
+centre line. The sheets may number their grids differently (these do, by one
+line), so they are never lined up by grid names across disciplines: the
+demolition plan is laid on the architect's own floor plan by name, and that plan
+on structure's by the walls (wall_layout.shift).
+"""
+
+from __future__ import annotations
+
+import collections
+import re
+
+CHECK = "footing_removal_narrow"
+_DEMO = re.compile(r"\bDEMO(?:LITION)?\b[^\n]{0,20}\bPLAN\b", re.I)
+_REMOVE = re.compile(r"\bREMOV(?:E|AL|ED)\b[^.]{0,60}\bSLAB\b|\bSLAB\b[^.]{0,60}\bREMOV", re.I | re.S)
+_TITLE = re.compile(r"^(?!.*\b(?:SEE|REFER|PER|ON)\b).{0,25}\bFOUNDATION PLAN\b.{0,15}$", re.I | re.M)
+_NUMBER = re.compile(r"[A-Z]{1,3}[-.]?\d[-.\dA-Z]{0,7}")
+MIN_FT, MAX_FT = 1.0, 10.0      # a wall footing's width, and a strip's
+MIN_RUN_FT = 6.0                # they run together at least this far
+CENTRE_FT = 0.5                 # one centre line
+SHORT_FT = 0.5                  # narrower by this much is not a drafting rounding
+MIN_DASHES, MAX_DASH_PT, MAX_SPACE_PT = 4, 22.0, 9.0
+MAX_PLANS = 10                  # shortcut: floor plans tried for lining up; more when a set needs it
+MIN_HATCH = 5                   # slanted lines crossing a hatched strip
+DARK = 0.3
+
+# (0 = along x | 1 = along y, near line, far line, start, end)
+Band = tuple[int, float, float, float, float]
+
+
+def dashed(segs, grid=({}, {})) -> list[tuple[int, float, float, float]]:
+    """(axis, at, start, end) of the dashed lines drawn as separate dashes, the
+    grid's own left out. Pure."""
+    rows = collections.defaultdict(set)
+    for x0, y0, x1, y1, *_ in segs:
+        if abs(y0 - y1) < 0.2 and abs(x1 - x0) <= MAX_DASH_PT:
+            rows[0, round(y0 * 2) / 2].add((min(x0, x1), max(x0, x1)))
+        elif abs(x0 - x1) < 0.2 and abs(y1 - y0) <= MAX_DASH_PT:
+            rows[1, round(x0 * 2) / 2].add((min(y0, y1), max(y0, y1)))
+    out = []
+    for (axis, at), dashes in rows.items():
+        if any(abs(at - line) <= 1 for line in grid[1 - axis].values()):
+            continue
+        run: list = []
+        for d in [*sorted(dashes), (float("inf"), float("inf"))]:
+            if run and not 1 <= d[0] - run[-1][1] <= MAX_SPACE_PT:
+                if len(run) >= MIN_DASHES:
+                    out.append((axis, at, run[0][0], run[-1][1]))
+                run = []
+            run.append(d)
+    return out
+
+
+def bands(lines, ppf: float) -> list[Band]:
+    """Two dashed lines a footing's width apart, along the length both run. Pure."""
+    out = []
+    for axis, p, a, b in lines:
+        for other, q, c, d in lines:
+            lo, hi = max(a, c), min(b, d)
+            if other == axis and MIN_FT * ppf <= q - p <= MAX_FT * ppf and hi - lo >= MIN_RUN_FT * ppf:
+                out.append((axis, p, q, lo, hi))
+    return out
+
+
+def hatched(band: Band, segs) -> bool:
+    """Slanted lines run across it. Pure."""
+    axis, p, q, lo, hi = band
+    n = 0
+    for x0, y0, x1, y1, *_ in segs:
+        if abs(x0 - x1) < 1 or abs(y0 - y1) < 1:
+            continue
+        x, y = (x0 + x1) / 2, (y0 + y1) / 2
+        along, across = (x, y) if axis == 0 else (y, x)
+        n += lo <= along <= hi and p <= across <= q
+    return n >= MIN_HATCH
+
+
+def narrow(footings: list[Band], strips: list[Band], ppf: float) -> list[tuple[Band, Band]]:
+    """(footing, strip) for the strips narrower than the footing on their centre
+    line. The narrowest band there is the footing (a wider one has paired its edge
+    with a grid line), and the widest strip on it is what is removed. Pure."""
+    def on(a, b):
+        return (a[0] == b[0] and abs(a[1] + a[2] - b[1] - b[2]) / 2 <= CENTRE_FT * ppf
+                and min(a[4], b[4]) - max(a[3], b[3]) >= MIN_RUN_FT * ppf)
+
+    def size(b):
+        return b[2] - b[1]
+
+    out = {}
+    for strip in strips:
+        footing = min((f for f in footings if on(f, strip)), key=size, default=None)
+        if footing and size(footing) - max(size(s) for s in strips if on(footing, s)) >= SHORT_FT * ppf:
+            out.setdefault(footing[:3], (footing, strip))
+    return list(out.values())
+
+
+def named(a: dict[str, float], b: dict[str, float]) -> float | None:
+    """One discipline's grid laid on another of its sheets by line name. At least
+    half the shared lines must agree: a sheet of two views names some twice. Pure."""
+    moves = [b[k] - a[k] for k in a if k in b]
+    best = max(([m for m in moves if abs(m - at) <= 1.5] for at in moves), key=len, default=[])
+    return sum(best) / len(best) if len(best) >= 3 and 2 * len(best) >= len(moves) else None
+
+
+def _move(demo, arch_pages, struct, ppf):
+    """What moves the demolition plan onto the foundation plan, or None."""
+    import slab_openings
+    import wall_layout
+
+    here = slab_openings._grid(demo)
+    for arch in arch_pages:
+        first = [named(a, b) for a, b in zip(here, slab_openings._grid(arch))]
+        sheet = None not in first and wall_layout._read(arch)
+        second = sheet and sheet["ppf"] == ppf and wall_layout.shift(
+            wall_layout.walls_of(sheet["lines"], ppf), wall_layout.walls_of(wall_layout._read(struct)["lines"], ppf), ppf)
+        if second:
+            return first[0] + second[0], first[1] + second[1]
+    return None
+
+
+def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
+    """footing_removal_narrow findings, one per pair of plans. The foundation
+    plan must be in `pages`; the demolition and floor plans may be in `every`."""
+    import plan_match
+    from pier_caps import is_foundation
+    from pier_geometry import fmt_inches
+    from rfi_checks import Finding, fingerprint, normalize, page_label
+    from slab_openings import _evidence, _grid, _segs
+    from tag_lengths import near_grid
+
+    said = collections.defaultdict(str)
+    for c in chunks:
+        said[c.page_id] += "\n" + c.text
+    rows = every or pages
+    own = ("architectural", "structural")
+    demos = [r for r in rows if r.discipline in own and _DEMO.search(said[r.id]) and _REMOVE.search(said[r.id])]
+    out, notes = [], []
+    if not demos:
+        return out, notes
+    archs = [r for r in rows if r.discipline == "architectural" and r.sheet_kind == "plan" and r not in demos]
+    for s in pages:
+        if s.discipline != "structural" or s.sheet_kind not in (None, "plan", "other") or s in demos:
+            continue
+        try:
+            page = open_page(s.document_id, s.page_number)
+            if page is None or not (_TITLE.search(page.get_text()) or is_foundation(s.region_text, page)):
+                continue
+            ppf = min(plan_match.page_scales(page) or [0])
+            grid = _grid(page)
+            footings = bands(dashed([g for g in _segs(page) if not g[4]], grid), ppf) if ppf else []
+            for d in demos if footings else []:
+                demo = open_page(d.document_id, d.page_number)
+                if demo is None or ppf not in (plan_match.page_scales(demo) or []):
+                    continue
+                segs = _segs(demo)
+                strips = [b for b in bands(dashed(segs, _grid(demo)), ppf) if hatched(b, segs)]
+                move = strips and _move(demo, (p for r in archs[:MAX_PLANS] for p in [open_page(r.document_id, r.page_number)] if p), page, ppf)
+                if not move:
+                    continue
+                dx, dy = move
+                moved = [(i, p + (dy, dx)[i], q + (dy, dx)[i], lo + move[i], hi + move[i]) for i, p, q, lo, hi in strips]
+                pairs = narrow(footings, moved, ppf)
+                if not pairs:
+                    continue
+                # a sheet number the title-block step could not file ("AD101") is still in its box
+                title = (d.region_text or "").strip()
+                demo_name = title if not d.sheet_number and _NUMBER.fullmatch(title) else page_label(d)
+
+                def box(b):
+                    return (b[3], b[1], b[4], b[2]) if b[0] == 0 else (b[1], b[3], b[2], b[4])
+
+                def width(b):
+                    return fmt_inches(round((b[2] - b[1]) / ppf * 12))
+
+                evidence, said_at = [], []
+                for f, strip in pairs:
+                    x0, y0, x1, y1 = box(f)
+                    at = near_grid(((x0 + x1) / 2, (y0 + y1) / 2), *grid) if all(grid) else None
+                    said_at.append(f"{width(f)} footing{f' near {at}' if at else ''} against {width(strip)} removed")
+                    evidence.append(_evidence(s, page, box(f), ppf, f"footing {width(f)} wide", "finding"))
+                    x0, y0, x1, y1 = box(strip)
+                    evidence.append(_evidence(d, demo, (x0 - dx, y0 - dy, x1 - dx, y1 - dy), ppf,
+                                              f"slab removal {width(strip)} wide", "context"))
+                said_at = list(dict.fromkeys(said_at))
+                out.append(Finding(
+                    check_type=CHECK,
+                    fingerprint=fingerprint(CHECK, normalize(s.sheet_number or str(s.page_number)), normalize(demo_name)),
+                    confidence="medium",
+                    subject=f"Slab removal on {demo_name} narrower than the new footings on {page_label(s)}"[:120],
+                    question=(f"{demo_name} shows less slab removed than the new footings on {page_label(s)} need: "
+                              f"{'; '.join(said_at[:4])}. What width of slab is to be removed for these footings?"),
+                    evidence=evidence[:10],
+                    facts={"plan": page_label(s), "demolition": demo_name, "places": said_at},
+                ))
+        except Exception as exc:  # one unreadable drawing is a note, never a failed scan
+            notes.append(f"Slab removal against {page_label(s)}: could not read the drawing ({type(exc).__name__})")
+    return out, notes

@@ -460,6 +460,9 @@
    "active": true,
    "catalogue": [
     "F02"
+   ],
+   "codeChecks": [
+    "footing_removal_narrow"
    ]
   },
   {

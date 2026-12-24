@@ -2885,6 +2885,12 @@ false one is a question someone has to answer:
     dashed outline with four corners round a grid crossing; a load belongs to the nearest one, which leaves stoops out. Read only when the
     sheet's stored text prints a load and PILE/PIER. Medium. Its only finding over the six bid sets, and the only sheet it can read there.
     Linked to F01, F04 and the elements CE-03-01..05, CE-04-01.
+  * `footing_removal_narrow` (`workers/src/footing_removal.py`, PDF) — the demolition plan removes a slab strip ≥ 6" narrower than the new
+    footing on the same centre line. Madison 9782 Parks bidder Q50: AD101's 2'-8" strips under S100's 4'-0" wall footings. A strip wider
+    than its footing is working room and says nothing. Parks numbers its two grids one line apart, so the sheets are never lined up by names
+    across disciplines: demolition plan → the architect's floor plan by name, floor plan → structure by walls (`wall_layout.shift`). A
+    footing with no removal at all is not read. Medium, one finding per pair of plans, linked to F02 and CE-04-04; `every=` in a review.
+    Only Parks has both plans to scale, and it fires once there.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

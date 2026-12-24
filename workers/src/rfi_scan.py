@@ -1266,6 +1266,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import wall_layout
         import section_thickness
         import footing_piles
+        import footing_removal
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1287,6 +1288,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("wall_layout_conflict", wall_layout, "walls the structural plan draws that the architectural plan does not"),
             ("wall_thickness_conflict", section_thickness, "walls drawn one thickness and dimensioned another in their section"),
             ("footing_without_piles", footing_piles, "loaded footings drawn with no pile"),
+            ("footing_removal_narrow", footing_removal, "slab removal narrower than new footings"),
         ):
             if check_type not in ran:
                 continue
