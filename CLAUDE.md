@@ -2642,7 +2642,8 @@ false one is a question someone has to answer:
     with another package digit ("A0010-2") is another package's sheet and is low. A pointer at an OLD sheet number — 3+
     digits, a letter the set uses, numbered unlike its sheets ("PER 15/S410" in a set of S4000-1) — is kept at medium;
     one that is a set sheet with a zero dropped ("S010" = S0010) is that sheet. Over the six bid sets it adds S400,
-    S410, S411 and A021, all on 9361. The title-block guard matches a WHOLE sheet number ("S400" is not in "S4000-1").
+    S401, S410, S411 and A021, all on 9361. The title-block guard matches a WHOLE sheet number ("S400" is not in "S4000-1"),
+    and a sheet LISTED after a pointed one is pointed at too ("ON S400 AND S401", `_LIST_NEXT`).
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered

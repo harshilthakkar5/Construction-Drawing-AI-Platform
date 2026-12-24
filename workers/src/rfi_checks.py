@@ -347,6 +347,8 @@ _KEYWORD_REF = re.compile(
 
 
 _SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+SERIES\b")  # "S400x-1 SERIES" (9361)
+# "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
+_LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
 
 def sheet_references(text: str) -> list[tuple[str, int, int]]:
@@ -370,6 +372,13 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
             if _SERIES_AFTER.match(upper, m.end()):
                 continue
             found.append((token, m.start(), m.end()))
+            if pattern is _KEYWORD_REF:
+                end = m.end()
+                while (n := _LIST_NEXT.match(upper, end)) and n.start(1) not in seen:
+                    seen.add(n.start(1))
+                    end = n.end()
+                    if not _SERIES_AFTER.match(upper, end):
+                        found.append((n.group(1), n.start(1), end))
     return found
 
 

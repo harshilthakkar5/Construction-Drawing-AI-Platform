@@ -627,6 +627,13 @@
    "subject": "Sheet S400 referenced but not in the drawing set",
    "verdict": "real",
    "why": "old sheet number: REFER TO TYPICAL DETAILS ON S400 AND S401 FOR TYPICAL EMBEDS NOT SCHEDULED; neither is in the set or its index (S4000-1 is a different sheet)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S401 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "same embed note as S400: REFER TO TYPICAL DETAILS ON S400 AND S401; neither is in the set or its index"
   }
  ]
 }
