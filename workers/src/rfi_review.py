@@ -107,7 +107,7 @@ CROP_MIN_PT = 260.0
 
 # Bumped whenever a prompt below changes meaning; the diagnostic export also
 # records each prompt's sha256.
-PROMPT_VERSION = "review-2026-11-24.1"
+PROMPT_VERSION = "review-2026-12-24.1"
 
 MAX_OBSERVATIONS = 40
 MAX_CANDIDATES = 12
@@ -1349,6 +1349,8 @@ def reasoning_system(check_ids: list[str], catalogue: dict | None = None, out_of
         "Rules:\n"
         "- A conflict cites evidence from BOTH sources (different sheets or pages).\n"
         "- Cite only evidence ids that appear in the observations.\n"
+        "- `checkId` is the id of the question in scope the problem answers, exactly as written above. "
+        "Problems may share one; never number the problems.\n"
         "- `derivation` says how the problem follows from the observations; `impact` what goes wrong on "
         "site if it is not asked; `unresolvedReason` why the given evidence cannot settle it.\n"
         "- A gap from the plan (`source: plan`) names what the review could not be shown. When the "
@@ -1356,7 +1358,8 @@ def reasoning_system(check_ids: list[str], catalogue: dict | None = None, out_of
         "OPENING DIMENSIONS\") and an observed element needs that value, the documents cannot answer it: "
         "that is a `missing` problem, citing the note and the element.\n"
         f"- At most {MAX_CANDIDATES} problems; none is a valid answer.\n"
-        'Respond with ONLY JSON: {"candidates": [{"checkId": "C01", "kind": "conflict|missing|'
+        # A real id of THIS run: with a fixed "C01" here, Sonnet 5.6 numbered its problems C01..C05 and lost all five.
+        f'Respond with ONLY JSON: {{"candidates": [{{"checkId": "{check_ids[0]}", "kind": "conflict|missing|'
         'inconsistency|ambiguity", "disposition": "rfi|needs_evidence", "searchFor": "", "element": "...", '
         '"location": "...", "issue": "...", "whyClarificationRequired": "...", "derivation": "...", '
         '"impact": "...", "unresolvedReason": "...", "evidenceIds": ["ev3", "ev9"], '
@@ -1587,28 +1590,44 @@ def parse_observations(raw: str | None, known: set[str], checks: set[str]) -> tu
     return None if parsed is None else (parsed["observations"], parsed["dropped"])
 
 
-def parse_candidates(raw: str | None, known: set[str], checks: set[str]) -> tuple[list[dict], int] | None:
+def _question_of(evidence: list[str], observations, checks: set[str]) -> str | None:
+    """The question whose observation cites the evidence most like this problem's. Pure."""
+    cited = set(evidence)
+    shared = [(len(cited & set(o["evidenceIds"])) / len(cited | set(o["evidenceIds"])), o["checkId"])
+              for o in observations if o["checkId"] in checks and cited & set(o["evidenceIds"])]
+    return max(shared, key=lambda x: x[0])[1] if shared else None
+
+
+def parse_candidates(raw: str | None, known: set[str], checks: set[str], observations=()) -> tuple[list[dict], list[str]] | None:
+    """(problems, why each other one was dropped). A problem filed under no question of this run goes to
+    the question of the observation it rests on: the id is only a label, the evidence is the problem."""
     data = parse_json_object(raw)
     if data is None:
         return None
     items = data.get("candidates", [])
     if not isinstance(items, list):
         return None
-    out, dropped = [], 0
+    out, dropped = [], []
     for item in items[: MAX_CANDIDATES * 2]:
         if not isinstance(item, dict):
-            dropped += 1
+            dropped.append("not an object")
             continue
         evidence = _ids(item.get("evidenceIds"), known)
         issue = _text(item.get("issue"), 600)
-        if item.get("checkId") not in checks or item.get("kind") not in KINDS or not evidence or not issue:
-            dropped += 1
+        check_id = item.get("checkId")
+        if not isinstance(check_id, str) or check_id not in checks:
+            check_id = _question_of(evidence, observations, checks)
+        why = ("no issue written" if not issue else "no evidence from the observations" if not evidence
+               else "no known kind of problem" if item.get("kind") not in KINDS
+               else "no question of this review" if not check_id else None)
+        if why:
+            dropped.append(f"{why} ({_clip(issue, 160)})" if issue else why)
             continue
         disposition = _choice(item.get("disposition"), DISPOSITIONS, "rfi")
         search_for = _text(item.get("searchFor"), 160)
         out.append(
             {
-                "checkId": item["checkId"],
+                "checkId": check_id,
                 "kind": item["kind"],
                 "disposition": disposition if (disposition == "rfi" or search_for) else "rfi",
                 "searchFor": search_for,
@@ -5465,7 +5484,7 @@ def _finish(p, discover) -> dict:
             "reasoning", reasoning_system(asked, catalogue, scope.get("outOfScope")),
             already + checked + f"<evidence_index>\n{index}\n</evidence_index>\n\n<observations>\n{json.dumps(observations, ensure_ascii=False)}\n</observations>"
             + (f"\n\n<gaps>\n{json.dumps(gaps, ensure_ascii=False)}\n</gaps>" if gaps else "") + drawn_text_block(scope),
-            lambda raw: parse_candidates(raw, {e for o in observations for e in o["evidenceIds"]}, set(asked)),
+            lambda raw: parse_candidates(raw, {e for o in observations for e in o["evidenceIds"]}, set(asked), observations),
             run=run, usage=usage,
         )
         # 4a. Values the code compares: the inventory's rows, source by source.
@@ -5485,7 +5504,7 @@ def _finish(p, discover) -> dict:
                          f"values ({'; '.join(c['issue'] for c in by_values[:3])[:400]}), sent to verification.")
         _set(run_id, reasoningOutput=json.dumps(candidates))
         if dropped:
-            notes.append(f"Reasoning: {dropped} proposed issue(s) dropped for citing evidence outside the observations or no issue at all.")
+            notes.append(f"Reasoning: {len(dropped)} proposed issue(s) dropped: {'; '.join(dropped)}.")
 
         # 4b. Needs-evidence: search the project for what would settle it.
         searches = 0

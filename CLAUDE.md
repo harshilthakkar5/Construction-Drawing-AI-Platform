@@ -3106,6 +3106,7 @@ discovery by `maxInputTokens` into at most `maxBatches` calls (the rest is writt
 `coverage.omissions` and the run ends `partial`), then reasoning (text only, with a
 `needs_evidence` disposition that triggers a bounded project search logged in
 `coverage.searchLog`) and verification (only cited + searched evidence). The code's rules follow:
+a problem filed under no question of the run goes to the question of the observation it rests on (`_question_of`: Sonnet 5.6 copied the prompt's example id and numbered its problems C01..C05, and all five were dropped; the example is now one of the run's own ids, and a dropped problem is named in the notes with why),
 an evidence id the server did not issue is dropped, description-only or aid-only support is
 rejected, an evidence id the model wrote into prose is shown as its SHEET (`readable`: subject, question,
 why-flagged, set-asides, notes — lowercase `ev12` only, so a drawing's tag EV1 stays), a conflict needs two pages, and a question may not contain an identifier or ANY digit
