@@ -166,16 +166,16 @@ def _pale(colour) -> bool:
 
 def _segs(page) -> list[tuple]:
     """(x0, y0, x1, y1, pale) display."""
-    m = page.rotation_matrix
+    a, b, c, d, e, f = page.rotation_matrix  # by hand: a Point per line end took seconds on a dense sheet
     out = []
-    for d in page.get_cdrawings():
-        pale = _pale(d.get("color") or d.get("fill"))
-        for it in d["items"]:
+    for path in page.get_cdrawings():
+        pale = _pale(path.get("color") or path.get("fill"))
+        for it in path["items"]:
             if it[0] == "l":
-                p, q = fitz.Point(it[1]) * m, fitz.Point(it[2]) * m
-                out.append((p.x, p.y, q.x, q.y, pale))
+                (x0, y0), (x1, y1) = it[1], it[2]
+                out.append((x0 * a + y0 * c + e, x0 * b + y0 * d + f, x1 * a + y1 * c + e, x1 * b + y1 * d + f, pale))
             elif it[0] == "re":
-                r = fitz.Rect(it[1]) * m
+                r = fitz.Rect(it[1]) * page.rotation_matrix
                 out += [(r.x0, r.y0, r.x1, r.y0, pale), (r.x0, r.y1, r.x1, r.y1, pale),
                         (r.x0, r.y0, r.x0, r.y1, pale), (r.x1, r.y0, r.x1, r.y1, pale)]
     return out

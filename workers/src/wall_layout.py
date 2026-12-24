@@ -149,7 +149,7 @@ def missing(sheet: dict, arch: Lines) -> tuple[list[tuple[Wall, Wall]], tuple[fl
 
 def _lines(page) -> Lines:
     """The page's dark, unbroken straight lines along the sheet, in display space."""
-    m = page.rotation_matrix
+    a, b, c, d_, e, f = page.rotation_matrix
     out: Lines = ([], [])
     for d in page.get_cdrawings():
         colour = d.get("color")
@@ -164,12 +164,12 @@ def _lines(page) -> Lines:
                 sides = [(r.tl, r.tr), (r.bl, r.br), (r.tl, r.bl), (r.tr, r.br)]
             else:
                 continue
-            for p, q in sides:
-                p, q = fitz.Point(p) * m, fitz.Point(q) * m
-                if abs(p.y - q.y) < 0.3 and abs(p.x - q.x) > 2:
-                    out[0].append((p.y, min(p.x, q.x), max(p.x, q.x), weight))
-                elif abs(p.x - q.x) < 0.3 and abs(p.y - q.y) > 2:
-                    out[1].append((p.x, min(p.y, q.y), max(p.y, q.y), weight))
+            for (px, py), (qx, qy) in sides:
+                x0, y0, x1, y1 = px * a + py * c + e, px * b + py * d_ + f, qx * a + qy * c + e, qx * b + qy * d_ + f
+                if abs(y0 - y1) < 0.3 and abs(x0 - x1) > 2:
+                    out[0].append((y0, min(x0, x1), max(x0, x1), weight))
+                elif abs(x0 - x1) < 0.3 and abs(y0 - y1) > 2:
+                    out[1].append((x0, min(y0, y1), max(y0, y1), weight))
     return out
 
 

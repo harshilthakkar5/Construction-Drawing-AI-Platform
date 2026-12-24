@@ -869,7 +869,7 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
                    "wall_without_section", "wall_material_conflict",
-                   "slab_opening_conflict", "wall_layout_conflict")
+                   "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -894,6 +894,7 @@ CODE_CHECK_WORDS = {
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
+    "wall_thickness_conflict": "a wall the plan draws one thickness and the section cut through it dimensions another",
     "wall_layout_conflict": "a wall with an opening the structural plan draws where the architectural plan draws none",
     "slab_opening_conflict": "a slab opening the architectural plan dimensions that the structural plan of that floor leaves out or draws another size",
     "wall_material_conflict": "a CMU-wall section cut through walls the plan draws like the walls a concrete-wall section cuts",
@@ -1077,6 +1078,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import wall_materials
     import slab_openings
     import wall_layout
+    import section_thickness
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
@@ -1086,13 +1088,14 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("deferred_at_grid", deferred_at_grid), ("footing_size_conflict", footing_sizes),
                                ("wall_without_section", section_cuts),
                                ("wall_material_conflict", wall_materials), ("slab_opening_conflict", slab_openings),
-                               ("wall_layout_conflict", wall_layout)):
+                               ("wall_layout_conflict", wall_layout),
+                               ("wall_thickness_conflict", section_thickness)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
-                                                           wall_materials, slab_openings, wall_layout) else {}
+                                                           wall_materials, slab_openings, wall_layout, section_thickness) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
                 findings += found

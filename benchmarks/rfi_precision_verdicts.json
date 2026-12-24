@@ -753,6 +753,20 @@
    "subject": "Wall near grid 8/E on S100 not on the architectural plan",
    "verdict": "real",
    "why": "S100 (and S200) draw a CMU wall with a 6'-1\" opening across LOCKERS 103; A101 draws one open room there. Bidder Q51; the architectural layout governs"
+  },
+  {
+   "set": "9502",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 2/S800: 8\" in the section, about 12\" on S200",
+   "verdict": "real",
+   "why": "2/S800 dimensions the stoop wall 8\"; both stoops S200 cuts it through are drawn 12\" thick at 1/8\" = 1'-0\". Bidder Q32; answer: 8\""
+  },
+  {
+   "set": "9502",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 4/S802: 2'-0\" in the section, about 20\" on S200",
+   "verdict": "real",
+   "why": "4/S802 dimensions the gym foundation wall 2'-0\"; S200 draws it 20\" at all four cuts and prints 1'-8\" on those walls"
   }
  ]
 }

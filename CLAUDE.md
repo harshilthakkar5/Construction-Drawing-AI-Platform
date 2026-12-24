@@ -2874,6 +2874,12 @@ false one is a question someone has to answer:
     pilaster and a foundation wall runs on under doors, so neither counts. Sheets are lined up by their WALLS (Parks numbers its grids one
     step apart): walls of one length and thickness vote, 3x the next shift, and 60% of structure's wall length must land. Any architectural
     plan that draws the wall silences it. Medium. Fires once over the six bid sets. Linked to C02, CE-04-08, CE-07-03/06/11; `every=`.
+  * `wall_thickness_conflict` (`workers/src/section_thickness.py`, PDF) — a structural plan draws a wall one thickness and the section cut
+    through it dimensions another (≥ 3"). Madison 9502 bidder Q32: 2/S800's stoop wall is 8", S200 draws both stoops 12"; and 4/S802's gym
+    wall is 2'-0" on a plan drawing and printing 1'-8". The section's length must sit on a level dimension line whose ticks measure it true
+    at the printed scale and whose ends run on as wall faces; the plan is measured along the symbol's own cut line, unbroken lines only,
+    any run of neighbours (a ledge) counting. SIM is skipped. Medium. Those two are its only findings over the six bid sets. Linked to C02,
+    CE-04-08, CE-07-03/06/11; `every=` (the section's sheet).
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
