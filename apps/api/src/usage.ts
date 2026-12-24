@@ -120,6 +120,9 @@ const RATES: Record<string, { input: number; output: number }> = {
   // re-check it after that date. Usage is recorded under the models/ name.
   "models/gemini-4-argon": { input: 2.0, output: 10.0 },
   "gemini-4-argon": { input: 2.0, output: 10.0 },
+  // Listed at $3/$15 (Dec 2026, third-party price lists; Google's page not checked).
+  "models/gemini-4-neon": { input: 3.0, output: 15.0 },
+  "gemini-4-neon": { input: 3.0, output: 15.0 },
   // Newer Gemini models you run go here. Until a real rate is added, they are
   // priced by the family fallback below — close enough to keep the dialog
   // honest, not close enough to bill from.
