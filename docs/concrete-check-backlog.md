@@ -44,3 +44,4 @@ box is relX, relY, relW, relH. Read with `OCR_ENGINE=off` or the free local engi
 | 9782-ops | `9782_Exhibit D - Structural (S) Series Sheets- Ops Building.pdf`, `9782_Exhibit E - Architectural, Interiors and Equipment.pdf` | .93 .955 .069 .04 |
 | 9782-parks | `9782_Exhibit J - Parks Building - All Sheets (See Exhibit B for Civil).pdf` | .93 .955 .069 .04 |
 | 9361-garage | `9361 Exhibit-A Drawings Volume 1 dated 10_2_2023.pdf` | .905 .88 .09 .11 |
+- **All ten closed (24 Dec 2026).** A free rescan of the six sets (no AI calls, OCR off) added 13 findings and removed none. Precision 87% to 89% (56 real of our trade, 15 real of another trade, 9 false, 3 unclear); bidder questions found 15 to 19 of 27.
