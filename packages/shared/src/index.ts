@@ -1381,6 +1381,8 @@ export const RFI_CHECK_LABELS = {
   slab_opening_conflict: "Slab opening missing or another size on the structural plan",
   // workers/src/section_thickness.py
   wall_thickness_conflict: "Wall drawn one thickness on the plan and dimensioned another in its section",
+  // workers/src/footing_piles.py
+  footing_without_piles: "Loaded column footing drawn with no pile, where the others have them",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3181,10 +3183,10 @@ export function libraryCatalogueIds(
  */
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
-  F01: ["schedule_plan_loop"],
+  F01: ["schedule_plan_loop", "footing_without_piles"],
   F02: ["schedule_plan_loop", "footing_size_conflict", "wall_without_section", "wall_material_conflict"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
-    "pier_off_grid", "pier_above_grade_beam"],
+    "pier_off_grid", "pier_above_grade_beam", "footing_without_piles"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
   C02: ["wall_layout_conflict", "wall_thickness_conflict"],
   B01: ["schedule_plan_loop"],
@@ -3222,6 +3224,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "slab_opening_conflict",
   "wall_layout_conflict",
   "wall_thickness_conflict",
+  "footing_without_piles",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

@@ -259,6 +259,7 @@ RFI_CHECK_LABELS = {
     "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
     "slab_opening_conflict": "Slab opening missing or another size on the structural plan",
     "wall_thickness_conflict": "Wall drawn one thickness on the plan and dimensioned another in its section",
+    "footing_without_piles": "Loaded column footing drawn with no pile, where the others have them",
     "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
@@ -884,6 +885,7 @@ RFI_QUESTION_CODE_CHECKS = {
     ],
     "F01": [
         "schedule_plan_loop",
+        "footing_without_piles",
     ],
     "F02": [
         "schedule_plan_loop",
@@ -899,6 +901,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "tag_missing_length",
         "pier_off_grid",
         "pier_above_grade_beam",
+        "footing_without_piles",
     ],
     "C01": [
         "column_mismatch",
@@ -1012,6 +1015,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "slab_opening_conflict",
     "wall_layout_conflict",
     "wall_thickness_conflict",
+    "footing_without_piles",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

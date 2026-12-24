@@ -2880,6 +2880,11 @@ false one is a question someone has to answer:
     at the printed scale and whose ends run on as wall faces; the plan is measured along the symbol's own cut line, unbroken lines only,
     any run of neighbours (a ledge) counting. SIM is skipped. Medium. Those two are its only findings over the six bid sets. Linked to C02,
     CE-04-08, CE-07-03/06/11; `every=` (the section's sheet).
+  * `footing_without_piles` (`workers/src/footing_piles.py`, PDF) — a column footing with a printed load (KIPS, not KLF) and no pile
+    dot in it, on a plan where ≥ 80% of ≥ 5 loaded footings have one. Madison 8027 bidder Q6: S002's footing at 10/A. A footing is a
+    dashed outline with four corners round a grid crossing; a load belongs to the nearest one, which leaves stoops out. Read only when the
+    sheet's stored text prints a load and PILE/PIER. Medium. Its only finding over the six bid sets, and the only sheet it can read there.
+    Linked to F01, F04 and the elements CE-03-01..05, CE-04-01.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

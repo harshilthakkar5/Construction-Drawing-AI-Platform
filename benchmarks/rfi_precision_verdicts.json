@@ -767,6 +767,13 @@
    "subject": "Wall at 4/S802: 2'-0\" in the section, about 20\" on S200",
    "verdict": "real",
    "why": "4/S802 dimensions the gym foundation wall 2'-0\"; S200 draws it 20\" at all four cuts and prints 1'-8\" on those walls"
+  },
+  {
+   "set": "8027",
+   "check": "footing_without_piles",
+   "subject": "No piles shown at the 10/A column footing on S002",
+   "verdict": "real",
+   "why": "S002 prints 30/15/10 KIPS at 10/A and draws no pile in its widened footing; the other loaded footings have them. Bidder Q6, addendum 2"
   }
  ]
 }

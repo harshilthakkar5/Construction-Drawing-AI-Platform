@@ -285,6 +285,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -303,6 +306,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -321,6 +327,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -338,6 +347,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -356,6 +368,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -390,6 +405,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
