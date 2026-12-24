@@ -1263,6 +1263,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import section_cuts
         import wall_materials
         import slab_openings
+        import wall_layout
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1281,6 +1282,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("wall_without_section", section_cuts, "foundation walls with no section cut through them"),
             ("wall_material_conflict", wall_materials, "CMU and concrete wall sections cut through walls drawn alike"),
             ("slab_opening_conflict", slab_openings, "slab openings the structural plan leaves out or sizes differently"),
+            ("wall_layout_conflict", wall_layout, "walls the structural plan draws that the architectural plan does not"),
         ):
             if check_type not in ran:
                 continue

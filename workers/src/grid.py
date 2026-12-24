@@ -342,6 +342,17 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
             return (t[0], t[1])
         return None
 
+    # The lines ending near a point, in drawing order: a dense sheet has tens of
+    # thousands, and reading them all for every bend took minutes (9782 S101A).
+    ends: dict[tuple[int, int], list[int]] = {}
+    for i, t in enumerate(segments):
+        for x, y in {(t[0], t[1]), (t[2], t[3])}:
+            ends.setdefault((int(x // LEADER_JOIN_PT), int(y // LEADER_JOIN_PT)), []).append(i)
+
+    def touching(here):
+        i, j = int(here[0] // LEADER_JOIN_PT), int(here[1] // LEADER_JOIN_PT)
+        return [segments[k] for k in sorted({k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in ends.get((i + a, j + b), ())})]
+
     def carries_on(stub, start, end) -> bool:
         """The stub's own line runs on straight past its end (dashes included):
         it is the grid line itself, met by a dimension line (Ops S-sheet "BL"
@@ -373,7 +384,7 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
                 # than the bubble: a grid line's own solid run ends where a
                 # dimension line crosses it, and that crossing is not a leader.
                 short = dist(end) - radius <= bubble.width
-                diagonals = [(t, joined(end, t)) for t in segments if t is not stub]
+                diagonals = [(t, joined(end, t)) for t in touching(end) if t is not stub]
                 for diag, bend in diagonals:
                     if bend is None:
                         continue
@@ -381,7 +392,7 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
                            and not carries_on(stub, start, end))
                     if (vertical(diag) or horizontal(diag)) and not jog:
                         continue
-                    for last in segments:
+                    for last in touching(bend):
                         if last is stub or last is diag:
                             continue
                         tip = joined(bend, last)

@@ -258,6 +258,7 @@ RFI_CHECK_LABELS = {
     "wall_without_section": "Foundation wall with no section cut through it",
     "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
     "slab_opening_conflict": "Slab opening missing or another size on the structural plan",
+    "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "pilaster_width": "Pilaster drawn a different width from its detail",
@@ -906,6 +907,9 @@ RFI_QUESTION_CODE_CHECKS = {
         "detail_location",
         "deferred_at_grid",
     ],
+    "C02": [
+        "wall_layout_conflict",
+    ],
     "B01": [
         "schedule_plan_loop",
     ],
@@ -1004,6 +1008,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "wall_without_section",
     "wall_material_conflict",
     "slab_opening_conflict",
+    "wall_layout_conflict",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

@@ -2868,6 +2868,12 @@ false one is a question someone has to answer:
     review. Fires twice over the six bid sets, both on 9361 and real: the shaft beside stair 05, absent from S1002-B ..
     S1006-B, and an opening at 7/D drawn 4'-0" against a dimensioned 3'-5 1/2". Floors are read from the title-block text
     only, so a set whose box holds just the sheet number is silent.
+  * `wall_layout_conflict` (`workers/src/wall_layout.py`, PDF) — a wall the structural plan draws that the architect's plan does not:
+    two capped lengths of one wall facing each other across a 2.5-12 ft doorway, each running back into a wall both draw, where the
+    architect has no wall-weight line. Madison 9782 Parks bidder Q51: S100 draws one across LOCKERS 103, A101 none. One length alone is a
+    pilaster and a foundation wall runs on under doors, so neither counts. Sheets are lined up by their WALLS (Parks numbers its grids one
+    step apart): walls of one length and thickness vote, 3x the next shift, and 60% of structure's wall length must land. Any architectural
+    plan that draws the wall silences it. Medium. Fires once over the six bid sets. Linked to C02, CE-04-08, CE-07-03/06/11; `every=`.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

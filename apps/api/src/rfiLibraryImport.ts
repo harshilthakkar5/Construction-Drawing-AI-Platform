@@ -67,14 +67,14 @@ export const LINKS: Record<string, Link> = {
   "CE-04-07": { catalogue: ["B01", "B02", "B03"] },
   // On the element, not a question: these are about the wall itself, and its default ticks are the
   // universal questions only. Warner Park bidder Q26, Q27, Q35, Q36, Q38.
-  "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict"] },
+  "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict"] },
   "CE-04-09": { catalogue: ["C02"] },
   "CE-04-10": { catalogue: ["C01"] },
   "CE-06-02": { catalogue: ["FL03"] },
   "CE-07-02": { catalogue: ["C01"] },
   // A masonry wall mark (MW-2) with no schedule row, 9361 garage bidder Q27: on the element, since the
   // questions these two start with ask about elevations and connections.
-  "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark"] },
+  "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict"] },
   "CE-08-04": { catalogue: ["B01", "B02", "B03"] },
   "CE-08-05": { catalogue: ["B01", "B02", "B03"] },
   "CE-12-04": { catalogue: ["O01"] },
@@ -104,7 +104,7 @@ export const LINKS: Record<string, Link> = {
   "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element", "unsized_column"] },
   "CE-07-01-Q02": { codeChecks: ["column_mismatch"] },
   "CE-07-01-Q03": { catalogue: ["C03"], codeChecks: ["column_mismatch"] },
-  "CE-07-03": { catalogue: ["C02"] },
+  "CE-07-03": { catalogue: ["C02"], codeChecks: ["wall_layout_conflict"] },
   "CE-07-05": { catalogue: ["O01"] },
   "CE-08-01": { catalogue: ["FL02"] },
   "CE-08-03-Q01": { codeChecks: ["unscheduled_mark"] },
@@ -132,7 +132,7 @@ export const LINKS: Record<string, Link> = {
   "CE-06-07": { catalogue: ["FL02", "FL03"] },
   "CE-06-09": { catalogue: ["FL01", "FL03"] },
   "CE-07-10": { catalogue: ["C02", "O01"] },
-  "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark"] },
+  "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict"] },
   "CE-09-01": { catalogue: ["G02", "FL02"] },
   "CE-09-02": { catalogue: ["FL02"] },
   "CE-09-03": { catalogue: ["FL03"] },

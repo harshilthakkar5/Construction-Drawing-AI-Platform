@@ -426,7 +426,7 @@ describe("resolveLibraryChoice (what a By element review is asked)", () => {
   });
 
   it("runs an element's own code checks whichever questions are ticked", () => {
-    const wall = ["wall_without_section", "wall_material_conflict", "footing_size_conflict"];
+    const wall = ["wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict"];
     expect(resolveLibraryChoice(file, [], "CE-04-08", ["CE-04-08-U-02"]).element.codeChecks).toEqual(wall);
     expect(resolveLibraryChoice(file, [], "CE-03-01", ["CE-03-01-Q01"]).element).not.toHaveProperty("codeChecks");
   });

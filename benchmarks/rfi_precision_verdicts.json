@@ -746,6 +746,13 @@
    "subject": "Slab opening near grid 7/D sized differently by architect and structure",
    "verdict": "real",
    "why": "A1013-A..A1016-A dimension the upper of two openings 3'-5 1/2\", set off the wall; S1003-A..S1006-A draw it 4'-0\", up to the wall"
+  },
+  {
+   "set": "9782-parks",
+   "check": "wall_layout_conflict",
+   "subject": "Wall near grid 8/E on S100 not on the architectural plan",
+   "verdict": "real",
+   "why": "S100 (and S200) draw a CMU wall with a 6'-1\" opening across LOCKERS 103; A101 draws one open room there. Bidder Q51; the architectural layout governs"
   }
  ]
 }
