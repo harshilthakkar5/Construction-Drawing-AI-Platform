@@ -653,8 +653,8 @@
    "set": "9361-garage",
    "check": "CE-08-09-Q01",
    "subject": "Missing Grid 8 offset to east perimeter slab edge on P2 (A1012-A, A1012-B)",
-   "verdict": "unclear",
-   "why": "the east edge (expansion joint to the 12\" bridge slab) has no dimension to grid 8 on A1012-A or S1002-A, nor in 16/S4001-1; overall and floor plans not checked"
+   "verdict": "real",
+   "why": "the east edge runs on building line BL-1 at the expansion joint to the future bridge; no sheet gives its distance from grid 8: not A1012-A/B, A1002-1/A/B, S1002-1/A/B, 16/S4001-1, nor Addendum 2's reissued S1002-1"
   },
   {
    "set": "9361-garage",
@@ -667,8 +667,8 @@
    "set": "9361-garage",
    "check": "CE-08-09-Q01",
    "subject": "Missing Grid 8 offset to east perimeter slab edge on P6 (A1016-B)",
-   "verdict": "unclear",
-   "why": "same east edge as the P2 finding; not checked on the P6 structural plan"
+   "verdict": "real",
+   "why": "same edge on P6: no distance from grid 8 to the edge or BL-1 on A1016-1/A/B, A1006-1/A/B, S1006-1/A/B, nor Addendum 2's S1006-1"
   },
   {
    "set": "9361-garage",
