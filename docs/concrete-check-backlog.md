@@ -6,7 +6,7 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 | # | Check | Elements | Why | Status |
 |---|---|---|---|---|
 | 1 | Slab openings: one drawn on the architectural plan and not on the structural plan of the same level (or the reverse), or a structural opening with no size | CE-08-10, CE-07-05 | UT Law RFIs 005 and 006 | done |
-| 2 | Slab edges: the edge drawn in a different place on the architectural and structural plans | CE-08-09 | Garage slab edge questions | building |
+| 2 | Slab edges: the edge drawn in a different place on the architectural and structural plans | CE-08-09 | Garage slab edge questions | rejected |
 | 3 | Wall layout: walls drawn in different places on the architectural and structural plans | CE-07-03, CE-07-06, CE-04-08 | 9782-a2-q51 | todo |
 | 4 | Drawn size against its label: a detail labels a wall or slab 8" and draws it 12" at its own scale | CE-04-08 | 9502-a3-q32 | todo |
 | 5 | Footing with no piles or piers on a plan whose other footings have them | CE-03-05, CE-04-01 | 8027-a2-q6 | todo |
@@ -21,6 +21,7 @@ An element number above is a starting point: check it against `packages/shared/d
 ## Results
 
 - **1, done.** `slab_opening_conflict` (`workers/src/slab_openings.py`), run through O01 by CE-08-10, CE-07-05 and the other opening elements. 9361-garage 2 findings, both real: the shaft beside stair 05 dimensioned on A1012-B to A1016-B and absent from S1002-B to S1006-B; an opening at 7/D 3'-5 1/2" on A1013-A to A1016-A and 4'-0" on S1003-A to S1006-A. The other five sets: 0 (none marks slab openings with a crossed box and a length). 2.3 s on a three-sheet review, 0.2 s when the sheets are already read. Not built: a structural opening with no size (the garage sizes every one on the architect's slab edge plans, so all of them would be flagged).
+- **2, rejected.** Only the 9361 garage has slab edge plans to compare (24 of its sheets; the other five sets: none, and an architect's floor plan draws the facade, not the slab edge). Tried twice on its 14 zone pairs. (a) Any long line drawn 3" to 2 ft apart on the two plans: 223 pairs of lines, about 16 a sheet: title block rules, beam lines against wall faces, the slope ridge; the three edge ones opened on the drawings agree. (b) Each distance the architect prints from a grid line to an edge, looked up on the structural plan: 193 distances, 90 with no structural line in that place; the three groups opened on the drawings were beams, brick and stair walls beside the opening; the slab edges themselves agree on every floor (11'-6" from grid 8). No true mismatch exists here to prove a rule on. Idea left for later: P2 is the one floor whose slab edge plans (A1012-A/B) do not print the distance from grid 8 to the east edge that A1011-B and A1013-B to A1016-B print; a check for the odd floor out would find it, but must read the civil sheets first (C300 dimensions the drive edge, in text drawn as lines).
 
 ## Test sets
 
