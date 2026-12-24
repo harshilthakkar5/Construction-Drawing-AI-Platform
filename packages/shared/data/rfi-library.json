@@ -754,6 +754,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "slab_recess_not_structural"
    ]
   },
   {
@@ -837,6 +840,9 @@
    "catalogue": [
     "FL02",
     "FL03"
+   ],
+   "codeChecks": [
+    "slab_recess_not_structural"
    ]
   },
   {

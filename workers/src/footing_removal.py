@@ -37,6 +37,12 @@ DARK = 0.3
 Band = tuple[int, float, float, float, float]
 
 
+def foundation_plan(row, page) -> bool:
+    from pier_caps import is_foundation
+
+    return bool(_TITLE.search(page.get_text())) or is_foundation(row.region_text, page)
+
+
 def dashed(segs, grid=({}, {})) -> list[tuple[int, float, float, float]]:
     """(axis, at, start, end) of the dashed lines drawn as separate dashes, the
     grid's own left out. Pure."""
@@ -131,7 +137,6 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
     """footing_removal_narrow findings, one per pair of plans. The foundation
     plan must be in `pages`; the demolition and floor plans may be in `every`."""
     import plan_match
-    from pier_caps import is_foundation
     from pier_geometry import fmt_inches
     from rfi_checks import Finding, fingerprint, normalize, page_label
     from slab_openings import _evidence, _grid, _segs
@@ -152,7 +157,7 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             continue
         try:
             page = open_page(s.document_id, s.page_number)
-            if page is None or not (_TITLE.search(page.get_text()) or is_foundation(s.region_text, page)):
+            if page is None or not foundation_plan(s, page):
                 continue
             ppf = min(plan_match.page_scales(page) or [0])
             grid = _grid(page)

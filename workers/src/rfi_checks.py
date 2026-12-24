@@ -111,6 +111,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "footing_without_piles",
                # footing_removal.py: the demolition plan removes less slab than the new footing needs
                "footing_removal_narrow",
+               # slab_recess.py: a recessed slab the architect labels where the foundation plan prints nothing about the slab's level
+               "slab_recess_not_structural",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -123,7 +125,8 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "wall_without_section", "wall_material_conflict",
                    "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
                    "footing_without_piles",
-                   "footing_removal_narrow")
+                   "footing_removal_narrow",
+                   "slab_recess_not_structural")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()

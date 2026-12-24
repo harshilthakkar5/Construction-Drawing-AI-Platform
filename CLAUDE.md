@@ -2891,6 +2891,11 @@ false one is a question someone has to answer:
     across disciplines: demolition plan → the architect's floor plan by name, floor plan → structure by walls (`wall_layout.shift`). A
     footing with no removal at all is not read. Medium, one finding per pair of plans, linked to F02 and CE-04-04; `every=` in a review.
     Only Parks has both plans to scale, and it fires once there.
+  * `slab_recess_not_structural` (`workers/src/slab_recess.py`, PDF text and grids) — the first floor plan labels a recessed slab inside its
+    grid and the foundation plan, at the same place by grid name, prints no recess, step or height within 1 ft of its own slab level.
+    Silent when any structural note takes up recesses (unless the label says SEE STRUCTURAL), when the set names a basement, and for a
+    keynote list. Upper floors are not read. Medium, linked to FL03, CE-06-02, CE-06-07; `every=` in a review. Silent on all six bid
+    sets (9358 A1.1B / S1.1B agree); it fires on them with structure's T/SLAB hidden, and in its test. Precision elsewhere unmeasured.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

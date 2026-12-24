@@ -70,7 +70,7 @@ export const LINKS: Record<string, Link> = {
   "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
   "CE-04-09": { catalogue: ["C02"] },
   "CE-04-10": { catalogue: ["C01"] },
-  "CE-06-02": { catalogue: ["FL03"] },
+  "CE-06-02": { catalogue: ["FL03"], codeChecks: ["slab_recess_not_structural"] },
   "CE-07-02": { catalogue: ["C01"] },
   // A masonry wall mark (MW-2) with no schedule row, 9361 garage bidder Q27: on the element, since the
   // questions these two start with ask about elevations and connections.
@@ -129,7 +129,7 @@ export const LINKS: Record<string, Link> = {
   "CE-02-04": { catalogue: ["FL02"] },
   "CE-03-02": { catalogue: ["F04"], codeChecks: ["footing_without_piles"] },
   "CE-03-06": { catalogue: ["F04"] },
-  "CE-06-07": { catalogue: ["FL02", "FL03"] },
+  "CE-06-07": { catalogue: ["FL02", "FL03"], codeChecks: ["slab_recess_not_structural"] },
   "CE-06-09": { catalogue: ["FL01", "FL03"] },
   "CE-07-10": { catalogue: ["C02", "O01"] },
   "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
