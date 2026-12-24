@@ -1956,7 +1956,10 @@
    "attributes": "Diameter, length, projection, pattern, template",
    "triggers": "Anchor bolt pattern Struct ≠ Steel shop drawings",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark"
+   ]
   },
   {
    "id": "CE-12-02",
@@ -1973,7 +1976,10 @@
    "attributes": "Size, location, studs, elevation",
    "triggers": "Embeds needed by facade not shown on Struct",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark"
+   ]
   },
   {
    "id": "CE-12-03",

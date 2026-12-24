@@ -77,6 +77,8 @@ export const LINKS: Record<string, Link> = {
   "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
   "CE-08-04": { catalogue: ["B01", "B02", "B03"] },
   "CE-08-05": { catalogue: ["B01", "B02", "B03"] },
+  "CE-12-01": { codeChecks: ["unscheduled_mark"] },
+  "CE-12-02": { codeChecks: ["unscheduled_mark"] },
   "CE-12-04": { catalogue: ["O01"] },
   "CE-01-01-Q01": { catalogue: ["G01"], codeChecks: ["grid_mismatch"] },
   "CE-01-01-Q02": { catalogue: ["G01"], codeChecks: ["grid_spacing"] },

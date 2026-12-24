@@ -781,6 +781,13 @@
    "subject": "Slab removal on AD101 narrower than the new footings on S100",
    "verdict": "real",
    "why": "AD101 hatches 2'-8\" strips on the centre lines of three 4'-0\" (W4.0) wall footings on S100. Bidder Q50, addendum 2"
+  },
+  {
+   "set": "9782-ops",
+   "check": "schedule_blank_cell",
+   "subject": "LL4 on S002: LIVE LOAD and SNOW LOAD left blank",
+   "verdict": "real",
+   "why": "PRECAST LOAD SCHEDULE: every other row prints the load or a dash for none; LL4 prints neither"
   }
  ]
 }

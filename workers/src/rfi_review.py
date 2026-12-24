@@ -863,7 +863,7 @@ SET_CODE_CHECKS = ("missing_plan_level",)
 # (SHEET_CREDIT stands where a question id would: no question's outcome claims them). Concrete work only:
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
 # landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
-SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference")
+SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell")
 SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
@@ -872,7 +872,8 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
                    "footing_without_piles",
                    "footing_removal_narrow",
-                   "slab_recess_not_structural")
+                   "slab_recess_not_structural",
+                   "schedule_blank_cell")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -897,6 +898,7 @@ CODE_CHECK_WORDS = {
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
+    "schedule_blank_cell": "a schedule cell left blank where every other row fills that column",
     "slab_recess_not_structural": "a recessed slab labelled on the first floor plan where the foundation plan gives no recess or slab level",
     "footing_removal_narrow": "slab shown removed on the demolition plan narrower than the new footing on the same centre line",
     "footing_without_piles": "a loaded column footing drawn with no pile on a plan that puts piles in the others",
@@ -993,6 +995,8 @@ MARK_ELEMENTS = (
     # Masonry wall: block, or the bearing walls it is scheduled with; never a frost, basement or shear wall.
     ("MW", re.compile(r"masonry|\bCMU\b|\bbearing\b.*\bwalls?\b(?!\s*footings?)", re.I)),
     ("B", re.compile(r"\bbeams?\b|girder", re.I)),
+    ("EP", re.compile(r"\bembeds?\b", re.I)),
+    ("BP", re.compile(r"base plate|anchor (?:rod|bolt)", re.I)),
 )
 MARK_CHECKS = ("unmarked_element", "unscheduled_mark")
 
@@ -1088,6 +1092,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import footing_piles
     import footing_removal
     import slab_recess
+    import schedule_blanks
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
@@ -1101,7 +1106,8 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("wall_thickness_conflict", section_thickness),
                                ("footing_without_piles", footing_piles),
                                ("footing_removal_narrow", footing_removal),
-                               ("slab_recess_not_structural", slab_recess)):
+                               ("slab_recess_not_structural", slab_recess),
+                               ("schedule_blank_cell", schedule_blanks)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.

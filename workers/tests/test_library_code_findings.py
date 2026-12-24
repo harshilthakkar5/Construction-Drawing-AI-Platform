@@ -53,7 +53,7 @@ def test_sheet_checks_keep_only_in_scope_findings_on_reviewed_structural_sheets(
 
 def test_a_sheet_check_answers_no_question():
     linked = {t: [rfi_review.SHEET_CREDIT] for t in rfi_review.SHEET_CODE_CHECKS}
-    assert set(linked) <= set(rfi_review.TEXT_CODE_CHECKS)
+    assert set(linked) <= {*rfi_review.TEXT_CODE_CHECKS, *rfi_review.PDF_CODE_CHECKS}
     for t in linked:
         assert rfi_review.credited(finding(t, 5), linked, {"name": "Columns"}) == [rfi_review.SHEET_CREDIT]
     results = rfi_review.check_results(["C01"], ["C01"], {}, [], [], [], {rfi_review.SHEET_CREDIT: 1})

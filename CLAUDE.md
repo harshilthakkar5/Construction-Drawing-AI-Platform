@@ -2896,6 +2896,11 @@ false one is a question someone has to answer:
     Silent when any structural note takes up recesses (unless the label says SEE STRUCTURAL), when the set names a basement, and for a
     keynote list. Upper floors are not read. Medium, linked to FL03, CE-06-02, CE-06-07; `every=` in a review. Silent on all six bid
     sets (9358 A1.1B / S1.1B agree); it fires on them with structure's T/SLAB hidden, and in its test. Precision elsewhere unmeasured.
+  * `schedule_blank_cell` (`workers/src/schedule_blanks.py`, PDF) — one structural schedule row leaves blank a column all the other rows (≥ 4)
+    fill, a dash counting as filled. 9782 Ops S002: LL4's live and snow load. Cells come from the ruled lines crossing the row, so a merged
+    cell is never blank and a stroke fills one; two blanks make a column optional; remarks, detail, location and reinforcing columns are
+    skipped. In `SHEET_CODE_CHECKS`, so every By element review runs it. Medium. One finding over the six bid sets (10 tables read).
+    `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

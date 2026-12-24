@@ -113,6 +113,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "footing_removal_narrow",
                # slab_recess.py: a recessed slab the architect labels where the foundation plan prints nothing about the slab's level
                "slab_recess_not_structural",
+               # schedule_blanks.py: one schedule row leaves blank a column every other row fills
+               "schedule_blank_cell",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -126,7 +128,8 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
                    "footing_without_piles",
                    "footing_removal_narrow",
-                   "slab_recess_not_structural")
+                   "slab_recess_not_structural",
+                   "schedule_blank_cell")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()
@@ -1006,6 +1009,8 @@ def title_names_family(title: str, family: str) -> bool:
         # and a word, not an abbreviation: a CMU SCHEDULE is not a schedule of
         # C (column) marks.
         return words[-1][0] == family and len(words[-1]) >= 4
+    if family == "EP" and any(w.startswith("EMBED") for w in words):
+        return True  # "EMBED SCHEDULE": the PLATE of an embed plate goes unsaid (9361's EP1-1 .. EP13-1)
     initials = "".join(w[0] for w in words)
     if family in initials:
         return True

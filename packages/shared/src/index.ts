@@ -1387,6 +1387,8 @@ export const RFI_CHECK_LABELS = {
   footing_removal_narrow: "Slab removal narrower than the new footing on it",
   // workers/src/slab_recess.py
   slab_recess_not_structural: "Recessed slab the architect labels, not on the foundation plan",
+  // workers/src/schedule_blanks.py
+  schedule_blank_cell: "Schedule cell left blank where every other row fills it",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3232,6 +3234,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "footing_without_piles",
   "footing_removal_narrow",
   "slab_recess_not_structural",
+  "schedule_blank_cell",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",
