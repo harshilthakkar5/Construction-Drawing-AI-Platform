@@ -12,7 +12,7 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 | 5 | Footing with no piles or piers on a plan whose other footings have them | CE-03-05, CE-04-01 | 8027-a2-q6 | done |
 | 6 | New against demolished footing: widths or places that differ between the foundation plan and the demolition plan | CE-04-04 | 9782-a2-q50 | done |
 | 7 | Trench and floor drains: a drain on the plumbing plan that the structural or architectural slab plan does not show | CE-05-03, CE-06-06 | 9782-a5-q11 | rejected |
-| 8 | Slab on grade recess or depression: drawn by architectural (walk-in, shower, mat) with no recess on the structural slab plan | CE-06-02, CE-06-07 | 9358 questions 3 and 4 | todo |
+| 8 | Slab on grade recess or depression: drawn by architectural (walk-in, shower, mat) with no recess on the structural slab plan | CE-06-02, CE-06-07 | 9358 questions 3 and 4 | building |
 | 9 | Anchor bolts and embed plates: a mark drawn with no row in its schedule, or a schedule row with a blank size | CE-12-01, CE-12-02 | Garage embed questions | todo |
 | 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | todo |
 
