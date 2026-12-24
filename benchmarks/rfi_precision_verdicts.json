@@ -618,8 +618,8 @@
    "set": "9361-garage",
    "check": "dangling_reference",
    "subject": "Sheet A021 referenced but not in the drawing set",
-   "verdict": "unclear",
-   "why": "SEE SHEET A021 for Type-A unit notes; no A021 or A0021 in the set or its index, but it may be the A0020-1 accessibility sheet written wrong"
+   "verdict": "false",
+   "why": "SEE SHEET A021 for Type-A unit notes; no A021 or A0021 in the set or its index: judged a typo for the A0020-1 accessibility sheet (dismissed as wrong item)"
   },
   {
    "set": "9361-garage",
