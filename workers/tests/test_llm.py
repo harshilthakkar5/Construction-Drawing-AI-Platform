@@ -1325,10 +1325,13 @@ class TestClaudeThinkingOff:
     Falling back to omitting the field would mean adaptive thinking at high
     effort, so the transport must send the right shape up front."""
 
-    @pytest.mark.parametrize("model", ["claude-sonnet-5-5", "claude-sonnet-6"])
-    def test_sonnet_5_5_and_later_turn_thinking_off_between_tools(self, model):
-        assert llm._claude_off(model) == {"type": "between_tools"}
-        assert llm._claude_stage_thinking(model, "off") == ({"type": "between_tools"}, None, 0)
+    def test_sonnet_5_5_turns_thinking_off_between_tools(self):
+        assert llm._claude_off("claude-sonnet-5-5") == {"type": "between_tools"}
+        assert llm._claude_stage_thinking("claude-sonnet-5-5", "off") == ({"type": "between_tools"}, None, 0)
+
+    @pytest.mark.parametrize("model", ["claude-sonnet-5-6", "claude-sonnet-6"])
+    def test_sonnet_5_6_and_later_cannot_stop_thinking_so_off_is_the_lowest_effort(self, model):
+        assert llm._claude_stage_thinking(model, "off") == ({"type": "adaptive"}, {"effort": "low"}, 1024)
 
     @pytest.mark.parametrize(
         "model", ["claude-sonnet-5", "claude-sonnet-4-6", "claude-sonnet-4-20250514", "claude-opus-5", "claude-haiku-4-5"]

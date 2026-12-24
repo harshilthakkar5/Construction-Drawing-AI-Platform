@@ -99,6 +99,7 @@ const RATES: Record<string, { input: number; output: number }> = {
   // claude-sonnet-5 was $3/$15 here, which is Sonnet 4.6's price. Sonnet 5
   // costs $2/$10, so every chat answer, summary and drawing description this
   // dashboard had ever priced was overstated by half.
+  "claude-sonnet-5-6": { input: 2, output: 10 },
   "claude-sonnet-5-5": { input: 2, output: 10 },
   "claude-sonnet-5": { input: 2, output: 10 },
   "claude-opus-5": { input: 5, output: 25 },
@@ -228,7 +229,7 @@ export function rateFor(model: string): { input: number; output: number } {
 export function cacheReadShare(model: string): number {
   const name = model.toLowerCase();
   if (/(fable|mythos)-5-[12]\b/.test(name)) return 0.025;
-  if (/(sonnet|opus)-5-5\b/.test(name)) return 0.05;
+  if (/(sonnet|opus)-5-[56]\b/.test(name)) return 0.05;
   return 0.1;
 }
 
