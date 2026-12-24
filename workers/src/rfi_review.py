@@ -859,6 +859,12 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
 # side of the gap, and "is there a plan for every level" cannot be answered by
 # the one to four sheets a review picked.
 SET_CODE_CHECKS = ("missing_plan_level",)
+# Checks about a reviewed SHEET rather than any one question, so every "By element" review runs them
+# (SHEET_CREDIT stands where a question id would: no question's outcome claims them). Concrete work only:
+# over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
+# landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
+SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used")
+SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
@@ -1017,7 +1023,8 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     """The code checks a review's questions link to, on the review's sheets
     only. Text checks read the whole project (a mark's schedule is usually on
     another sheet) and keep only findings standing on a reviewed page — except
-    SET_CODE_CHECKS, whose findings are about the set as a whole."""
+    SET_CODE_CHECKS, whose findings are about the set as a whole. The
+    SHEET_CODE_CHECKS must also touch a structural sheet and be in scope."""
     wanted = check_types & set(TEXT_CODE_CHECKS + PDF_CODE_CHECKS)
     if not wanted:
         return [], []
@@ -1029,7 +1036,11 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     if text:
         t = time.monotonic()
         found, more = rfi_checks.run_all(pages, chunks, None, only=text)
-        findings += [f for f in found if f.check_type in SET_CODE_CHECKS or on_mine(f)]
+        structural = {(p.document_id, p.page_number) for p in pages if p.discipline == "structural"}
+        concrete = lambda f: (any((e.get("documentId"), e.get("pageNumber")) in structural for e in f.evidence)
+                              and not out_of_scope_topic({"element": f.subject}, scope.get("outOfScope")))
+        findings += [f for f in found if f.check_type in SET_CODE_CHECKS
+                     or (on_mine(f) and (f.check_type not in SHEET_CODE_CHECKS or concrete(f)))]
         notes += more
         log.info("rfi review: code checks %s took %.1fs", ", ".join(sorted(text)), time.monotonic() - t)
     reviewed = [p for p in pages if (p.document_id, p.page_number) in mine]
@@ -5142,6 +5153,8 @@ def _prepare(run: dict):
     asked = check_ids + list(library)
     catalogue = {**CHECKS, **library}
     linked = code_checks_for(asked, library)
+    if library:
+        linked.update({t: [SHEET_CREDIT] for t in SHEET_CODE_CHECKS})
     notes: list[str] = []
     steps = _Steps(run_id)
     planned = run.get("coverage") or {}

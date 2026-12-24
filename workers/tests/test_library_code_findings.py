@@ -29,3 +29,32 @@ def test_a_missing_level_is_kept_whatever_sheets_the_review_read(monkeypatch):
     assert sorted(f.fingerprint for f in found) == [
         "dangling_reference:5", "missing_plan_level:5", "missing_plan_level:9",
     ]
+
+
+def test_sheet_checks_keep_only_in_scope_findings_on_reviewed_structural_sheets(monkeypatch):
+    def page(number, discipline):
+        return rfi_checks.Page(f"p{number}", "d", number, number, None, discipline=discipline)
+
+    def tbd(number, subject):
+        f = finding("open_item_note", number)
+        return Finding(f.check_type, subject, f.confidence, subject, "q", f.evidence)
+
+    monkeypatch.setattr(rfi_scan, "load", lambda project_id: (
+        [page(5, "structural"), page(6, "electrical"), page(9, "structural")], []))
+    monkeypatch.setattr(rfi_scan, "pinpoint_evidence", lambda *a: None)
+    monkeypatch.setattr(rfi_checks, "run_all", lambda pages, chunks, _, only: (
+        [tbd(5, "WHEEL LOAD = TBD"), tbd(5, '#5 DOWELS AT xx" o/c'), tbd(6, "PANEL TBD"), tbd(9, "NOT REVIEWED TBD")], []))
+    pages = [{"documentId": "d", "pageNumber": n} for n in (5, 6)]
+    found = lambda out: [f.subject for f in rfi_review.library_code_findings(
+        "p", {"pages": pages, "outOfScope": out}, {"open_item_note"}, None)[0]]
+    assert found(["rebar"]) == ["WHEEL LOAD = TBD"]
+    assert found([]) == ["WHEEL LOAD = TBD", '#5 DOWELS AT xx" o/c']
+
+
+def test_a_sheet_check_answers_no_question():
+    linked = {t: [rfi_review.SHEET_CREDIT] for t in rfi_review.SHEET_CODE_CHECKS}
+    assert set(linked) <= set(rfi_review.TEXT_CODE_CHECKS)
+    for t in linked:
+        assert rfi_review.credited(finding(t, 5), linked, {"name": "Columns"}) == [rfi_review.SHEET_CREDIT]
+    results = rfi_review.check_results(["C01"], ["C01"], {}, [], [], [], {rfi_review.SHEET_CREDIT: 1})
+    assert results["C01"]["outcome"] != "candidate_found"

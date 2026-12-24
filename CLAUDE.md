@@ -3530,7 +3530,12 @@ catalogue ones, then runs the code checks the asked questions link to on the rev
 (`library_code_findings`: text checks project-wide kept only on reviewed pages, `element_marks` /
 `column_schedule` on the pages) and credits each finding to every question it answers
 (`code_checks_for`). Catalogue questions get their `RFI_QUESTION_CODE_CHECKS` the same way, so a
-targeted review of S2.30-B with F04 now runs the type-mark check. AI-only library answers cap at
+targeted review of S2.30-B with F04 now runs the type-mark check. Three more
+(`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`) are about a SHEET, not a question, so every
+By element review runs them (credited to `SHEET_CREDIT`, never to a question's outcome) and keeps a finding only when it
+touches a structural sheet and is not about an out-of-scope topic (9361's `#5 DOWELS AT xx"` is rebar). Until Dec 2026 only
+the hidden project scan ran them. Over the six bid sets that is 8 findings, all judged real; `undefined_tag` and
+`door_not_on_plan` (architectural), `tag_value_conflict` and `illegible_schedule` stay scan-only. AI-only library answers cap at
 medium; a project's own question saves as checkType `custom`. Phase 5: chat → review. SHARED_RULES
 asks for one final `RFI: …` line when the cited chunks show a problem; `takeRfiSuggestion` takes it
 off the displayed answer into `messages.content.rfiSuggestion`, and `POST /rfis/generated/from-chat`
