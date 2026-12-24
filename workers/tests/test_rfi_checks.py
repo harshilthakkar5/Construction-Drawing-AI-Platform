@@ -1234,11 +1234,13 @@ def test_a_sheet_of_another_numbered_package_is_low():
 def test_an_old_sheet_number_is_a_missing_sheet():
     """9361's details say "PER 15/S410" in a set numbered S4000-1: an old number, not a mark."""
     sheets = ("S0001", "S0010", "S1000-1", "S1001-1", "S4000-1", "S4001-1")
-    pages = [page(f"p{i}", sh) for i, sh in enumerate(sheets, 1)]
+    pages = [page(f"p{i}", sh, region=f"SHEET NO. {sh}") for i, sh in enumerate(sheets, 1)]
     idx = index(sheets=sheets)
     def found(text):
         return [(f.facts["missingSheet"], f.confidence) for f in dangling_references(pages, [chunk("c1", "p3", text), idx])[0]]
     assert found("PROVIDE EMBED PER 15/S410.") == [("S410", "medium")]
+    # "S400" is not hidden by the title block's "S4000-1".
+    assert found("SEE S400 FOR EMBEDS.") == [("S400", "medium")]
     # The same sheet written with a zero dropped is that sheet; a run of sheets is not one sheet.
     assert found("REFER TO LOADING PLANS ON SHEET S010.") == []
     assert found("REFER TO S400x-1 SERIES FOR SCHEDULES.") == []

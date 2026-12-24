@@ -538,7 +538,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         if sig:
             marks_by_prefix.setdefault(sig[0], set()).update(c for c in ".-" if c in p.sheet_number)
     index_pages = index_page_ids(chunks)
-    title_block_text = " ".join(normalize(p.region_text or "") for p in pages)
+    # Per word, so a reference must stand alone: "S400" is not in "S4000-1".
+    title_block_text = " ".join(normalize(w) for p in pages for w in (p.region_text or "").split())
     unread = sum(1 for p in pages if not p.sheet_number)
     # A set numbering its package after the sheet (9361's "A1007-A-1", phase 1):
     # "SEE SHEET A0010-2" points into phase 2, another package's set.
@@ -619,7 +620,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
                 off_pattern.add(ref)
             # The sheet may be in the set with its number misread by the
             # classifier; its title block text would still carry it.
-            if ref in title_block_text:
+            if re.search(rf"(?<![A-Z0-9]){ref}(?!\d)", title_block_text):
                 continue
             # One mention as a sheet of an older dated set speaks for every mention.
             if _DATED_SET.search(_line_at(chunk.text, start, end).upper()):

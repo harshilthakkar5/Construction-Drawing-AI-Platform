@@ -620,6 +620,13 @@
    "subject": "Sheet A021 referenced but not in the drawing set",
    "verdict": "unclear",
    "why": "SEE SHEET A021 for Type-A unit notes; no A021 or A0021 in the set or its index, but it may be the A0020-1 accessibility sheet written wrong"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S400 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number: REFER TO TYPICAL DETAILS ON S400 AND S401 FOR TYPICAL EMBEDS NOT SCHEDULED; neither is in the set or its index (S4000-1 is a different sheet)"
   }
  ]
 }
