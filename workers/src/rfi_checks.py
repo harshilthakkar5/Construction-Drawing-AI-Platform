@@ -146,7 +146,7 @@ MAX_FINDINGS_PER_CHECK = 100
 # A schedule needs at least this many marks of a family before a mark missing
 # from it means anything: one row is as likely a note as a schedule.
 MIN_SCHEDULE_MARKS = 2
-_MARK_COLUMN = re.compile(r"(?m)^\s*MARK\s*$")
+_MARK_COLUMN = re.compile(r"(?m)^\s*(?:[A-Z]+ ){0,3}MARK\s*$")  # "MARK", or "RETAINING WALL MARK" (9361 S3002-1)
 # Below this many sheet numbers read, the set's numbering FORMAT is unknown and
 # every reference would look dangling.
 MIN_KNOWN_SHEETS = 2

@@ -996,6 +996,7 @@ MARK_ELEMENTS = (
     # Masonry wall: block, or the bearing walls it is scheduled with; never a frost, basement or shear wall.
     ("MW", re.compile(r"masonry|\bCMU\b|\bbearing\b.*\bwalls?\b(?!\s*footings?)", re.I)),
     ("B", re.compile(r"\bbeams?\b|girder", re.I)),
+    ("RW", re.compile(r"(?<!water-)\bretaining\b", re.I)),
     ("EP", re.compile(r"\bembeds?\b", re.I)),
     ("BP", re.compile(r"base plate|anchor (?:rod|bolt)", re.I)),
 )

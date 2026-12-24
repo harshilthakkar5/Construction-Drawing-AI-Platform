@@ -68,8 +68,9 @@ export const LINKS: Record<string, Link> = {
   // On the element, not a question: these are about the wall itself, and its default ticks are the
   // universal questions only. Warner Park bidder Q26, Q27, Q35, Q36, Q38.
   "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
-  "CE-04-09": { catalogue: ["C02"] },
+  "CE-04-09": { catalogue: ["C02"], codeChecks: ["wall_without_section", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
   "CE-04-10": { catalogue: ["C01"] },
+  "CE-04-12": { codeChecks: ["unscheduled_mark", "footing_size_conflict", "wall_thickness_conflict"] },
   "CE-06-02": { catalogue: ["FL03"], codeChecks: ["slab_recess_not_structural"] },
   "CE-07-02": { catalogue: ["C01"] },
   // A masonry wall mark (MW-2) with no schedule row, 9361 garage bidder Q27: on the element, since the
@@ -151,7 +152,7 @@ export const LINKS: Record<string, Link> = {
   "CE-10-04": { catalogue: ["FL02", "FL04"] },
   "CE-10-05": { catalogue: ["FL04"] },
   "CE-10-06": { catalogue: ["FL02"] },
-  "CE-10-07": { catalogue: ["F02"] },
+  "CE-10-07": { catalogue: ["F02"], codeChecks: ["unscheduled_mark", "footing_size_conflict", "wall_thickness_conflict"] },
   "CE-10-08": { catalogue: ["FL03"] },
   "CE-10-09": { catalogue: ["FL02"] },
   "CE-10-10": { catalogue: ["F01"] },

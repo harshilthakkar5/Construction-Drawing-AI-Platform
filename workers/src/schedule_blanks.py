@@ -24,6 +24,7 @@ SAME_PT = 1.5
 MAX_ROW_PT = 90.0
 MAX_GAP_ROWS = 3.0              # an empty spacer row may part one table's marks
 HEAD_PT = 70.0
+LABEL_PT = 300.0                # a field name beside its row may be long
 
 Cell = tuple[float, float, float, float]
 
@@ -65,6 +66,17 @@ def lone_blanks(rows: list[tuple[str, list[bool]]]) -> list[tuple[int, int]]:
     return out
 
 
+def lone_fields(rows: list[tuple[str, list[bool]]]) -> list[tuple[int, int]]:
+    """(row, column) of each mark's one blank field, where no other mark leaves
+    that field blank. Pure."""
+    out = []
+    for i, (_, filled) in enumerate(rows):
+        blank = [k for k in range(1, len(filled)) if not filled[k]]
+        if len(blank) == 1 and len(filled) >= MIN_ROWS + 1 and all(f[blank[0]] for j, (_, f) in enumerate(rows) if j != i):
+            out.append((i, blank[0]))
+    return out
+
+
 def _merged(lines) -> list[tuple[float, float, float]]:
     """Pieces of one straight line joined: [(at, start, end)], sorted. Pure."""
     groups: list[list] = []  # pieces of one line sit up to half a point apart
@@ -86,7 +98,7 @@ def _merged(lines) -> list[tuple[float, float, float]]:
     return out
 
 
-def on_page(words, segs) -> list[dict]:
+def on_page(words, segs, by_mark: bool = False) -> list[dict]:
     """The lone blank cells of every table of marks: {mark, header, cell, title}.
     `words`: [(x, y, text)] centres in display space. Pure."""
     vertical = _merged((x0, y0, y1) for x0, y0, x1, y1, *_ in segs if abs(x0 - x1) < 0.3 and abs(y0 - y1) > 3)
@@ -113,23 +125,44 @@ def on_page(words, segs) -> list[dict]:
             else:
                 runs.append([r])
         for run in runs:
-            if len(run) < MIN_ROWS or len({r[1] for r in run}) < len(run):
+            if (len(run) < MIN_ROWS and not by_mark) or len({r[1] for r in run}) < len(run):
                 continue
 
             def filled(c):
                 return any(c[0] < a < c[2] and c[1] < b < c[3] for a, b, _ in words) or any(
                     c[0] + 2 < a < c[2] - 2 and c[1] + 2 < b < c[3] - 2 for a, b in strokes)
 
-            top = run[0][2]
-            for i, k in lone_blanks([(t, [filled(c) for c in cells]) for _, t, cells in run]):
-                c = top[k]
-                lines = [h[0] for h in horizontal if c[1] - HEAD_PT <= h[0] < c[1] - 3 and h[1] <= c[0] + 1 and h[2] >= c[2] - 1]
-                roof = lines[-1] if lines else c[1] - HEAD_PT  # the heading's own cell
-                header = " ".join(t for _, _, t in sorted((round(b), a, t) for a, b, t in words
-                                                          if c[0] < a < c[2] and roof < b < c[1]))
+            top, reach = run[0][2], LABEL_PT if by_mark else HEAD_PT
+
+            def heading(c):
+                """What the cell before the first row says of column c."""
+                lines = [h[0] for h in horizontal if c[1] - reach <= h[0] < c[1] - 3 and h[1] <= c[0] + 1 and h[2] >= c[2] - 1]
+                roof = lines[-1] if lines else c[1] - reach
+                return " ".join(t for _, _, t in sorted(((round(b), a, t) if not by_mark else (round(a), b, t))
+                                                        for a, b, t in words if c[0] < a < c[2] and roof < b < c[1]))
+
+            if by_mark and "MARK" not in heading(top[0]).upper():
+                continue  # an ordinary table on its side
+            table = [(t, [filled(c) for c in cells]) for _, t, cells in run]
+            for i, k in lone_fields(table) if by_mark else lone_blanks(table):
+                header = heading(top[k])
                 if header and not _SKIP.search(header):
                     out.append({"mark": run[i][1], "header": header, "cell": run[i][2][k], "row": run[i][2],
-                                "others": len(run) - 1})
+                                "others": f"its {len(top) - 2} other sizes are given" if by_mark
+                                else f"all {len(run) - 1} other rows fill it in"})
+    return out
+
+
+def across(words, segs) -> list[dict]:
+    """The same for a schedule with its marks along the top and one field a line
+    (9361 S3002-1, RETAINING WALL SCHEDULE): the one field a mark leaves blank
+    while it fills MIN_ROWS - 1 others. Read on its side, so a mark's cells are
+    a row; one mark is enough, since its own other fields are the comparison."""
+    out = []
+    for b in on_page([(y, x, t) for x, y, t in words], [(y0, x0, y1, x1) for x0, y0, x1, y1, *_ in segs], by_mark=True):
+        for key in ("cell", "row"):
+            b[key] = [(c[1], c[0], c[3], c[2]) for c in b[key]] if key == "row" else tuple(b[key][i] for i in (1, 0, 3, 2))
+        out.append(b)
     return out
 
 
@@ -157,9 +190,10 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
                 for w in page.get_text("words"):
                     a = m.a * (w[0] + w[2]) / 2 + m.c * (w[1] + w[3]) / 2 + m.e
                     words.append((a, m.b * (w[0] + w[2]) / 2 + m.d * (w[1] + w[3]) / 2 + m.f, w[4]))
-                return on_page(words, _segs(page))
+                segs = _segs(page)
+                return on_page(words, segs) + across(words, segs)
 
-            blanks = page_memo.memo("schedule_blanks@1", page, compute)
+            blanks = page_memo.memo("schedule_blanks@2", page, compute)
         except Exception as exc:  # one unreadable drawing is a note, never a failed scan
             notes.append(f"Schedules on {page_label(row)}: could not read the drawing ({type(exc).__name__})")
             continue
@@ -174,8 +208,8 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
                 fingerprint=fingerprint(CHECK, normalize(row.sheet_number or str(row.page_number)), normalize(mark)),
                 confidence="medium",
                 subject=f"{mark} on {page_label(row)}: {heads} left blank"[:120],
-                question=(f"The schedule on {page_label(row)} leaves {heads} blank for {mark}, while all {cells[0]['others']} "
-                          f"other rows fill it in. What is the value for {mark}?"),
+                question=(f"The schedule on {page_label(row)} leaves {heads} blank for {mark}, while "
+                          f"{cells[0]['others']}. What is the value for {mark}?"),
                 evidence=[_evidence(row, page, box, 1.0, f"{mark}: {heads} blank", "finding")],
                 facts={"mark": mark, "sheet": page_label(row), "columns": heads},
             ))

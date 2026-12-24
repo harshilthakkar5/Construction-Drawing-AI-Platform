@@ -2906,6 +2906,10 @@ false one is a question someone has to answer:
     silent), or a flight that does not add up (A3.5 "16 RISERS @ 7\" = 9'-7\""; allows 1/8" a riser). Pan and precast stairs are the
     supplier's; a discipline with a sheet under 400 characters of text is never called silent. Medium. Both 9358 findings are real, none
     on the other five sets. CE-09-01 and CE-09-02 run it.
+  * Retaining walls (CE-04-12, CE-10-07) and basement walls (CE-04-09) run the wall checks by default; `schedule_blank_cell` also reads a
+    schedule with its marks along the top (`across`, gated on a "… MARK" label: 9361 S3002-1), and `_MARK_COLUMN` accepts up to three words
+    before MARK. All silent on the six bid sets. Do not compare T/W minus T/FTG with a "max retained height": RW-1 has 7'-0" of wall and
+    about 3'-0" of fill.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

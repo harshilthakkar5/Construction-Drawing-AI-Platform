@@ -66,3 +66,55 @@ def test_an_embed_schedule_is_the_schedule_of_ep_marks():
                            evidence=[], facts={"mark": "EP12"})
     assert rfi_review.mark_is_element(f, {"name": "Embed plates & weld plates"})
     assert not rfi_review.mark_is_element(f, {"name": "Pile embedment & cutoff"})
+
+
+FIELDS = ["RETAINING WALL MARK", "MAX RETAINED HEIGHT", "FOOTING THICKNESS", "HEEL WIDTH", "TOE WIDTH", "STEM THICKNESS",
+          "STEM REINFORCING"]
+
+
+def _on_its_side(*marks, label=FIELDS[0], blank=()):
+    """9361 S3002-1's retaining wall schedule: a field a line, a mark a column,
+    and one spare column. blank: {(field, mark)}."""
+    page = fitz.open().new_page(width=700, height=500)
+    page.insert_text((200, 85), "RETAINING WALL SCHEDULE", fontsize=10)
+    xs = [100, 240] + [240 + 60 * (i + 1) for i in range(len(marks) + 1)]
+    for i, field in enumerate([label, *FIELDS[1:]]):
+        y = TOP + ROW * i
+        page.insert_text((108, y + 16), field, fontsize=7)
+        for k, mark in enumerate(marks):
+            if (field, mark) not in blank:
+                page.insert_text((xs[k + 1] + 8, y + 16), mark if i == 0 else "18\"", fontsize=7)
+    for i in range(len(FIELDS) + 1):
+        page.draw_line((xs[0], TOP + ROW * i), (xs[-1], TOP + ROW * i), width=0.5)
+    for x in xs:
+        page.draw_line((x, TOP), (x, TOP + ROW * len(FIELDS)), width=0.5)
+    rows = [Page("p", "d", 1, 1, "S302", "", "structural", sheet_kind="section")]
+    return sb.findings(rows, [Chunk("c", "p", "RETAINING WALL SCHEDULE", None)], lambda d, n: page)[0]
+
+
+def test_a_retaining_wall_schedule_is_read_with_its_marks_along_the_top():
+    (f,) = _on_its_side("RW-1", blank={("HEEL WIDTH", "RW-1")})
+    assert f.facts == {"mark": "RW-1", "sheet": "S302", "columns": "HEEL WIDTH"}
+    box = f.evidence[0]["bbox"]
+    assert box["x"] < 270 < box["x"] + box["width"] and box["y"] < TOP + ROW * 3.5 < box["y"] + box["height"]
+    (f,) = _on_its_side("RW-1", "RW-2", blank={("TOE WIDTH", "RW-2")})
+    assert f.facts["mark"] == "RW-2"
+
+
+def test_a_full_an_unused_and_an_ordinary_table_on_its_side_say_nothing():
+    assert _on_its_side("RW-1") == []  # its spare column is not a mark
+    assert _on_its_side("RW-1", blank={("STEM REINFORCING", "RW-1")}) == []
+    both = {("HEEL WIDTH", "RW-1"), ("HEEL WIDTH", "RW-2")}
+    assert _on_its_side("RW-1", "RW-2", blank=both) == []  # a field neither wall needs
+    assert _on_its_side("RW-1", label="WALL", blank={("HEEL WIDTH", "RW-1")}) == []
+
+
+def test_a_retaining_wall_mark_belongs_to_the_retaining_walls():
+    f = rfi_checks.Finding(check_type="unscheduled_mark", fingerprint="x", confidence="high", subject="", question="",
+                           evidence=[], facts={"mark": "RW-2"})
+    assert rfi_review.mark_is_element(f, {"name": "Retaining walls (building)"})
+    assert not rfi_review.mark_is_element(f, {"name": "Water-retaining structures / tanks"})
+    pages = [Page(i, "d", n, n, s, "", "structural") for n, (i, s) in enumerate([("a", "S302"), ("b", "S100")], 1)]
+    chunks = [Chunk("1", "a", "RETAINING WALL SCHEDULE\nRETAINING WALL MARK\nRW-1\nHEEL WIDTH\n3'-6\"", None, ["RW1"]),
+              Chunk("2", "b", "RW-1 [83'-0\"]\nRW-2 [84'-0\"]", None, ["RW1", "RW2"])]
+    assert [f.facts["mark"] for f in rfi_checks.unscheduled_marks(pages, chunks)[0]] == ["RW-2"]

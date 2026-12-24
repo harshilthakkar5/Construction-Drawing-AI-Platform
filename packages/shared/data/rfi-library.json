@@ -561,6 +561,12 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "wall_without_section",
+    "footing_size_conflict",
+    "wall_layout_conflict",
+    "wall_thickness_conflict"
    ]
   },
   {
@@ -610,7 +616,12 @@
    "attributes": "Height, stem/heel/toe dims, rebar, drainage, keyways",
    "triggers": "Wall height not given along length; drainage behind wall missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "footing_size_conflict",
+    "wall_thickness_conflict"
+   ]
   },
   {
    "id": "CE-04-13",
@@ -1659,6 +1670,11 @@
    "active": true,
    "catalogue": [
     "F02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark",
+    "footing_size_conflict",
+    "wall_thickness_conflict"
    ]
   },
   {
