@@ -1,0 +1,33 @@
+# Concrete check backlog
+
+Worked through in order by the `concrete-check-builder` agent (`.claude/agents/concrete-check-builder.md`).
+Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item when its status changes.
+
+| # | Check | Elements | Why | Status |
+|---|---|---|---|---|
+| 1 | Slab openings: one drawn on the architectural plan and not on the structural plan of the same level (or the reverse), or a structural opening with no size | CE-08-10, CE-07-05 | UT Law RFIs 005 and 006 | todo |
+| 2 | Slab edges: the edge drawn in a different place on the architectural and structural plans | CE-08-09 | Garage slab edge questions | todo |
+| 3 | Wall layout: walls drawn in different places on the architectural and structural plans | CE-07-03, CE-07-06, CE-04-08 | 9782-a2-q51 | todo |
+| 4 | Drawn size against its label: a detail labels a wall or slab 8" and draws it 12" at its own scale | CE-04-08 | 9502-a3-q32 | todo |
+| 5 | Footing with no piles or piers on a plan whose other footings have them | CE-03-05, CE-04-01 | 8027-a2-q6 | todo |
+| 6 | New against demolished footing: widths or places that differ between the foundation plan and the demolition plan | CE-04-04 | 9782-a2-q50 | todo |
+| 7 | Trench and floor drains: a drain on the plumbing plan that the structural or architectural slab plan does not show | CE-05-03, CE-06-06 | 9782-a5-q11 | todo |
+| 8 | Slab on grade recess or depression: drawn by architectural (walk-in, shower, mat) with no recess on the structural slab plan | CE-06-02, CE-06-07 | 9358 questions 3 and 4 | todo |
+| 9 | Anchor bolts and embed plates: a mark drawn with no row in its schedule, or a schedule row with a blank size | CE-12-01, CE-12-02 | Garage embed questions | todo |
+| 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | todo |
+
+An element number above is a starting point: check it against `packages/shared/data/rfi-library.json`.
+
+## Test sets
+
+City of Madison public bid drawings, `https://www.cityofmadison.com/business/pw/contracts/documents/<file>`. Title-block
+box is relX, relY, relW, relH. Read with `OCR_ENGINE=off` or the free local engine, never `google`.
+
+| Set | Files | Box |
+|---|---|---|
+| 8027 | `8027 Bid Document Drawing Set.pdf` | .935 .935 .064 .06 |
+| 9358 | `9358 Exhibit-A Bartillon Shelter Drawings 3-1-2024 updated.pdf` | .875 .895 .1 .06 |
+| 9502 | `9502 Exhibit A - Volume 1 Drawings.pdf`, `9502 Exhibit B - Volume 2 Drawings.pdf` | .885 .885 .1 .06 |
+| 9782-ops | `9782_Exhibit D - Structural (S) Series Sheets- Ops Building.pdf`, `9782_Exhibit E - Architectural, Interiors and Equipment.pdf` | .93 .955 .069 .04 |
+| 9782-parks | `9782_Exhibit J - Parks Building - All Sheets (See Exhibit B for Civil).pdf` | .93 .955 .069 .04 |
+| 9361-garage | `9361 Exhibit-A Drawings Volume 1 dated 10_2_2023.pdf` | .905 .88 .09 .11 |
