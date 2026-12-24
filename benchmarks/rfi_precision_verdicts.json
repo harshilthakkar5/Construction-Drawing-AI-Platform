@@ -788,6 +788,20 @@
    "subject": "LL4 on S002: LIVE LOAD and SNOW LOAD left blank",
    "verdict": "real",
    "why": "PRECAST LOAD SCHEDULE: every other row prints the load or a dash for none; LL4 prints neither"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Concrete steps on page 7 have no detail in the set",
+   "verdict": "real",
+   "why": "AS1.2 stair section C: CAST IN PLACE CONCRETE STEPS - SEE CIVIL; no civil or structural sheet draws or names them"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Stair risers on A3.5 do not add up to the height given",
+   "verdict": "real",
+   "why": "Stair C: section 4 puts the landing at 9'-7\", section 3 at 9'-4\", both 16 risers at 7\""
   }
  ]
 }

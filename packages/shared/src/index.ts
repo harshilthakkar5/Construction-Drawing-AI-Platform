@@ -1365,6 +1365,7 @@ export const RFI_CHECK_LABELS = {
   deferral_loop: "Two drawings each refer to the other for one value",
   // workers/src/pit_depths.py: a sump or elevator pit given one depth by plumbing, another by structural.
   pit_depth_conflict: "Pit given two different depths",
+  stair_gap: "Concrete steps with no detail, or risers that do not add up",
   // workers/src/sog_thickness.py: an architectural section's slab on grade thickness no structural drawing gives.
   slab_thickness_conflict: "Slab on grade thickness differs from structural",
   // workers/src/two_values.py: one concrete element (strength, pad, insulation) given two values on two sheets.
@@ -3222,6 +3223,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "door_not_on_plan",
   "deferral_loop",
   "pit_depth_conflict",
+  "stair_gap",
   "slab_thickness_conflict",
   "element_value_conflict",
   "level_elevation_conflict",

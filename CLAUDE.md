@@ -2901,6 +2901,11 @@ false one is a question someone has to answer:
     cell is never blank and a stroke fills one; two blanks make a column optional; remarks, detail, location and reinforcing columns are
     skipped. In `SHEET_CODE_CHECKS`, so every By element review runs it. Medium. One finding over the six bid sets (10 tables read).
     `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
+  * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
+    STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both
+    silent), or a flight that does not add up (A3.5 "16 RISERS @ 7\" = 9'-7\""; allows 1/8" a riser). Pan and precast stairs are the
+    supplier's; a discipline with a sheet under 400 characters of text is never called silent. Medium. Both 9358 findings are real, none
+    on the other five sets. CE-09-01 and CE-09-02 run it.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets

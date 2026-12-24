@@ -135,8 +135,9 @@ export const LINKS: Record<string, Link> = {
   "CE-06-09": { catalogue: ["FL01", "FL03"] },
   "CE-07-10": { catalogue: ["C02", "O01"] },
   "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
-  "CE-09-01": { catalogue: ["G02", "FL02"] },
-  "CE-09-02": { catalogue: ["FL02"] },
+  // stairs.py: concrete steps no sheet details, a flight whose risers do not add up.
+  "CE-09-01": { catalogue: ["G02", "FL02"], codeChecks: ["stair_gap"] },
+  "CE-09-02": { catalogue: ["FL02"], codeChecks: ["stair_gap"] },
   "CE-09-03": { catalogue: ["FL03"] },
   "CE-09-04": { catalogue: ["FL03"] },
   "CE-09-05": { catalogue: ["FL03"] },

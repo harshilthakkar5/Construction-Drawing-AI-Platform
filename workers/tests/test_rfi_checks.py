@@ -662,6 +662,8 @@ def test_run_all_runs_every_check():
     pages.append(dataclasses_replace(page("p11", "P-600"), discipline="plumbing"))
     chunks.append(chunk("sp1", "p9", "24\"x24\"x2'-6\" DEEP SUMP PIT"))
     chunks.append(chunk("sp2", "p11", "PROVIDE WITH 36\" DEEP, 24\" DIAMETER SUMP BASIN"))
+    # A flight of 16 risers at 7", which is 9'-4", dimensioned 9'-7".
+    chunks.append(chunk("st", "p10", "16 RISERS @ 7\" = 9' - 7\""))
     # A 6" slab on grade on an architectural section where structural gives only 4".
     chunks.append(chunk("sg1", "p10", "6\" CONCRETE SLAB ON GRADE"))
     chunks.append(chunk("sg2", "p9", "4\" CONCRETE SLAB ON GRADE"))

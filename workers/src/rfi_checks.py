@@ -81,6 +81,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "deferral_loop",
                # pit_depths.py: one sump / elevator pit given two depths by two disciplines
                "pit_depth_conflict",
+               # stairs.py: concrete steps no sheet details, or a flight whose risers do not add up
+               "stair_gap",
                # sog_thickness.py: a slab-on-grade thickness architectural prints and structural never does
                "slab_thickness_conflict",
                # two_values.py: one concrete element's strength, pad or insulation given two values
@@ -1846,6 +1848,12 @@ def run_all(
         import deferral_loops
 
         found, said = deferral_loops.deferral_loops(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("stair_gap"):
+        import stairs
+
+        found, said = stairs.stair_gaps(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("pit_depth_conflict"):

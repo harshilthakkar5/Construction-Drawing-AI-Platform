@@ -1372,6 +1372,9 @@
    "catalogue": [
     "G02",
     "FL02"
+   ],
+   "codeChecks": [
+    "stair_gap"
    ]
   },
   {
@@ -1389,6 +1392,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "stair_gap"
    ]
   },
   {

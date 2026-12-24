@@ -852,7 +852,7 @@ _TRUST_RULES = (
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
-                    "pit_depth_conflict", "slab_thickness_conflict", "element_value_conflict",
+                    "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
                     "level_elevation_conflict")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
@@ -884,6 +884,7 @@ CODE_CHECK_WORDS = {
     "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
     "door_not_on_plan": "a door in the door schedule that no floor plan tags",
     "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
+    "stair_gap": "concrete steps no sheet details, or stair risers that do not add up to the height given",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
     "element_value_conflict": "one concrete element's strength, pad thickness, insulation or slab-on-deck thickness given two values",
