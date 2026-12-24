@@ -14,7 +14,7 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 | 7 | Trench and floor drains: a drain on the plumbing plan that the structural or architectural slab plan does not show | CE-05-03, CE-06-06 | 9782-a5-q11 | rejected |
 | 8 | Slab on grade recess or depression: drawn by architectural (walk-in, shower, mat) with no recess on the structural slab plan | CE-06-02, CE-06-07 | 9358 questions 3 and 4 | done |
 | 9 | Anchor bolts and embed plates: a mark drawn with no row in its schedule, or a schedule row with a blank size | CE-12-01, CE-12-02 | Garage embed questions | done |
-| 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | todo |
+| 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | building |
 
 An element number above is a starting point: check it against `packages/shared/data/rfi-library.json`.
 
