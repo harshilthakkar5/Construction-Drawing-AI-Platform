@@ -99,7 +99,7 @@ export const LINKS: Record<string, Link> = {
   "CE-06-01": { catalogue: ["FL02"] },
   "CE-06-06": { catalogue: ["FL04"] },
   "CE-07-01": { catalogue: ["C01"] },
-  "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unsized_column"] },
+  "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element", "unsized_column"] },
   "CE-07-01-Q02": { codeChecks: ["column_mismatch"] },
   "CE-07-01-Q03": { catalogue: ["C03"], codeChecks: ["column_mismatch"] },
   "CE-07-03": { catalogue: ["C02"] },

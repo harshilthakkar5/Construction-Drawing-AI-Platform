@@ -25,7 +25,7 @@ def test_a_missing_level_is_kept_whatever_sheets_the_review_read(monkeypatch):
     monkeypatch.setattr(rfi_checks, "run_all", lambda pages, chunks, _, only: (
         [finding(t, 9) for t in sorted(only)] + [finding(t, 5) for t in sorted(only)], []))
     scope = {"pages": [{"documentId": "d", "pageNumber": 5}]}
-    found, _ = rfi_review.library_code_findings("p", scope, {"missing_plan_level", "dangling_reference"}, None)
+    found, _ = rfi_review.library_code_findings("p", scope, {"missing_plan_level", "dangling_reference"}, None, {"dangling_reference"})
     assert sorted(f.fingerprint for f in found) == [
         "dangling_reference:5", "missing_plan_level:5", "missing_plan_level:9",
     ]
@@ -72,5 +72,28 @@ def test_an_elements_own_checks_run_whichever_questions_are_ticked():
     linked = rfi_review.linked_checks(["Q1"], rfi_review.library_checks(scope), scope)
     assert linked["footing_size_conflict"] == ["Q1"]
     assert linked["wall_without_section"] == linked["open_item_note"] == [rfi_review.SHEET_CREDIT]
+    # Every review looks for missing sheets; ticking U-07 keeps the finding under U-07.
+    assert linked["dangling_reference"] == [rfi_review.SHEET_CREDIT]
+    u07 = {"library": {"element": {"name": "Walls"}, "questions": [{"id": "U7", "text": "?", "codeChecks": ["dangling_reference"]}]}}
+    assert rfi_review.linked_checks(["U7"], rfi_review.library_checks(u07), u07)["dangling_reference"] == ["U7"]
     # A review planned before elements had checks, and one that is not by element.
     assert "wall_without_section" not in rfi_review.linked_checks(["C01"], {}, {})
+
+
+def test_a_missing_sheet_is_kept_off_structural_sheets_only_when_its_question_is_ticked(monkeypatch):
+    page = lambda n, d: rfi_checks.Page(f"p{n}", "d", n, n, None, discipline=d)
+    monkeypatch.setattr(rfi_scan, "load", lambda project_id: ([page(5, "structural"), page(6, "electrical")], []))
+    monkeypatch.setattr(rfi_scan, "pinpoint_evidence", lambda *a: None)
+    monkeypatch.setattr(rfi_checks, "run_all", lambda pages, chunks, _, only: (
+        [finding("dangling_reference", 5), finding("dangling_reference", 6)], []))
+    scope = {"pages": [{"documentId": "d", "pageNumber": n} for n in (5, 6)]}
+    kept = lambda asked: [f.fingerprint for f in rfi_review.library_code_findings("p", scope, {"dangling_reference"}, None, asked)[0]]
+    assert kept(()) == ["dangling_reference:5"]
+    assert kept({"dangling_reference"}) == ["dangling_reference:5", "dangling_reference:6"]
+
+
+def test_an_unmarked_column_answers_the_columns_question():
+    import json
+    lib = json.loads((Path(__file__).resolve().parents[2] / "packages/shared/data/rfi-library.json").read_text())
+    q = next(q for q in lib["questions"] if q["id"] == "CE-07-01-Q01")
+    assert "unmarked_element" in q["codeChecks"] and q["tier"] == "primary"
