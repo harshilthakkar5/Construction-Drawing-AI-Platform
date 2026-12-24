@@ -634,6 +634,76 @@
    "subject": "Sheet S401 referenced but not in the drawing set",
    "verdict": "real",
    "why": "same embed note as S400: REFER TO TYPICAL DETAILS ON S400 AND S401; neither is in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-14-Q04",
+   "subject": "7th Floor Grids 3-4, E-G: Depressed Slab vs. Pool Opening Conflict",
+   "verdict": "unclear",
+   "why": "S1007-1 draws a depressed slab (T/ SLAB = 163'-0\") where A1007-1 labels POOL OPENING FOR PHASE 2; a recess for a future pool may be what the architect means, so it may not be a conflict"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-14-Q04",
+   "subject": "Electrical Vault Roof Slab Thickness, Elevation, and Curb Width Missing",
+   "verdict": "real",
+   "why": "sections 3, 4 and 6/S3010-1 send roof slab, T/SLAB and curb wall to plan; both vault plans on S3010-1 print none of them"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid 8 offset to east perimeter slab edge on P2 (A1012-A, A1012-B)",
+   "verdict": "unclear",
+   "why": "the east edge (expansion joint to the 12\" bridge slab) has no dimension to grid 8 on A1012-A or S1002-A, nor in 16/S4001-1; overall and floor plans not checked"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid A offset to north perimeter slab edge on P2 (A1012-A)",
+   "verdict": "false",
+   "why": "the north edge is one straight line from grid 1 to 4, dimensioned 11 1/4\" from grid A just past grid 4; at 7-8 it is located from grid B (9'-2 1/4\")"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid 8 offset to east perimeter slab edge on P6 (A1016-B)",
+   "verdict": "unclear",
+   "why": "same east edge as the P2 finding; not checked on the P6 structural plan"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q03",
+   "subject": "S3002-1 Details 6 & 7: Missing slab edge, T/ SLAB, and T/ LEDGE values",
+   "verdict": "false",
+   "why": "the plans give them: S1000-A/B tag T/W and T/L (T/L= 97'-4\"), the framing general notes list T/SLAB per level, and the slab edge plans locate edges"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Missing Detail 15/S410 for Elevator Divider Beam Embed",
+   "verdict": "real",
+   "why": "same old sheet number as the S410 code finding: no S410 in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Embed Plate EP9-1 Missing Anchor Length Placeholder",
+   "verdict": "real",
+   "why": "the S4001-1 embed schedule prints EP9-1 as (4) #5 A706 HOOKED BAR x XX\", a placeholder never filled"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Embed Schedule Note 3 References Missing Sheets S400 and S401",
+   "verdict": "real",
+   "why": "same as the S400/S401 code findings: neither sheet is in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q04",
+   "subject": "Missing bearing elevations for Detail 6/S4030-1 and Lintel L1",
+   "verdict": "false",
+   "why": "a structural lintel schedule deferring opening locations and heights to the architect is normal practice, and beam bearing follows the framing plans; nothing shows those sheets lack them"
   }
  ]
 }
