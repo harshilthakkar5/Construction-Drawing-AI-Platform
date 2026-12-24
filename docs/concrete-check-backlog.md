@@ -7,7 +7,7 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 |---|---|---|---|---|
 | 1 | Slab openings: one drawn on the architectural plan and not on the structural plan of the same level (or the reverse), or a structural opening with no size | CE-08-10, CE-07-05 | UT Law RFIs 005 and 006 | done |
 | 2 | Slab edges: the edge drawn in a different place on the architectural and structural plans | CE-08-09 | Garage slab edge questions | rejected |
-| 3 | Wall layout: walls drawn in different places on the architectural and structural plans | CE-07-03, CE-07-06, CE-04-08 | 9782-a2-q51 | todo |
+| 3 | Wall layout: walls drawn in different places on the architectural and structural plans | CE-07-03, CE-07-06, CE-04-08 | 9782-a2-q51 | building |
 | 4 | Drawn size against its label: a detail labels a wall or slab 8" and draws it 12" at its own scale | CE-04-08 | 9502-a3-q32 | todo |
 | 5 | Footing with no piles or piers on a plan whose other footings have them | CE-03-05, CE-04-01 | 8027-a2-q6 | todo |
 | 6 | New against demolished footing: widths or places that differ between the foundation plan and the demolition plan | CE-04-04 | 9782-a2-q50 | todo |
