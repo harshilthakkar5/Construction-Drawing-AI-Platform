@@ -495,6 +495,18 @@ describe("estimateReview", () => {
     expect(est.imageParts).toBe(visual.reduce((n, p) => n + 1 + p.crops.length, 0) + pairs);
   });
 
+  it("gives a Gemini thinking LEVEL its uncapped headroom on the high end", () => {
+    // Gemini 4 Neon at medium wrote ~41k output tokens on a review priced for ~11k.
+    const scope = rankScope(input());
+    const out = (row: { outputTokens: number }) => row.outputTokens;
+    const claude = estimateReview(scope, settings({ thinkingEffort: "medium" }), out);
+    const level = estimateReview(scope, settings({ provider: "gemini", model: "models/gemini-4-neon", thinkingEffort: "medium" }), out);
+    const budget = estimateReview(scope, settings({ provider: "gemini", model: "gemini-2.5-pro", thinkingEffort: "medium" }), out);
+    expect(level.costHighUsd! - claude.costHighUsd!).toBe((16384 - 4096) * claude.modelCalls);
+    expect(budget.costHighUsd).toBe(claude.costHighUsd);
+    expect(level.costLowUsd).toBe(claude.costLowUsd);
+  });
+
   it("prices batch mode at half, and says it is slower", () => {
     const cost = (row: { inputTokens: number; outputTokens: number }) => row.inputTokens / 1e6 + row.outputTokens / 1e5;
     const direct = estimateReview(rankScope(input()), settings(), cost);

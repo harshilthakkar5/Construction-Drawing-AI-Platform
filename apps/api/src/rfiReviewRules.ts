@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { geminiTakesLevel } from "./llm.js";
 import { jobAlive, type QueueJob } from "./queueJobs.js";
 import {
   RFI_REVIEW_CHECKS,
@@ -834,6 +835,17 @@ const OUTPUT = { discovery: 4000, reasoning: 2000, verification: 2000 } as const
 /** The output headroom the worker adds per call for an effort setting (the
  * same numbers workers/src/llm.py spends) — the top of the thinking range. */
 const EFFORT_HEADROOM: Record<RfiReviewThinking, number> = { low: 1024, medium: 4096, high: 8192 };
+/** A Gemini 3+ thinking LEVEL has no cap, so its headroom is what the model
+ * actually spends — mirrors the worker's `_GEMINI_LEVEL_HEADROOM`. Measured:
+ * Gemini 4 Neon at `medium` wrote up to 16,765 output tokens a call. */
+const GEMINI_LEVEL_HEADROOM: Record<RfiReviewThinking, number> = { low: 8192, medium: 16384, high: 32768 };
+
+function thinkingHeadroom(settings: Pick<EstimateSettings, "provider" | "model" | "thinkingEffort" | "maxThinkingTokens">): number {
+  if (settings.maxThinkingTokens != null) return settings.maxThinkingTokens;
+  return settings.provider === "gemini" && geminiTakesLevel(settings.model)
+    ? GEMINI_LEVEL_HEADROOM[settings.thinkingEffort]
+    : EFFORT_HEADROOM[settings.thinkingEffort];
+}
 
 export type CostOf = (row: { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }) => number;
 
@@ -880,7 +892,7 @@ export function estimateReview(scope: ReviewScope, settings: EstimateSettings, c
   const inputTokens = discovery + reasoning + verification;
   const calls = batches + 2;
   const outputTokens = discoveryOut * batches + OUTPUT.reasoning + OUTPUT.verification;
-  const thinkingPerCall = settings.maxThinkingTokens ?? EFFORT_HEADROOM[settings.thinkingEffort];
+  const thinkingPerCall = thinkingHeadroom(settings);
   const cost = (input: number, output: number) =>
     costOf({ model: settings.model, inputTokens: input, outputTokens: output, cacheReadTokens: 0, cacheWriteTokens: 0 }) * (settings.useBatch ? 0.5 : 1);
   const assumptions = [
@@ -929,7 +941,7 @@ export function estimateSharedReading(
     return { costLowUsd: separateLow, costHighUsd: separateHigh, separateLowUsd: separateLow, separateHighUsd: separateHigh };
   }
   const caps = RFI_REVIEW_DEPTHS[settings.depth];
-  const thinkingPerCall = settings.maxThinkingTokens ?? EFFORT_HEADROOM[settings.thinkingEffort];
+  const thinkingPerCall = thinkingHeadroom(settings);
   const reading = (chunkTokens: number, imageParts: number, checkCount: number, maxBatches: number) => {
     const evidence = chunkTokens + imageParts * IMAGE_TOKENS;
     const batches = Math.min(maxBatches, Math.max(1, Math.ceil(evidence / Math.max(1, settings.maxInputTokens - SYSTEM_TOKENS))));
