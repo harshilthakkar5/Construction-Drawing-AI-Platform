@@ -639,8 +639,8 @@
    "set": "9361-garage",
    "check": "CE-08-14-Q04",
    "subject": "7th Floor Grids 3-4, E-G: Depressed Slab vs. Pool Opening Conflict",
-   "verdict": "unclear",
-   "why": "S1007-1 draws a depressed slab (T/ SLAB = 163'-0\") where A1007-1 labels POOL OPENING FOR PHASE 2; a recess for a future pool may be what the architect means, so it may not be a conflict"
+   "verdict": "real",
+   "why": "A1007-1 called the recess a POOL OPENING while S1007-1 draws a slab depressed to T/ SLAB = 163'-0\"; Addendum 2 renamed it FUTURE PHASE 2 POOL (a depression). The pool slab thickness is still missing: 8/S4010-1 says CONCRETE POOL SLAB, REFER TO PLAN and the plan labels none inside the recess, in the bid set or the addendum"
   },
   {
    "set": "9361-garage",
