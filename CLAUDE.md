@@ -3531,7 +3531,7 @@ catalogue ones, then runs the code checks the asked questions link to on the rev
 (`library_code_findings`: text checks project-wide kept only on reviewed pages, `element_marks` /
 `column_schedule` on the pages) and credits each finding to every question it answers
 (`code_checks_for`). Catalogue questions get their `RFI_QUESTION_CODE_CHECKS` the same way, so a
-targeted review of S2.30-B with F04 now runs the type-mark check. Three more
+targeted review of S2.30-B with F04 now runs the type-mark check. An ELEMENT can carry code checks of its own (`codeChecks` in LINKS → `scope.library.element`, `rfi_review.linked_checks`): every review of it runs them whichever questions are ticked, and they answer no question's outcome. CE-04-08 (foundation / stem / frost walls) runs `wall_without_section`, `wall_material_conflict` and `footing_size_conflict`, since its default ticks are the universal questions, which link to none of them; over the six bid sets that is 6 findings, all on 9502 (Q26/Q27, Q35, Q36, Q38 among them). Three more
 (`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`) are about a SHEET, not a question, so every
 By element review runs them (credited to `SHEET_CREDIT`, never to a question's outcome) and keeps a finding only when it
 touches a structural sheet and is not about an out-of-scope topic (9361's `#5 DOWELS AT xx"` is rebar). Until Dec 2026 only

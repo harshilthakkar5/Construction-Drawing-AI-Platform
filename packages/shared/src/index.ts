@@ -2376,7 +2376,7 @@ export interface RfiReviewRunDto {
   /** "By element" runs: the library element and the questions asked, in their
    * words; their outcomes sit in `checkResults` under the question ids. */
   library?: {
-    element: { id: string; name: string; variants: string; attributes: string; triggers: string };
+    element: { id: string; name: string; variants: string; attributes: string; triggers: string; codeChecks?: string[] };
     questions: { id: string; text: string; category: string | null; source: string; codeChecks: string[] }[];
   } | null;
   chunkCount: number;
@@ -2638,6 +2638,8 @@ export interface RfiLibraryFile {
     triggers: string;
     active: boolean;
     catalogue: RfiReviewCheckId[];
+    /** Code checks every review of this element runs, whichever questions are ticked. */
+    codeChecks?: RfiCheckType[];
   }[];
   questions: {
     id: string;
@@ -2700,6 +2702,7 @@ export interface RfiLibraryElementDto {
   attributes: string;
   triggers: string;
   catalogue: RfiReviewCheckId[];
+  codeChecks?: RfiCheckType[];
   questions: RfiLibraryQuestionDto[];
 }
 /** GET /projects/:id/rfis/library — active items only, in review order. */

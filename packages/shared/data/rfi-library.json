@@ -514,7 +514,12 @@
    "attributes": "Height, thickness, T.O. wall elev., frost depth, rebar, dowels",
    "triggers": "Frost depth less than code/geotech; T.O. wall not given at each grid",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "wall_without_section",
+    "wall_material_conflict",
+    "footing_size_conflict"
+   ]
   },
   {
    "id": "CE-04-09",

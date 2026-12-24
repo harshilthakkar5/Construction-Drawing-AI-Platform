@@ -58,3 +58,19 @@ def test_a_sheet_check_answers_no_question():
         assert rfi_review.credited(finding(t, 5), linked, {"name": "Columns"}) == [rfi_review.SHEET_CREDIT]
     results = rfi_review.check_results(["C01"], ["C01"], {}, [], [], [], {rfi_review.SHEET_CREDIT: 1})
     assert results["C01"]["outcome"] != "candidate_found"
+
+
+def test_an_elements_own_checks_run_whichever_questions_are_ticked():
+    import json
+    lib = json.loads((Path(__file__).resolve().parents[2] / "packages/shared/data/rfi-library.json").read_text())
+    checks = next(e for e in lib["elements"] if e["id"] == "CE-04-08")["codeChecks"]
+    assert set(checks) == {"wall_without_section", "wall_material_conflict", "footing_size_conflict"}
+    assert set(checks) <= set(rfi_review.PDF_CODE_CHECKS)
+    # An unticked check answers no question; one a ticked question links to keeps that question.
+    scope = {"library": {"element": {"name": "Walls", "codeChecks": checks},
+                         "questions": [{"id": "Q1", "text": "?", "codeChecks": ["footing_size_conflict"]}]}}
+    linked = rfi_review.linked_checks(["Q1"], rfi_review.library_checks(scope), scope)
+    assert linked["footing_size_conflict"] == ["Q1"]
+    assert linked["wall_without_section"] == linked["open_item_note"] == [rfi_review.SHEET_CREDIT]
+    # A review planned before elements had checks, and one that is not by element.
+    assert "wall_without_section" not in rfi_review.linked_checks(["C01"], {}, {})

@@ -65,6 +65,9 @@ export const LINKS: Record<string, Link> = {
   "CE-04-03": { catalogue: ["F01"] },
   "CE-04-05": { catalogue: ["F01", "F02"] },
   "CE-04-07": { catalogue: ["B01", "B02", "B03"] },
+  // On the element, not a question: these are about the wall itself, and its default ticks are the
+  // universal questions only. Warner Park bidder Q26, Q27, Q35, Q36, Q38.
+  "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict"] },
   "CE-04-09": { catalogue: ["C02"] },
   "CE-04-10": { catalogue: ["C01"] },
   "CE-06-02": { catalogue: ["FL03"] },
@@ -247,6 +250,7 @@ export async function readLibrary(
       triggers: text(r.getCell(8)),
       active,
       catalogue: links[id]?.catalogue ?? [],
+      ...(links[id]?.codeChecks && { codeChecks: links[id].codeChecks }),
     };
   });
   const byId = new Map(elements.map((e) => [e.id, e]));

@@ -79,7 +79,8 @@ export function buildLibrary(
     if (!e.active) continue;
     elements.set(e.id, {
       id: e.id, name: e.name, variants: e.variants, compareAcross: e.compareAcross,
-      attributes: e.attributes, triggers: e.triggers, catalogue: e.catalogue, questions: [],
+      attributes: e.attributes, triggers: e.triggers, catalogue: e.catalogue,
+      ...(e.codeChecks && { codeChecks: e.codeChecks }), questions: [],
     });
     tops.set(e.id, []);
   }
@@ -141,7 +142,7 @@ export function buildLibrary(
  * project's own rows — never from text the browser sent. A follow-up carries
  * its parents' words, since "If not, what is the offset?" means nothing alone. */
 export interface LibraryScope {
-  element: { id: string; name: string; variants: string; attributes: string; triggers: string };
+  element: { id: string; name: string; variants: string; attributes: string; triggers: string; codeChecks?: RfiCheckType[] };
   questions: { id: string; text: string; category: string | null; source: RfiLibraryQuestionDto["source"]; codeChecks: RfiCheckType[] }[];
 }
 
@@ -166,7 +167,10 @@ export function resolveLibraryChoice(
   const missing = questionIds.filter((id) => !found.has(id));
   if (missing.length) throw new Error(`not questions of ${element.name}: ${missing.join(", ")}`);
   return {
-    element: { id: element.id, name: element.name, variants: element.variants, attributes: element.attributes, triggers: element.triggers },
+    element: {
+      id: element.id, name: element.name, variants: element.variants, attributes: element.attributes, triggers: element.triggers,
+      ...(element.codeChecks && { codeChecks: element.codeChecks }),
+    },
     questions: [...new Set(questionIds)].map((id) => {
       const { q, parents } = found.get(id)!;
       return { id, text: [...parents, q.text].join(" → "), category: q.category, source: q.source, codeChecks: q.codeChecks };

@@ -955,6 +955,18 @@ def code_checks_for(check_ids: list[str], library: dict[str, dict]) -> dict[str,
     return out
 
 
+def linked_checks(asked: list[str], library: dict[str, dict], scope: dict) -> dict[str, list[str]]:
+    """`code_checks_for`, plus what every By element review runs whichever questions were ticked: the sheet
+    checks and the ELEMENT's own. Those answer no question's outcome unless one links to them. Pure."""
+    linked = code_checks_for(asked, library)
+    if library:
+        element = (scope.get("library") or {}).get("element") or {}
+        linked.update({t: [SHEET_CREDIT] for t in SHEET_CODE_CHECKS})
+        for t in element.get("codeChecks") or []:
+            linked.setdefault(t, [SHEET_CREDIT])
+    return linked
+
+
 # A mark's letters → the element words they name, by drafting convention. A
 # library question is per element ("Is every anchor bolt tagged?"), so a pile
 # finding (P30-12) must not answer it; an unknown prefix answers no library
@@ -5171,9 +5183,7 @@ def _prepare(run: dict):
     library = library_checks(scope)
     asked = check_ids + list(library)
     catalogue = {**CHECKS, **library}
-    linked = code_checks_for(asked, library)
-    if library:
-        linked.update({t: [SHEET_CREDIT] for t in SHEET_CODE_CHECKS})
+    linked = linked_checks(asked, library, scope)
     notes: list[str] = []
     steps = _Steps(run_id)
     planned = run.get("coverage") or {}
