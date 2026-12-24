@@ -15,6 +15,8 @@ Status: `todo`, `building`, `done`, `rejected`. Write the numbers under an item 
 | 8 | Slab on grade recess or depression: drawn by architectural (walk-in, shower, mat) with no recess on the structural slab plan | CE-06-02, CE-06-07 | 9358 questions 3 and 4 | done |
 | 9 | Anchor bolts and embed plates: a mark drawn with no row in its schedule, or a schedule row with a blank size | CE-12-01, CE-12-02 | Garage embed questions | done |
 | 10 | Stairs: a cast-in-place stair on the architectural plan with no structural detail or reference | CE-09-01 | No check covers stairs | done |
+| 11 | Retaining walls: a wall section or schedule that leaves out the stem, heel, toe or footing size, or sends the top of wall or footing to a plan or civil sheet that prints none for that wall | CE-04-12, CE-04-09, CE-10-07 | Leland RFIs 008 and 009 (that set is not in the test data) | todo |
+| 12 | Roof slabs: a concrete roof slab whose thickness or top elevation is sent to a plan that does not print it; roof drains or curbs in different places on the architectural and structural roof plans | CE-08-14 | Garage electrical vault roof on S3010-1, judged real | todo |
 
 An element number above is a starting point: check it against `packages/shared/data/rfi-library.json`.
 
