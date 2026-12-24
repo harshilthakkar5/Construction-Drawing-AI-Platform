@@ -346,7 +346,7 @@ _KEYWORD_REF = re.compile(
 )
 
 
-_SERIES_AFTER = re.compile(r"\s+SERIES\b")
+_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+SERIES\b")  # "S400x-1 SERIES" (9361)
 
 
 def sheet_references(text: str) -> list[tuple[str, int, int]]:
@@ -543,12 +543,20 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     # A set numbering its package after the sheet (9361's "A1007-A-1", phase 1):
     # "SEE SHEET A0010-2" points into phase 2, another package's set.
     packages = {m[1] for p in live if (m := _PACKAGE_SUFFIX.search(p.sheet_number))}
+    # Each sheet's number as a VALUE, package suffix off: "S010" is S0010 with a
+    # zero dropped, not an old number (9361 writes both).
+    by_value = {
+        (m[1], int(m[2]), m[3])
+        for p in live
+        if (m := _SIGNATURE.match(normalize(_PACKAGE_SUFFIX.sub("", p.sheet_number))))
+    }
 
     by_page = {p.id: p for p in pages}
     hits: dict[str, list[dict]] = {}
     raw_form: dict[str, str] = {}
     off_pattern: set[str] = set()
     older_set: set[str] = set()
+    renumbered: set[str] = set()
     examples = 0
 
     ocr_only = 0
@@ -581,14 +589,29 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             # sheet from a mark. A trailing letter that differs ("S-501" in a
             # set numbered S-101P) is weaker evidence rather than none: it may
             # be a sheet from another package. It is kept, and marked low.
-            if digits not in digit_counts or not _discipline_prefix(prefix):
+            if not _discipline_prefix(prefix):
+                continue
+            # A pointer at a sheet of a letter the set uses, numbered with 3+
+            # digits but unlike its sheets, is an OLD sheet number: 9361's
+            # details say "PER 15/S410" and "SEE S400" in a set numbered
+            # S4000-1. Too long for a mark (C3), so kept, as medium.
+            old_number = (
+                not stacked and digits >= 3 and prefix in digits_by_prefix
+                and digits not in digits_by_prefix[prefix]
+            )
+            if digits not in digit_counts and not old_number:
                 continue
             # When the set HAS sheets of this prefix, the reference must be
             # numbered like them: JETRIGHT numbers its electrical sheets E2.01,
             # and "MECHANICAL DRAWING E2" matched only because the cover sheet
             # is T1.
-            if prefix in digits_by_prefix and digits not in digits_by_prefix[prefix]:
+            if prefix in digits_by_prefix and digits not in digits_by_prefix[prefix] and not old_number:
                 continue
+            if old_number:
+                m = _SIGNATURE.match(ref)
+                if (m[1], int(m[2]), m[3]) in by_value:
+                    continue
+                renumbered.add(ref)
             if (digits, trailing) not in shapes:
                 off_pattern.add(ref)
             package = _PACKAGE_AFTER.match(chunk.text.upper(), end)
@@ -644,7 +667,9 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         token = raw_form[ref]
         prefix = signature(ref)[0]
         discipline = PREFIX_TO_DISCIPLINE[prefix].replace("_", " ")
-        if ref in off_pattern:
+        if ref in renumbered:
+            confidence = "medium"
+        elif ref in off_pattern:
             # Right digits, different suffix from every sheet in the set:
             # plausibly another package's sheet rather than a missing one.
             confidence = "low"

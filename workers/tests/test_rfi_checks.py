@@ -1231,6 +1231,21 @@ def test_a_sheet_of_another_numbered_package_is_low():
     assert [f.confidence for f in same] == ["high"]
 
 
+def test_an_old_sheet_number_is_a_missing_sheet():
+    """9361's details say "PER 15/S410" in a set numbered S4000-1: an old number, not a mark."""
+    sheets = ("S0001", "S0010", "S1000-1", "S1001-1", "S4000-1", "S4001-1")
+    pages = [page(f"p{i}", sh) for i, sh in enumerate(sheets, 1)]
+    idx = index(sheets=sheets)
+    def found(text):
+        return [(f.facts["missingSheet"], f.confidence) for f in dangling_references(pages, [chunk("c1", "p3", text), idx])[0]]
+    assert found("PROVIDE EMBED PER 15/S410.") == [("S410", "medium")]
+    # The same sheet written with a zero dropped is that sheet; a run of sheets is not one sheet.
+    assert found("REFER TO LOADING PLANS ON SHEET S010.") == []
+    assert found("REFER TO S400x-1 SERIES FOR SCHEDULES.") == []
+    # Too short for a sheet of this set: a mark, as before.
+    assert found("SEE 5/S41 AND 2/C3") == []
+
+
 def test_a_legend_sample_mark_is_not_a_missing_mark():
     """9361's foundation legend: "ISOLATED FOOTING MARK, REFER TO … SCHEDULE" beside a sample F30."""
     legend = ("PILE CAP MARK, REFER TO PILE CAP SCHEDULE TOP OF CAP ELEVATION LEDGE LINE "

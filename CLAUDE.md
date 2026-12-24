@@ -2637,9 +2637,12 @@ false one is a question someone has to answer:
     DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
     MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
     writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
-    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" names a run of sheets, never
+    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" (or "S400x-1 SERIES") names a run of sheets, never
     one (Madison 9361), and in a set numbering its package after the sheet ("A1007-A-1", phase 1) a reference
-    with another package digit ("A0010-2") is another package's sheet and is low.
+    with another package digit ("A0010-2") is another package's sheet and is low. A pointer at an OLD sheet number — 3+
+    digits, a letter the set uses, numbered unlike its sheets ("PER 15/S410" in a set of S4000-1) — is kept at medium;
+    one that is a set sheet with a zero dropped ("S010" = S0010) is that sheet. Over the six bid sets it adds S410,
+    S411 and A021, all on 9361. Blind spot: S400 is skipped, since it is a substring of the title-block text "S40001".
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered

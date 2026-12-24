@@ -599,6 +599,27 @@
    "subject": "Element with no type mark on S2000-1 at grid line H",
    "verdict": "real",
    "why": "bidder Q 02.31: unmarked column on grid H, S2000-1 updated to call out 9/S4010-1"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S410 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number: details say PER 15/S410, 2/S410, 13/S410 in a set numbered S4000-1; no S410 in the set or its index (a paid Gemini review raised it too)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S411 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number, same as S410: AS SHOWN IN 1/S411, PER 2/S411"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet A021 referenced but not in the drawing set",
+   "verdict": "unclear",
+   "why": "SEE SHEET A021 for Type-A unit notes; no A021 or A0021 in the set or its index, but it may be the A0020-1 accessibility sheet written wrong"
   }
  ]
 }
