@@ -1040,6 +1040,48 @@
    "subject": "Project elevation tied to the site two ways: 100.00' = 862.00' on A100, 0.00' = 862.00' on P201",
    "verdict": "real",
    "why": "P201's own drain, 97.61' = 859.61', only works from 100.00'; its floor is printed 0.00'"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Which details apply to 18\" mountable, standard and reject curb and gutter on C301?",
+   "verdict": "real",
+   "why": "C301 names three 18\" curbs with no detail; C601 titles one \"18\" REJECT MOUNTABLE\" and city types D and G at 18\", none named standard, reject or mountable alone"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Where does the 6\" box curb detail on C600 apply?",
+   "verdict": "real",
+   "why": "C600 draws the detail, C301 calls out no box curb; bidder Add. 3 Q13, answered: left over from a previous design, removed"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Stair handrail pipe size conflicts on A-541 (1 1/4\" vs. 1 1/2\")",
+   "verdict": "real-other-trade",
+   "why": "A2/A-541 says 1 1/4\" standard weight pipe and cuts C4, which says 1 1/2\" O.D.; a metals question"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-02",
+   "subject": "Plan location of stair flights at STAIR 100 and STAIR 115 not dimensioned",
+   "verdict": "false",
+   "why": "A-403 has enlarged plans of both stairs with the flight dimensioned from the walls (4'-7\", 11'-11\", 4'-0\"); the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "FL02",
+   "subject": "Top of slab elevations for floor deck F1 on S-132, S-133 and S-134",
+   "verdict": "false",
+   "why": "the plan notes of S-132, S-133 and S-134 and S-231 give top of steel for every level, and F1 is 6\" thick (271'-0\" + 6\" = A-544's 271'-6\")"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Curb return radii not given on C301",
+   "verdict": "real",
+   "why": "no radius on C301 or C300 at the two curb returns of the accessible row; the 9.0' islands are round-ended, so only their radius can be worked out"
   }
  ]
 }
