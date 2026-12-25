@@ -238,3 +238,49 @@ def test_a_note_is_left_alone(monkeypatch, why, kw):
     monkeypatch.setitem(sys.modules, "db", _FakeDb())
     doc, pages = _wrong(**kw)
     assert dm.findings(pages, [], lambda d, n: doc[n - 1])[0] == [], why
+
+
+# --- details numbered by sheet zone, and where they are called out (navy-tower bidder Q25) ---
+
+STAIR = [["CONCRETE", "FILLED", "METAL", "PAN", "STAIR"]]
+
+
+def _zoned():
+    doc = fitz.open()
+    page = doc.new_page(width=2448, height=1584)
+    for x, y, number, title in ((783, 1500, "A2", "METAL PAN STAIR BASE"), (1475, 1500, "A4", "METAL PAN STAIR LANDING ANCHOR"),
+                                (1287, 660, "C3", "METAL PAN STAIR TOP"), (115, 660, "C1", "DOOR HEAD - ELEVATOR")):
+        page.insert_text((x, y), number, fontsize=18)
+        page.insert_text((x + 47, y - 12), title, fontsize=18)
+    page.insert_text((400, 400), "B3", fontsize=8)  # a room tag beside its name
+    page.insert_text((415, 400), "LOCKER", fontsize=8)
+    return page
+
+
+def test_a_detail_numbered_by_sheet_zone_is_read_with_its_title():
+    import review_aids
+
+    got = dm.zone_titles(review_aids._display_lines(_zoned()))
+    assert got == {"A2": "METAL PAN STAIR BASE", "A4": "METAL PAN STAIR LANDING ANCHOR", "C3": "METAL PAN STAIR TOP",
+                   "C1": "DOOR HEAD - ELEVATOR"}
+    # Two are not enough to say the sheet numbers its details this way.
+    assert dm.zone_titles([l for l in review_aids._display_lines(_zoned()) if l[0] in ("A2", "METAL PAN STAIR BASE")]) == {}
+
+
+def test_callouts_are_read_from_the_stored_text():
+    texts = [("A-403", "C3\nSim\nA-541\nA2\nSim\nA-541"), ("A-404", "C1\nA-541"), ("A-603", "C1/A-541"), ("A-541", "A4\nA-541"),
+             ("A-10", "A4\nA-5410"), ("A-11", "A4\nA-541.1")]
+    assert dm.called_from(texts, "A-541") == {"C3": ["A-403"], "A2": ["A-403"], "C1": ["A-404", "A-603"]}
+    assert dm.called_from([("S1.1", "03\nS8.10")], "S8.10") == {"3": ["S1.1"]}
+
+
+def test_the_hint_names_the_picked_sheet_that_calls_out_none_of_the_elements_details():
+    details = {"A2": "METAL PAN STAIR BASE", "C3": "METAL PAN STAIR TOP", "C1": "DOOR HEAD", "C2": "TYPICAL PAN STAIR RAIL"}
+    texts = [("A-403", "C3\nSim\nA-541"), ("A-424", "A1\nA-543"), ("A-404", "C1\nA-541")]
+    hint = dm.use_hint("A-541", details, STAIR, texts, ["A-424", "A-541"])
+    assert 'A2/A-541 "METAL PAN STAIR BASE": no callout found' in hint and '"METAL PAN STAIR TOP": called out on A-403' in hint
+    assert "found on A-424." in hint and "DOOR HEAD" not in hint and "TYPICAL" not in hint
+    # Quiet when the picked sheet does point to one, or when no sheet points to any (typical details).
+    assert dm.use_hint("A-541", details, STAIR, texts, ["A-403"]) is None
+    assert dm.use_hint("A-541", details, STAIR, texts[1:], ["A-424"]) is None
+    assert dm.use_hint("A-541", {"C1": "DOOR HEAD"}, STAIR, texts, ["A-424"]) is None

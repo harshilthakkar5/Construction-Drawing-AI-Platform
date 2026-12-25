@@ -258,6 +258,72 @@ def unpointed_hint(sheet: str, entry: dict, entries) -> str | None:
             "The app can miss some symbol styles, so look for a reference on the plans before treating this as a problem.")
 
 
+# A detail numbered by where it sits on the sheet ("A4": row A, column 4), titled in letters its own size beside it.
+_ZONE = re.compile(r"[A-K]\d{1,2}")
+_ZONE_MIN_PT = 14.0  # smaller is a room tag or a mark, not a detail's number
+
+
+def zone_titles(lines) -> dict[str, str]:
+    """number → title for details numbered by sheet zone (navy-tower A-541: "A4" METAL PAN STAIR
+    LANDING ANCHOR AT WALL), which carry no scale line `detail_titles` could go by. Pure over
+    `review_aids._display_lines`. Used by the hint below only: no finding rests on these."""
+    out = {}
+    level = [(t.strip(), r) for t, r, vertical in lines if not vertical]
+    for number, box in level:
+        h = box.y1 - box.y0
+        if h < _ZONE_MIN_PT or not _ZONE.fullmatch(number):
+            continue
+        beside = [(r.x0, t) for t, r in level if re.search(r"[A-Za-z]{3,}", t) and t.upper() != "SIM"
+                  and 0 <= r.x0 - box.x1 <= 2.5 * h and r.y0 < box.y1 and r.y1 > box.y0 - 0.5 * h
+                  and abs((r.y1 - r.y0) - h) <= 0.2 * h]
+        if beside:
+            out[number] = min(beside)[1]
+    return out if len(out) >= MIN_TITLED else {}
+
+
+def called_from(texts, sheet: str) -> dict[str, list[str]]:
+    """detail number → the other sheets whose stored text prints it right before `sheet`
+    ("A2 / Sim / A-541"). `texts`: (sheet number, page text). Pure."""
+    symbol = re.compile(r"(?<![\w.-])([A-K]\d{1,2}|\d{1,3}[A-Z]?)\s*/?\s*(?:SIM\.?|TYP\.?)?\s*"
+                        + re.escape(sheet) + r"(?!-?\w|\.\d)", re.I)
+    out: dict[str, list[str]] = {}
+    for other, text in texts:
+        if not other or other.upper() == sheet.upper():
+            continue
+        for n in {_key(m) for m in symbol.findall(text or "")}:
+            out.setdefault(n, []).append(other)
+    return out
+
+
+def names_element(title: str, alternatives) -> bool:
+    """Whether a detail's title is about the element: two of an alternative's words, or its only one.
+    "METAL PAN STAIR TOP" is about "Concrete-filled metal pan stairs". Pure."""
+    words = {re.sub(r"(?<!S)S$", "", w) for w in re.findall(r"[A-Z]{3,}", title.upper())}
+    return any(len(set(a) & words) >= min(2, len(set(a))) for a in alternatives)
+
+
+def use_hint(sheet: str, details: dict, alternatives, texts, picked) -> str | None:
+    """Where the details on `sheet` about the reviewed element are called out, and which of the
+    sheets the person PICKED call out none of them. Navy-tower bidder Q25: A-541's metal pan stair
+    details are called out on A-403 and never on A-424, the tower's own stair section. Said only
+    when some sheet does call one out (so the set uses callouts for them) and a picked one does not. A
+    hint, never a finding. Pure."""
+    mine = {k: t for k, t in details.items() if names_element(t, alternatives) and not _APPLIES_EVERYWHERE.search(t.upper())}
+    used = called_from(texts, sheet)
+    where = {k: sorted(set(used.get(_key(k), []))) for k in mine}
+    callers = {s.upper() for sheets in where.values() for s in sheets}
+    silent = [p for p in picked if p.upper() != sheet.upper() and p.upper() not in callers]
+    if not callers or not silent:
+        return None
+    listed = "; ".join(f"{k}/{sheet} \"{mine[k]}\": {'called out on ' + ', '.join(where[k][:6]) if where[k] else 'no callout found'}"
+                       for k in sorted(mine, key=_order))
+    return (f"Measured by the app from the text of every sheet, details about this element on {sheet}: {listed}. "
+            f"No callout to any of them was found on {', '.join(silent)}. If one of those sheets draws this element, the "
+            "question is WHICH of these details applies there, unless another detail it points to shows the same construction. If you "
+            "record it, cite that sheet's own evidence and the detail's, not only this note. The app can miss a callout drawn as lines, so look "
+            "at the sheet before treating this as a problem.")
+
+
 def _key(n: str) -> str:
     """'01' and '1' are one detail: a callout may pad the number its title does not."""
     n = n.upper()

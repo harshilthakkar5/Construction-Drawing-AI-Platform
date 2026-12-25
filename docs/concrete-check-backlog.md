@@ -88,6 +88,6 @@ Paid test on those four (25 Dec, Sonnet 5.6 batch, 3 By element reviews, $0.62):
 counts against the 7" typical on A-541). Discovery DID write q25 ("No callout on A-424 to the A-541 pan stair details") and the
 question ended "no issue"; `rfi_review._NO_CALLOUT` now sends that observation to verification. Over the stored reviews it matches three
 bidder questions (q25, 9358 Q5, 9502 Q13) and nothing else. Re-run of the stairs review ($0.18): discovery did not
-mention the missing callout this time, so the rule never ran and q25 is still missed; it raised A-543's stair pans with no fill thickness (real) instead. A code hint
-would need the detail map to read letter-number titles ("A4 METAL PAN STAIR LANDING ANCHOR AT WALL"): A-541's map holds no titles. Wall W3 had been hidden twice in the block
+mention the missing callout this time, so the rule never ran and q25 is still missed; it raised A-543's stair pans with no fill thickness (real) instead. The code
+hint now built (`detail_use_aids`) tells every stairs review that A2, A4 and C3/A-541 are called out on A-403 and never on A-424; proven with a stand-in AI, not yet with a paid run. Wall W3 had been hidden twice in the block
 wall review: as rebar (the schedule is named "Masonry Wall Reinforcing Schedule") and as another element's mark. Both fixed.

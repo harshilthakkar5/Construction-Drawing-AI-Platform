@@ -3285,6 +3285,11 @@ legible" is never an absence. A detail nothing points to (`_NO_CALLOUT`: "No cal
 bidder Q25, had ended "no issue") goes too, in one extra slot after the absences, unless a proposal already asks about a callout. A mark with no row in a
 schedule is never rebar because the schedule is titled "… REINFORCING SCHEDULE" (`_NO_ROW`), and a W mark on a MASONRY schedule is also the block wall
 elements' (`mark_is_element`). `_ask` checks for a cancel before EVERY call: a cancelled review paid for discovery's follow-up.
+Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_use_aids` (By element) lists a reviewed sheet's details about the
+element with the sheets that call each out, read from every page's STORED text (`detail_map.called_from`), and names the picked sheets of the same
+discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4", Navy sets) are read by `zone_titles`, for this hint only. A hint, never a
+finding; quiet unless some sheet does call one out. Over 14 stored element reviews it speaks on 2 (navy-tower Q25 and one harmless).
+`review_aids._display_lines` reads text only: "dict" also decoded every picture (same lines on 54 pages, 2.7x faster).
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,
 then the scan's own `pages.level`. A box drawn tight round the sheet number (UT Law's structural box

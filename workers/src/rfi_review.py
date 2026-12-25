@@ -637,6 +637,45 @@ def unpointed_detail_aids(project_id: str, scope: dict, open_page) -> list[tuple
     return out
 
 
+def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str]]:
+    """(detail sheet, hint) saying where a reviewed sheet's details about the library element
+    are called out (detail_map.use_hint). By element only. Callouts come from the STORED text of
+    every live page, so nothing but the reviewed detail sheets is opened."""
+    import detail_map
+    import review_aids
+
+    words = element_title_words(((scope.get("library") or {}).get("element") or {}).get("name"))
+    picked = [(p["sheetNumber"], p.get("discipline")) for p in scope.get("pages", [])
+              if p.get("sheetNumber") and not p.get("drawnText")  # its callouts are not in the text
+              and str(p.get("role") or "").startswith(("target", "side:"))]
+    if not words or not picked:
+        return []
+    likely = _pages_whose_text(scope, "|".join(sorted({w for a in words for w in a})))
+    with db.connect() as conn:
+        rows = conn.execute(
+            'SELECT p."sheetNumber", p.text, p."sheetKind" FROM pages p JOIN documents d ON d.id = p."documentId" '
+            'WHERE d."projectId" = %s AND d."supersededAt" IS NULL', (project_id,)).fetchall()
+    # A detail sheet or a schedule draws no place of its own to point from.
+    no_place = {s for s, _, kind in rows if kind in ("detail", "schedule", "notes")}
+    picked = [(s, d) for s, d in picked if s not in no_place]
+    out = []
+    for p in scope.get("pages", []):
+        if not p.get("sheetNumber") or (p["documentId"], p["pageNumber"]) not in likely:
+            continue
+        page = open_page(p["documentId"], p["pageNumber"])
+        if page is None:
+            continue
+        lines = review_aids._display_lines(page)
+        details = (detail_map.zone_titles(lines) | detail_map.own_titles(lines, p["sheetNumber"])
+                   | {n: t for n, t, _ in review_aids.detail_titles(lines) if n})
+        # An architectural plan does not call out the structural set's details.
+        same = [s for s, d in picked if d == p.get("discipline")]
+        hint = detail_map.use_hint(p["sheetNumber"], details, words, [r[:2] for r in rows], same)
+        if hint:
+            out.append((p, hint))
+    return out
+
+
 def details_cut(scope: dict, open_page) -> dict[str, set[str]]:
     """Sheet -> the detail numbers the review's own pages call out on it, read
     from the project map (detail_map, saved per page; a page not yet mapped is
@@ -5372,6 +5411,11 @@ def _prepare(run: dict):
         except Exception:  # a hint is never worth a failed review
             log.exception("rfi review: the unpointed-detail hint failed")
             unpointed = []
+        try:
+            unpointed = unpointed + detail_use_aids(project_id, scope, open_page)
+        except Exception:
+            log.exception("rfi review: the detail-use hint failed")
+        steps.done("the detail callouts")
         for p, text in unpointed:
             aids.append(_aid(f"ev{n}", p, text))
             n += 1

@@ -206,7 +206,8 @@ def _display_lines(page) -> list[tuple[str, object, bool]]:
 
     m = page.rotation_matrix
     out = []
-    for block in page.get_text("dict")["blocks"]:
+    # Text only: "dict" also decodes every picture, 1-3 s a sheet on a raster-heavy set, for the same lines.
+    for block in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]:
         for line in block.get("lines", []):
             text = " ".join(s["text"] for s in line["spans"]).strip()
             if not text:
