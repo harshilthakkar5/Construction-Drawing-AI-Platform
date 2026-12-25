@@ -37,6 +37,8 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
         ("A-603", "architectural", "WINDOW SCHEDULE W1 SILL 3'-0\""),
         ("A-111", "architectural", "ATC TOWER FLOOR PLAN"),
         ("S-133", "structural", "N6 6\" CONCRETE SLAB"),
+        ("S-136", "structural", "A4 KEY PLAN KEY NOTES"),
+        ("A-124", "architectural", "SLAB OPENING ABOVE"),
         ("S-134", "structural", "N6 4\" TOPPING"),
         ("S-135", "structural", "N6 CURB"),
         ("A-622", "architectural", "FIRE RATED GLAZING"),
@@ -67,6 +69,12 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
     # A key note's tag is on other plans too, for other notes: it is one rare word, not the first place.
     tagged = rfi_review.resolving_search(project, "fire-rated hatch size, architectural plan A-111, N6", set())
     assert [h["sheetNumber"] for h in tagged].index("A-123") < 2
+    # "key note" says where to look too, and "A4/A-603" names a detail, no mark A4.
+    keyed = rfi_review.resolving_search(project, "fire-rated hatch size, key note N6; A4/A-603", set())
+    assert "A-123" in [h["sheetNumber"] for h in keyed] and "S-136" not in [h["sheetNumber"] for h in keyed]
+    # The problem's own note sends the reader to architectural: looked at first, though the search never says so.
+    sent = rfi_review.resolving_search(project, "slab N6 opening", set(), left_to={"architectural"})
+    assert sent and sent[0]["sheetNumber"].startswith("A-")
     # "SEE A-603" is no reason to read a sheet: only A-603's own pieces come first for its number.
     sill = rfi_review.resolving_search(project, "A-603 rated access hatch", set())
     assert [h["sheetNumber"] for h in sill][:1] == ["A-123"] and "A-101" not in [h["sheetNumber"] for h in sill]
@@ -134,3 +142,5 @@ def test_a_value_left_to_drawings_nobody_uploaded_is_a_drawing_to_add_not_a_ques
     assert left("The size is deferred to the plumbing drawings.") is None
     # An "electrical vault" is a thing, not a set of drawings.
     assert left("Electrical vault roof slab thickness is deferred to plan in sections 3/S3010-1, but not given.") is None
+    assert rfi_review.left_to_disciplines({"issue": "Note N6 is to be coordinated with architectural, but no size is shown."}) == {"architectural"}
+    assert rfi_review.left_to_disciplines({"issue": "No size is shown.", "why": None}) == set()

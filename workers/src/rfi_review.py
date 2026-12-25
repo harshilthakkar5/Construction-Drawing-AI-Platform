@@ -4603,7 +4603,7 @@ def discovery_batches(
 # search for a fire-rated hatch. Lexemes, as Postgres' `english` configuration stems them.
 _SEARCH_FILLER = frozenset(
     "size locat dimens draw plan detail sheet note section show view see refer print state give valu "
-    "architectur structur civil mechan electr plumb area grid".split())
+    "architectur structur civil mechan electr plumb area grid key mark tag".split())
 _SEARCH_DISCIPLINE = re.compile(r"\b(architectural|structural|civil|mechanical|electrical|plumbing)\b", re.I)
 SEARCH_NEAR_WORDS = 3
 
@@ -4626,17 +4626,21 @@ def search_score(wanted: dict[str, int], found: dict[str, list[int]], rarity: di
             + sum(min(rarity[a], rarity[b]) for a, b in near_words(wanted, found)))
 
 
-def resolving_search(project_id: str, query: str, exclude: set[str], limit: int = RESOLVING_HITS) -> list[dict]:
+def resolving_search(project_id: str, query: str, exclude: set[str], limit: int = RESOLVING_HITS,
+                     left_to: frozenset[str] | set[str] = frozenset()) -> list[dict]:
     """Chunks of THIS project's analysable drawings that could settle a
     "needs evidence" item: pieces ON a sheet the search names first, then an exact
     identifier match (the same cdip_identifiers() definition the index uses), then
-    the discipline the search names, then `search_score` on the same `english` configuration as chat
+    the discipline the search names (or `left_to`, the ones the problem's own note
+    sends the reader to), then `search_score` on the same `english` configuration as chat
     retrieval. Only the drawings' own words — never a description, never an
     excluded document."""
     # Sheets named ARE the place, never words to match: "SEE A-105" on three plans is not A-105.
     asked = {rfi_checks.normalize(s) for s in named_sheets(query, project_sheets(project_id))}
+    # "A4/A-546" is detail A4 of a sheet named, no mark A4 either.
+    subject = re.sub(r"\b[A-Z]?\d{0,2}[A-Z]?\s*/\s*(?=[A-Z]{1,4}-?\d)", " ", query)
     subject = _SHEET_TOKEN.sub(
-        lambda m: " " if rfi_checks.normalize(m.group().rstrip(".-")) in asked else m.group(), query)
+        lambda m: " " if rfi_checks.normalize(m.group().rstrip(".-")) in asked else m.group(), subject)
     marks = subject
     # Brackets say where the model would look: "(architectural ATC tower floor plans, A-111)" is a guess.
     subject = re.sub(r"\([^()]*\)?", " ", subject)
@@ -4667,7 +4671,7 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
     # A mark ("N6", "P-36") is one more rare word, never a pass to the front: a key note's tag is printed on
     # its own plan and on others for another note, and took the places of the sheet that answers (A-102).
     marked = math.log(1 + len(rows) / max(1, sum(r[7] for r in rows)))
-    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(subject)}
+    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(subject)} | left_to
     # "A-603 window schedule" is answered on A-603, not by the notes on three plans that say SEE A-603.
     keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact")
     hits = [dict(zip(keys, r), exact=bool(r[6] and rfi_checks.normalize(r[6]) in asked),
@@ -4797,6 +4801,19 @@ _LEFT_TO_DISCIPLINE = re.compile(
     + r"(?:\s+(?:drawings?|dwgs?\b\.?|plans?|sheets?)|(?=\s*(?:$|[.,;:'\"”)])))", re.I)
 
 
+def _discipline_words(spans: list[str]) -> list[str]:
+    words = [w.lower().rstrip(".") for s in spans for w in re.findall(r"\b" + _DISCIPLINE_WORD, s, re.I)]
+    return ["architect" if w.startswith("architect") else w for w in words]
+
+
+def left_to_disciplines(candidate: dict) -> set[str]:
+    """The disciplines a problem says its answer is left to ("to be coordinated with architectural"). Pure.
+    A search for it looks on their sheets first, whether or not the AI's search repeats the word: without
+    it S-110's hatch note N6 found the same note on S-131, never A-102, which sizes the hatch."""
+    text = f"{candidate.get('issue') or ''} {candidate.get('why') or ''}"
+    return {d for w in _discipline_words([m.group() for m in _LEFT_TO_DISCIPLINE.finditer(text)]) for d in _DISCIPLINE_WORDS[w]}
+
+
 def left_to_missing_discipline(candidate: dict, evidence: dict, disciplines: set[str]) -> str | None:
     """The discipline ("mechanical") a missing value is left to when this project has none of its sheets to
     read, or None. Pure. Only when the cited notes print it too, every discipline the pointer names is
@@ -4805,8 +4822,7 @@ def left_to_missing_discipline(candidate: dict, evidence: dict, disciplines: set
     spans = [m.group() for m in _LEFT_TO_DISCIPLINE.finditer(issue)]
     if candidate.get("kind") not in ("missing", "ambiguity") or not spans or not disciplines:
         return None
-    words = [w.lower().rstrip(".").removesuffix("ural") if w.lower().startswith("architect") else w.lower().rstrip(".")
-             for span in spans for w in re.findall(r"\b" + _DISCIPLINE_WORD, span, re.I)]
+    words = _discipline_words(spans)
     if any(disciplines & set(_DISCIPLINE_WORDS[w]) for w in words) or _DEFERS.search(_LEFT_TO_DISCIPLINE.sub(" ", issue)):
         return None
     printed = " ".join(evidence[e].text or "" for e in candidate["evidenceIds"] if e in evidence and evidence[e].kind == "text")
@@ -5986,7 +6002,7 @@ def _finish(p, discover) -> dict:
             """The project's pieces for this search, all but the problem's own: a piece only DISCOVERY read
             may hold the answer (S-512's lintel schedule, navy-tower)."""
             own = {evidence[e].chunk_id for e in candidate["evidenceIds"] + candidate["searched"] if e in evidence}
-            return resolving_search(project_id, query, own)
+            return resolving_search(project_id, query, own, left_to=left_to_disciplines(candidate))
 
         disciplines = readable_disciplines(project_id)
         for candidate in candidates:
@@ -6030,8 +6046,10 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, reason, "drawings not uploaded")
                 unsettled.append({"checkId": candidate["checkId"], "field": f"{absent_set} drawings",
                                   "reason": f"{candidate['element'] or 'a value'} is left to them and none can be read"})
-                notes.append(f"Drawings to add: {candidate['element'] or 'a value'} is left to the {absent_set} drawings, "
-                             "and this project has none to read.")
+                note = (f"Drawings to add: {candidate['element'] or 'a value'} is left to the {absent_set} drawings, "
+                        "and this project has none to read.")
+                if note not in notes:
+                    notes.append(note)
                 diagnostics.event("rejected_before_verification", candidate=candidate, reason=reason,
                                   rule="left_to_missing_discipline")
                 continue
