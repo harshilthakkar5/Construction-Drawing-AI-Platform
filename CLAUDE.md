@@ -3320,6 +3320,11 @@ The verifier then set it aside as "called out on A-403, so not orphaned": a call
 The next paid run set it aside in other words ("A-424 calls out details on A-543 and A-544", which are wall and slab edges), so where the app MEASURED
 the gap (`detail_use_aids`' silent sheets, `uncalled`) the wording no longer decides: only a callout to that detail sheet, a sheet that does not draw
 the element, a duplicate, the specs or the field settles it. A picked sheet calling out the element's details on another reviewed sheet is not silent.
+The fifth paid run dropped it earlier: discovery's wording ("called out on A-403 and not on A-424 or A-543") matched no pattern, so nothing was
+proposed. `measured_gap`: an observation naming a measured detail sheet and a silent sheet, about callouts and with a negation, is the gap
+whatever its words, stated in the app's own sentence. The measurement ALONE never raises (it also speaks of 9502's mezzanine plan S201, which
+draws no frost wall). And a detail nothing points to, on sheets read from pictures, is asked WHERE IT APPLIES (`applies_where`, LOW), never for
+grid dimensions (`placement_only` had rewritten 9502's box curb question).
 `review_aids._display_lines` reads text only: "dict" also decoded every picture (same lines on 54 pages, 2.7x faster).
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,

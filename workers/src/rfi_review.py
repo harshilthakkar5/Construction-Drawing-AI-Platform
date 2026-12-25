@@ -2338,14 +2338,32 @@ _CALLOUT_WORDS = {"callout", "detail", "reference", "referencing", "symbol", "bu
                   "site", "none", "carry", "point", "pointing", "use", "titled"}
 
 
-def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[dict]:
+def measured_gap(text: str, uncalled: dict[str, list[str]] | None, about: str = "") -> str:
+    """The gap the app itself measured (`detail_use_aids`: detail sheet -> picked sheets calling out none
+    of its details), as one plain sentence, when discovery wrote it down in ANY words; else "". Pure.
+    Navy tower bidder Q25 was noted by four runs in four wordings, and the last ("called out on A-403
+    and not on A-424 or A-543") slipped past `_NO_CALLOUT` and was dropped. The measurement alone is not
+    enough: it also speaks of 9502's mezzanine plan, which draws no frost wall."""
+    named = {s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text)}
+    if not re.search(r"\bcall(?:s|ed|ing)?[\s-]?outs?\b", text, re.I) or not re.search(r"\b(?:no|not|none|never|without)\b", text, re.I):
+        return ""
+    for sheet, silent in (uncalled or {}).items():
+        missing = [s for s in silent if s.upper() in named]
+        # "S201 does not show a frost wall": nothing there for a detail to apply to.
+        if sheet.upper() in named and missing and not any(_NOT_DRAWN.search(x) for x in _sentences(text)):
+            return f"No callout to the {sheet} details{f' for {about}' if about else ''} was found on {' or '.join(missing)}."
+    return ""
+
+
+def unclaimed_absences(observations: list[dict], proposed: list[dict], uncalled: dict[str, list[str]] | None = None,
+                       about_element: str = "") -> list[dict]:
     """Candidates made from discovery's own observations that a value needed to
     place or size an element is not given, where no proposal covers THAT gap — one
     sharing two of its words. Not per question: Victaulic RFI 005 was observed ("base
     plate dimensions are not given") in runs whose same question raised only the
     piers' HOLD status, and was dropped there. One per question, placement first,
     then by how many observations say so. One more, last, for a detail nothing
-    points to (`_NO_CALLOUT`), unless a proposal already asks about THAT detail's callout: 9502's
+    points to (`_NO_CALLOUT`, or `measured_gap`), unless a proposal already asks about THAT detail's callout: 9502's
     box curb was dropped because another proposal said the standard curb had no detail reference. Pure."""
     # Stems, so a plural is not a second word: "pier" + "piers" once made "top of pier" cover
     # "the pier centre under the wall is not dimensioned" (Leland RFI 002).
@@ -2363,6 +2381,10 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
         text = o.get("statement") or ""
         if not o.get("evidenceIds"):
             continue
+        gap = "" if _NO_CALLOUT.search(text) else measured_gap(text, uncalled, about_element)
+        if gap:
+            text = f"{gap} {text}"
+            o = dict(o, statement=text)
         if _NO_CALLOUT.search(text):
             about = named(f"{_callout_claim({'issue': text})} {o.get('element') or ''}")
             if not any(len(about & words) >= 0.75 * len(about) for words in asked):
@@ -2951,6 +2973,23 @@ def placement_only(candidate: dict, decision: dict) -> dict:
            "shown is not trusted; only the missing grid dimensions are asked.").strip()
     return dict(decision, decision="keep", subject=_text(f"{element}: not dimensioned from the grid lines", 90),
                 question=question, why=why, confidence="low", priority="normal")
+
+
+def applies_where(candidate: dict, decision: dict) -> dict:
+    """`absent_on_picture_sheets` about a detail nothing points to: the question is where that detail
+    applies, which grid lines do not answer. Pure. 9502 bidder Q13: verification asked "Where does the 6\" box
+    curb detail on C600 apply?", and `placement_only` turned it into "not dimensioned from the grid lines"."""
+    asked = f"{decision.get('subject') or ''} {decision.get('question') or ''}"
+    kept = dict(decision, confidence="low")
+    if not decision.get("question") or _ABSENT_MARK.search(asked):
+        element = (candidate.get("element") or "detail").strip().rstrip(".")
+        location = candidate.get("location") or ""
+        on = f" on {location}" if _SHEET_TOKEN.search(location) and location not in element else ""
+        kept.update(subject=_text(f"Where it applies: {element}", 120),
+                    question=f"Where does the {element}{on} apply, or is it not used?")
+    kept["why"] = (f"{decision.get('why') or candidate.get('why') or ''} These sheets were read from pictures, so a "
+                   "callout may have been missed: look at them before sending.").strip()
+    return kept
 
 
 def kept_for_placement(candidate: dict, decision: dict) -> dict:
@@ -5729,7 +5768,8 @@ def _finish(p, discover) -> dict:
             c for c in value_conflicts(inventory)
             if not any(set(c["evidenceIds"]) <= s or s <= set(c["evidenceIds"]) for s in reasoned)
         ][: max(0, MAX_CANDIDATES - len(candidates))]
-        absent = unclaimed_absences(observations, candidates)[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
+        element = ((scope.get("library") or {}).get("element") or {}).get("name") or ""
+        absent = unclaimed_absences(observations, candidates, uncalled, element.lower())[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
         if absent:
             candidates += absent
             notes.append(f"Absences recorded by discovery and proposed by no one: {len(absent)} question(s) "
@@ -5934,6 +5974,9 @@ def _finish(p, discover) -> dict:
                     notes.append(f"Kept {label} low: the drawings assign it to another party, so the question is "
                                  "its size and place, not who provides it.")
                     decision = kept_for_coordination(candidate, decision)
+                elif absent_on_picture_sheets(candidate, decision, evidence, drawn_sheets) and _callout_claim(candidate):
+                    notes.append(f"Kept {label} low: its sheets were read from pictures, so a callout may have been missed.")
+                    decision = applies_where(candidate, decision)
                 elif absent_on_picture_sheets(candidate, decision, evidence, drawn_sheets):
                     if not _ASKS_PLACE.search(f"{candidate.get('issue') or ''} {decision.get('subject') or ''}"):
                         set_aside(candidate, "It says a symbol is not shown on sheets read from pictures, where a "

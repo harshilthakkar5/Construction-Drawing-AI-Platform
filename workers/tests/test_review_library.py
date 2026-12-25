@@ -786,6 +786,26 @@ def test_a_detail_nothing_points_to_is_asked_about_not_passed():
     assert [c["checkId"] for c in got] == ["CE-03-01-Q05", "F04", "Q-wall", "CE-09-02-U-07"]
 
 
+def test_a_callout_gap_the_app_measured_is_asked_whatever_words_discovery_used():
+    """Navy tower bidder Q25, the 25 Dec paid run, in discovery's own words: no pattern matched and it was dropped."""
+    seen = {"checkId": "CE-09-02-U-07", "element": "metal pan stair details A2, A4, C3 on A-541", "location": "A-424 and A-543",
+            "statement": "The server's callout index found A2, A4 and C3 of A-541 called out on A-403 and not on A-424 or A-543. "
+                         "The A-424 sheet shows stair callouts to A-542, A-543 and A-544.", "evidenceIds": ["ev74", "ev49"]}
+    measured = {"A-541": ["A-424", "A-543"]}
+    [got] = rr.unclaimed_absences([seen], [], measured, "metal pan stairs")
+    claim = "No callout to the A-541 details for metal pan stairs was found on A-424 or A-543."
+    assert got["issue"].startswith(claim) and "where that detail applies" in got["why"]
+    # The rejection that lost it twice is overruled, and the question it becomes is the app's own sentence.
+    reject = {"decision": "reject", "basis": "other", "answeredBy": [], "reason": "A-424 calls out details on A-543 and A-544."}
+    assert rr.called_elsewhere(reject, got, measured)
+    assert rr.kept_for_callout(got, reject)["question"].startswith(claim)
+    # Not measured, already asked, a sheet that does not draw it, or no gap noted: nothing.
+    assert rr.unclaimed_absences([seen], []) == []
+    assert rr.unclaimed_absences([seen], [{"checkId": "X", "element": "metal pan stairs", "issue": claim}], measured, "metal pan stairs") == []
+    for fine in ("S201 does not show a frost wall, and 1/S800 is not called out there.", "S201 calls out 1/S800.", "S800 is a detail sheet."):
+        assert rr.unclaimed_absences([dict(seen, statement=fine)], [], {"S800": ["S201"]}) == [], fine
+
+
 # --- a placement claim is judged on the run's close-ups of its sheet (Leland RFI 002) ------
 
 
