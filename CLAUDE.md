@@ -3281,7 +3281,10 @@ text only, none of its BASE PLATE pieces, and RFI 005 (base plate sizes) was rai
 changes two of eight Victaulic elements (piers → S3.2, footing steps → S3.1) and none on Leland or UT Law.
 `unclaimed_absences` now drops an observed absence only when a proposal shares two words with THAT gap, not when its
 question has any proposal (the base plate gap sat under a question that raised only the piers' HOLD status); "not
-legible" is never an absence.
+legible" is never an absence. A detail nothing points to (`_NO_CALLOUT`: "No callout on A-424 to the A-541 pan stair details", navy-tower
+bidder Q25, had ended "no issue") goes too, in one extra slot after the absences, unless a proposal already asks about a callout. A mark with no row in a
+schedule is never rebar because the schedule is titled "… REINFORCING SCHEDULE" (`_NO_ROW`), and a W mark on a MASONRY schedule is also the block wall
+elements' (`mark_is_element`). `_ask` checks for a cancel before EVERY call: a cancelled review paid for discovery's follow-up.
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,
 then the scan's own `pages.level`. A box drawn tight round the sheet number (UT Law's structural box

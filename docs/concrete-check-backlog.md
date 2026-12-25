@@ -83,3 +83,9 @@ What they showed, all fixed with general rules (since then they are no longer un
 - Bidder question 23: S-120 prints a footing top of 100'-0", the same as its slab (`footing_tops.py`).
 
 Still missed: navy-tower q25 (stair details not referenced), q30 and q31 (CMU drawn on A sheets, not on S), q53 (no brick lintel).
+
+Paid test on those four (25 Dec, Sonnet 5.6 batch, 3 By element reviews, $0.62): 0 of 4 found, 6 findings, 1 real (A-424 riser
+counts against the 7" typical on A-541). Discovery DID write q25 ("No callout on A-424 to the A-541 pan stair details") and the
+question ended "no issue"; `rfi_review._NO_CALLOUT` now sends that observation to verification. Over the stored reviews it matches three
+bidder questions (q25, 9358 Q5, 9502 Q13) and nothing else. Whether verification keeps it is untested (needs a paid run). Wall W3 had been hidden twice in the block
+wall review: as rebar (the schedule is named "Masonry Wall Reinforcing Schedule") and as another element's mark. Both fixed.

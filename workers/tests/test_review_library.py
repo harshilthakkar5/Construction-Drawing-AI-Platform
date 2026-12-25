@@ -750,6 +750,33 @@ def test_an_absence_is_dropped_only_by_a_proposal_about_the_same_gap():
     assert rr.unclaimed_absences([dict(seen[0], statement="Base plate dimensions are not legible.")], hold) == []
 
 
+def test_a_detail_nothing_points_to_is_asked_about_not_passed():
+    """Navy tower bidder Q25: discovery wrote that A-424 has no callout to the A-541 stair
+    details, and the callout question ended "no issue"."""
+    stair = {"checkId": "CE-09-02-U-07", "element": "Stair section callouts", "location": "A-424", "evidenceIds": ["ev49"],
+             "statement": "A-424 callouts to A1 and A2 on A-543 correspond to titled details. No callout on A-424 to the "
+                          "A-541 pan stair details C3, A2 or A4 is seen."}
+    fill = [{"checkId": "CE-09-02-Q01", "element": "Concrete fill in metal pan stair treads", "issue": "A-541 stair details give no trade for the fill."}]
+    [got] = rr.unclaimed_absences([stair], fill)
+    assert got["checkId"] == "CE-09-02-U-07" and "where that detail applies" in got["why"] and got["confidence"] == "low"
+    # Two more real bidder questions, in discovery's own words (Madison 9358 Q5, 9502 Q13).
+    for said in ("The hold down anchor 2/S8.10 has no referencing symbol found in the set.",
+                 'C600 has a "6\" BOX CURB" detail. No C301 callout uses it.',
+                 "C301 has no callout pointing to the box curb.",
+                 "The C301 curb callouts carry no detail number or sheet reference."):
+        assert len(rr.unclaimed_absences([dict(stair, statement=said)], fill)) == 1, said
+    # A proposal about the callout covers it; callouts that resolve say nothing is missing.
+    assert rr.unclaimed_absences([stair], [{"checkId": "X", "issue": "A-424 has no callout to the A-541 stair details."}]) == []
+    # One that only mentions callouts does not (9502's curb review asked about curb height).
+    assert len(rr.unclaimed_absences([stair], [{"checkId": "X", "issue": "C301 callouts give only curb type and width."}])) == 1
+    for fine in ("A3/S-312 refers to D4/S-512, which exists.", "The code check found no missing referenced sheet or detail.",
+                 "No revision symbol is shown."):
+        assert rr.unclaimed_absences([dict(stair, statement=fine)], []) == [], fine
+    # It takes no slot from the absences already sent, and comes after them.
+    got = rr.unclaimed_absences([stair, *RFI_002_OBSERVATIONS], [])
+    assert [c["checkId"] for c in got] == ["CE-03-01-Q05", "F04", "Q-wall", "CE-09-02-U-07"]
+
+
 # --- a placement claim is judged on the run's close-ups of its sheet (Leland RFI 002) ------
 
 

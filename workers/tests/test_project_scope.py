@@ -18,6 +18,12 @@ def test_a_problem_about_rebar_is_out_of_scope_and_one_that_only_mentions_it_is_
     assert about("Reinforced concrete wall", "Wall thickness is not given.") is None
     assert about("Retaining wall T.O.C.", "T.O.C. is SEE PLAN and the plan gives none. Dowels per schedule.") is None
     assert about("Column C-30", "Column C-30 is not located to the grid.") is None
+    # A mark with no row is about the mark, whatever the schedule is called (navy tower S-110, wall W3);
+    # the bars in that schedule are still rebar.
+    assert about("CMU wall mark W3", "Walls are tagged W3, but the Masonry Wall Reinforcing Schedule on that sheet "
+                                     "shows rows for W1 and W2 only.") is None
+    assert about("CMU wall W1", "The Masonry Wall Reinforcing Schedule gives W1 #5 at 24\" and the section #5 at 32\".") == "Rebar detailing"
+    assert about("Beam B7", "The beam reinforcing schedule has no row for the stirrups of B7.") == "Rebar detailing"
     # Nothing held out of scope: nothing is.
     assert rfi_review.out_of_scope_topic({"element": "Beam B1", "issue": "No bottom bars."}, []) is None
 

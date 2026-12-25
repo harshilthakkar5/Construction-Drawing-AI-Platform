@@ -1017,8 +1017,12 @@ def mark_is_element(finding, element: dict) -> bool:
     letters = re.match(r"[A-Z]+", mark or "")
     words = dict(MARK_ELEMENTS).get(letters.group(0)) if letters else None
     # A panel is marked P-1 like a pile: the schedule it is missing from says which.
-    if re.search(r"\bPANEL", (facts.get("schedule") or "").upper()):
+    schedule = (facts.get("schedule") or "").upper()
+    if re.search(r"\bPANEL", schedule):
         words = _PANEL
+    # A block wall may be marked W3 instead of MW-3: its schedule says it is masonry (navy-tower S-110).
+    elif re.search(r"\bMASONRY|\bCMU\b", schedule) and dict(MARK_ELEMENTS)["MW"].search(element.get("name") or ""):
+        return True
     return bool(words and words.search(element.get("name") or ""))  # variants ("4-pile caps") over-match
 
 
@@ -1236,12 +1240,22 @@ def out_of_scope_block(out_of_scope) -> str:
     )
 
 
+# A mark with no row in a schedule is about the mark, even in a "MASONRY WALL REINFORCING SCHEDULE"
+# (navy-tower S-110: wall W3 was set aside as rebar for the schedule's own name).
+_NO_ROW = re.compile(
+    r"\bno\s+(?:\S+\s+){0,3}?(?:entry|row)\b|\bnot\s+(?:listed|scheduled)\b"
+    r"|\b(?:rows?|entr(?:y|ies))\s+for\s+[^.;]{1,60}?\bonly\b|\blists?\s+only\b|\bonly\s+lists?\b", re.I)
+_REBAR_SCHEDULE = re.compile(r"\breinforc(?:ing|ement)\s+(?=(?:schedule|table)\b)", re.I)
+
+
 def out_of_scope_topic(candidate: dict, out_of_scope) -> str | None:
     """The out-of-scope topic a proposed problem is ABOUT: its element, or the first sentence of its
     issue (a later sentence may mention dowels in passing). Pure."""
     issue = str(candidate.get("issue") or "")
     first = re.split(r"(?<=[.;])\s", issue, maxsplit=1)[0]  # outside the f-string: Python 3.11 refuses a backslash there
     text = f"{candidate.get('element') or ''} {first}"
+    if _NO_ROW.search(text):
+        text = _REBAR_SCHEDULE.sub("", text)
     for t in _scope_topics(out_of_scope):
         if re.search(t["pattern"], text, re.I):
             return t["label"]
@@ -2238,6 +2252,13 @@ _ABSENT = re.compile(
     r"|\bdoes\s+not\s+(?:show|give|state|dimension|locate)\b",
     re.I,
 )
+# A detail that is drawn while nothing points to it, or a callout naming no detail: "no callout on
+# A-424 to the A-541 stair details" (navy-tower bidder Q25) was recorded and ended "no issue".
+_NO_CALLOUT = re.compile(
+    r"\bno\s+(?:[\w-]+\s+){0,3}?(?:callouts?|symbols?|bubbles?)\s+(?:[\w/.-]+\s+){0,4}?"
+    r"(?:to|uses?|pointing|points?|referenc\w+|referring|found|cites?)\b"
+    r"|\bno\s+referencing\s+(?:symbols?|callouts?|bubbles?)\b"
+    r"|\bcallouts?\s+(?:[\w/.-]+\s+){0,4}?carr(?:y|ies)\s+no\s+(?:detail|sheet)\b", re.I)
 # Placing an element before sizing it: those absences are the RFI's core.
 _PLACEMENT = re.compile(r"\b(?:dimension\w*|offsets?|locat\w*|centre\w*|center\w*|grid)\b", re.I)
 MAX_UNCLAIMED = 3
@@ -2249,16 +2270,21 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
     sharing two of its words. Not per question: Victaulic RFI 005 was observed ("base
     plate dimensions are not given") in runs whose same question raised only the
     piers' HOLD status, and was dropped there. One per question, placement first,
-    then by how many observations say so. Pure."""
+    then by how many observations say so. One more, last, for a detail nothing
+    points to (`_NO_CALLOUT`), unless a proposal already asks about a callout. Pure."""
     # Stems, so a plural is not a second word: "pier" + "piers" once made "top of pier" cover
     # "the pier centre under the wall is not dimensioned" (Leland RFI 002).
     stems = lambda text: {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
                           for w in _content_words(text)}
     raised = [stems(f"{c.get('issue') or ''} {c.get('element') or ''}") for c in proposed]
     by_check: dict[str, list[dict]] = {}
+    unpointed: dict[str, list[dict]] = {}
     for o in observations:
         text = o.get("statement") or ""
         if not o.get("evidenceIds"):
+            continue
+        if _NO_CALLOUT.search(text):
+            unpointed.setdefault(o["checkId"], []).append(o)
             continue
         if _ABSENT.search(text) and (_GEOMETRY.search(text) or _PLACEMENT.search(text)):
             gap = stems(" ".join(s for s in re.split(r"(?<=[.!?])(?<!\b[A-Z]\.)\s+", text) if _ABSENT.search(s)) or text)
@@ -2267,14 +2293,20 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
             by_check.setdefault(o["checkId"], []).append(o)
     ranked = sorted(by_check.items(), key=lambda kv: (
         not any(_PLACEMENT.search(o["statement"]) for o in kv[1]), -len(kv[1]), kv[0]))
+    ranked = ranked[:MAX_UNCLAIMED]
+    if not any(re.search(r"\bno\s+(?:\S+\s+){0,3}?(?:call[\s-]?outs?|detail\s+references?)\b", str(c.get("issue") or ""), re.I) for c in proposed):
+        ranked += sorted(unpointed.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
     out = []
-    for check_id, obs in ranked[:MAX_UNCLAIMED]:
+    for check_id, obs in ranked:
         first = obs[0]
         out.append({
             "checkId": check_id, "kind": "missing", "disposition": "rfi", "searchFor": "",
             "element": first.get("element") or "", "location": first.get("location") or "",
             "issue": _clip(" ".join(o["statement"] for o in obs), 600),
-            "why": "Discovery recorded that a value needed to place or size this element is not given, and no other "
+            "why": "Discovery recorded that a detail is drawn and no callout points to it, or a callout names no detail. "
+                   "The question is where that detail applies, or which detail does."
+                   if obs is unpointed.get(check_id) else
+                   "Discovery recorded that a value needed to place or size this element is not given, and no other "
                    "proposal covered it.",
             "derivation": "", "impact": "", "unresolvedReason": "",
             "evidenceIds": list(dict.fromkeys(e for o in obs for e in o["evidenceIds"])),

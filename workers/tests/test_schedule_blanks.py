@@ -82,6 +82,15 @@ def test_an_embed_schedule_is_the_schedule_of_ep_marks():
     assert not rfi_review.mark_is_element(f, {"name": "Pile embedment & cutoff"})
 
 
+def test_a_w_mark_on_a_masonry_schedule_belongs_to_the_block_wall_review_too():
+    f = rfi_checks.Finding(check_type="unscheduled_mark", fingerprint="x", confidence="high", subject="", question="",
+                           evidence=[], facts={"mark": "W3", "schedule": "MASONRY WALL SCHEDULE"})
+    assert rfi_review.mark_is_element(f, {"name": "Grouted CMU cells / bond beams (if in scope)"})
+    assert rfi_review.mark_is_element(f, {"name": "Bearing / interior concrete walls"})  # as before
+    f.facts["schedule"] = "WALL SCHEDULE"
+    assert not rfi_review.mark_is_element(f, {"name": "Grouted CMU cells / bond beams (if in scope)"})
+
+
 FIELDS = ["RETAINING WALL MARK", "MAX RETAINED HEIGHT", "FOOTING THICKNESS", "HEEL WIDTH", "TOE WIDTH", "STEM THICKNESS",
           "STEM REINFORCING"]
 
