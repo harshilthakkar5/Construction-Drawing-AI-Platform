@@ -691,6 +691,10 @@ def test_run_all_runs_every_check():
     chunks.append(chunk("lv2", "p11", "SECOND FLOOR\n114'-8\""))
     # A footing top as high as the slab: footing_top_at_slab.
     chunks.append(chunk("ft1", "p9", "TOP OF SLAB = 100'-0\"\nTOF 98'-8\"\nTOF 97'-4\"\nTOF 100'-0\""))
+    # A concrete bollard no sheet details (both disciplines' sheets read), and the floor tied to 862.00' two ways.
+    filler = "TYPICAL WALL SECTION SHOWN HERE. " * 20
+    chunks.append(chunk("nd1", "p9", filler + "101'-0\" = 862.00'"))
+    chunks.append(chunk("nd2", "p10", filler + "CONCRETE FILLED BOLLARD\n100'-0\" = CIVIL 862.00'"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

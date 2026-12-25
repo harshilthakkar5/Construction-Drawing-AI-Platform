@@ -114,7 +114,10 @@
    "attributes": "Coordinate system, benchmark elevation, building rotation",
    "triggers": "Building location/rotation differs Civil vs Arch; benchmark not tied to project 0'-0\"",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "datum_conflict"
+   ]
   },
   {
    "id": "CE-01-04",
@@ -1472,6 +1475,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1543,6 +1549,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1700,6 +1709,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1759,6 +1771,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1777,6 +1792,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -2610,7 +2628,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "datum_conflict"
+   ],
    "tier": "secondary"
   },
   {
@@ -8930,7 +8950,8 @@
     "FL03"
    ],
    "codeChecks": [
-    "element_value_conflict"
+    "element_value_conflict",
+    "concrete_item_no_detail"
    ],
    "tier": "primary"
   },
@@ -9168,7 +9189,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {
@@ -9853,7 +9876,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {
@@ -9901,7 +9926,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {

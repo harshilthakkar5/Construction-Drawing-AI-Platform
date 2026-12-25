@@ -83,6 +83,10 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "pit_depth_conflict",
                # stairs.py: concrete steps no sheet details, or a flight whose risers do not add up
                "stair_gap",
+               # no_detail.py: bollards, equipment pads, pole bases ... called for and sized on no sheet
+               "concrete_item_no_detail",
+               # datums.py: the project's own zero tied to two civil elevations
+               "datum_conflict",
                # sog_thickness.py: a slab-on-grade thickness architectural prints and structural never does
                "slab_thickness_conflict",
                # two_values.py: one concrete element's strength, pad or insulation given two values
@@ -1996,6 +2000,18 @@ def run_all(
         import stairs
 
         found, said = stairs.stair_gaps(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("concrete_item_no_detail"):
+        import no_detail
+
+        found, said = no_detail.items_without_detail(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("datum_conflict"):
+        import datums
+
+        found, said = datums.datum_conflicts(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("pit_depth_conflict"):

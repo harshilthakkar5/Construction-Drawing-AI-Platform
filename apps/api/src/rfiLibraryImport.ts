@@ -143,11 +143,13 @@ export const LINKS: Record<string, Link> = {
   // stairs.py: concrete steps no sheet details, a flight whose risers do not add up.
   "CE-09-01": { catalogue: ["G02", "FL02"], codeChecks: ["stair_gap"] },
   "CE-09-02": { catalogue: ["FL02"], codeChecks: ["stair_gap"] },
-  "CE-09-03": { catalogue: ["FL03"] },
+  // no_detail.py: an item called for and sized on no sheet.
+  "CE-09-03": { catalogue: ["FL03"], codeChecks: ["concrete_item_no_detail"] },
   "CE-09-04": { catalogue: ["FL03"] },
   "CE-09-05": { catalogue: ["FL03"] },
   "CE-09-06": { catalogue: ["F01"] },
-  "CE-09-07": { catalogue: ["F01"] },
+  "CE-09-07": { catalogue: ["F01"], codeChecks: ["concrete_item_no_detail"] },
+  "CE-09-07-Q02": { codeChecks: ["concrete_item_no_detail"] },
   "CE-09-08": { catalogue: ["C01"] },
   "CE-09-09": { catalogue: ["C01"] },
   "CE-09-10": { catalogue: ["F01", "F04"] },
@@ -155,11 +157,13 @@ export const LINKS: Record<string, Link> = {
   "CE-10-03": { catalogue: ["FL02", "FL04"] },
   "CE-10-04": { catalogue: ["FL02", "FL04"] },
   "CE-10-05": { catalogue: ["FL04"] },
-  "CE-10-06": { catalogue: ["FL02"] },
+  "CE-10-06": { catalogue: ["FL02"], codeChecks: ["concrete_item_no_detail"] },
   "CE-10-07": { catalogue: ["F02"], codeChecks: ["unscheduled_mark", "footing_size_conflict", "wall_thickness_conflict"] },
   "CE-10-08": { catalogue: ["FL03"] },
-  "CE-10-09": { catalogue: ["FL02"] },
-  "CE-10-10": { catalogue: ["F01"] },
+  "CE-10-09": { catalogue: ["FL02"], codeChecks: ["concrete_item_no_detail"] },
+  "CE-10-09-Q03": { codeChecks: ["concrete_item_no_detail"] },
+  "CE-10-10": { catalogue: ["F01"], codeChecks: ["concrete_item_no_detail"] },
+  "CE-10-10-Q02": { codeChecks: ["concrete_item_no_detail"] },
   "CE-10-11": { catalogue: ["F01"] },
   "CE-11-01": { catalogue: ["C02", "FL02", "O01"] },
   "CE-11-02": { catalogue: ["FL02", "FL03"] },
@@ -185,6 +189,9 @@ export const LINKS: Record<string, Link> = {
   // sog_thickness.py: an architectural slab on grade thickness structural never gives.
   "CE-06-01-Q01": { catalogue: ["FL02"], codeChecks: ["slab_thickness_conflict"] },
   // Backlog 15: checks these elements already answered but ran only when a tertiary question was ticked.
+  // datums.py: the project's zero tied to two civil elevations.
+  "CE-01-03": { codeChecks: ["datum_conflict"] },
+  "CE-01-03-Q04": { codeChecks: ["datum_conflict"] },
   "CE-01-04": { codeChecks: ["element_value_conflict"] },
   "CE-01-07-Q01": { codeChecks: ["missing_detail"] },
   // A below-grade room's walls are basement walls.
@@ -192,7 +199,7 @@ export const LINKS: Record<string, Link> = {
   // two_values.py: one element's strength, pad thickness or insulation given two values.
   "CE-01-04-Q01": { codeChecks: ["element_value_conflict"] },
   "CE-02-03-Q02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
-  "CE-09-03-Q02": { catalogue: ["FL03"], codeChecks: ["element_value_conflict"] },
+  "CE-09-03-Q02": { catalogue: ["FL03"], codeChecks: ["element_value_conflict", "concrete_item_no_detail"] },
   "CE-10-01-Q02": { catalogue: ["FL02", "FL04"], codeChecks: ["element_value_conflict"] },
   "CE-08-08-Q01": { codeChecks: ["element_value_conflict"] },
   // level_elevations.py: one named level marked at two heights.

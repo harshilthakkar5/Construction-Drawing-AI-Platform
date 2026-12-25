@@ -898,17 +898,20 @@ _TRUST_RULES = (
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
-                    "level_elevation_conflict", "footing_top_at_slab")
+                    "level_elevation_conflict", "footing_top_at_slab",
+                    "concrete_item_no_detail", "datum_conflict")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
-# the one to four sheets a review picked.
-SET_CODE_CHECKS = ("missing_plan_level",)
+# the one to four sheets a review picked. So with an item NO sheet details, and
+# the note tying the project's zero to civil's.
+SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_conflict")
 # Checks about a reviewed SHEET rather than any one question, so every "By element" review runs them
 # (SHEET_CREDIT stands where a question id would: no question's outcome claims them). Concrete work only:
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
 # landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
-SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell")
+SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell",
+                     "missing_detail")
 SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
@@ -932,6 +935,8 @@ CODE_CHECK_WORDS = {
     "door_not_on_plan": "a door in the door schedule that no floor plan tags",
     "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
     "stair_gap": "concrete steps no sheet details, or stair risers that do not add up to the height given",
+    "concrete_item_no_detail": "bollards, equipment pads, pole bases and the like called for with no detail or size on any sheet",
+    "datum_conflict": "the project's floor elevation tied to two different civil elevations",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
     "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) given two values",
@@ -1058,7 +1063,11 @@ MARK_CHECKS = ("unmarked_element", "unscheduled_mark")
 
 
 def mark_is_element(finding, element: dict) -> bool:
-    """Whether a mark-shaped code finding is about THIS library element."""
+    """Whether a mark-shaped code finding, or an item with no detail, is about THIS library element."""
+    if finding.check_type == "concrete_item_no_detail":
+        import no_detail
+
+        return no_detail.is_about((finding.facts or {}).get("item", ""), element.get("name") or "")
     if finding.check_type not in MARK_CHECKS:
         return True
     facts = finding.facts or {}
@@ -1115,7 +1124,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     another sheet) and keep only findings standing on a reviewed page — except
     SET_CODE_CHECKS, whose findings are about the set as a whole. The
     SHEET_CODE_CHECKS must also touch a structural sheet and be in scope, unless
-    a ticked question links to them (`asked`: U-07 wants every sheet's pointers)."""
+    a ticked question (`asked`: U-07 wants every sheet's pointers) or the element links to them."""
     wanted = check_types & set(TEXT_CODE_CHECKS + PDF_CODE_CHECKS)
     if not wanted:
         return [], []
@@ -1124,14 +1133,16 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     on_mine = lambda f: any((e.get("documentId"), e.get("pageNumber")) in mine for e in f.evidence if e.get("role", "finding") == "finding")
     findings, notes = [], []
     text = wanted & set(TEXT_CODE_CHECKS)
+    own = {*asked, *(((scope.get("library") or {}).get("element") or {}).get("codeChecks") or [])}
+    structural = {(p.document_id, p.page_number) for p in pages if p.discipline == "structural"}
+    concrete = lambda f: (f.check_type not in SHEET_CODE_CHECKS or f.check_type in own
+                          or (any((e.get("documentId"), e.get("pageNumber")) in structural for e in f.evidence)
+                              and not out_of_scope_topic({"element": f.subject}, scope.get("outOfScope"))))
     if text:
         t = time.monotonic()
         found, more = rfi_checks.run_all(pages, chunks, None, only=text)
-        structural = {(p.document_id, p.page_number) for p in pages if p.discipline == "structural"}
-        concrete = lambda f: (any((e.get("documentId"), e.get("pageNumber")) in structural for e in f.evidence)
-                              and not out_of_scope_topic({"element": f.subject}, scope.get("outOfScope")))
         findings += [f for f in found if f.check_type in SET_CODE_CHECKS
-                     or (on_mine(f) and (f.check_type not in SHEET_CODE_CHECKS or f.check_type in asked or concrete(f)))]
+                     or (on_mine(f) and concrete(f))]
         notes += more
         log.info("rfi review: code checks %s took %.1fs", ", ".join(sorted(text)), time.monotonic() - t)
     reviewed = [p for p in pages if (p.document_id, p.page_number) in mine]
@@ -1187,7 +1198,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                                            toppings, trench_drains, existing_walls, floor_finishes) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
-                findings += found
+                findings += filter(concrete, found)
                 notes += more
                 log.info("rfi review: code check %s took %.1fs (%d finding(s))", check_type, time.monotonic() - t, len(found))
             except Exception as exc:  # a check failing is a note, never a failed review

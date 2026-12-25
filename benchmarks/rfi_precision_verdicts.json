@@ -964,11 +964,82 @@
    "verdict": "real",
    "why": "bidder Q23: S-120 to be revised to 97'-2\""
   },
-  {"set": "9502", "check": "existing_wall_new_footing", "subject": "Wall labeled existing with new footing mark W24 on S200", "verdict": "real", "why": "EXISTING points at the wall that carries W24 of the new footing schedule (bidder Q33)"},
-  {"set": "9782-ops", "check": "trench_drain_missing", "subject": "Trench drains TD-1 on plumbing plans only", "verdict": "real", "why": "nine garage runs on P101B1/B2, only a slope line on S101B/A101B (bidder Add. 5 Q11)"},
-  {"set": "9782-ops", "check": "floor_finish_conflict", "subject": "Concrete floor finish differs between AI101 and AI601", "verdict": "real", "why": "rooms 153 and 159 at the door symbols (bidder Add. 2 Q21-22)"},
-  {"set": "9782-ops", "check": "tag_value_conflict", "subject": "EWC-1 flow differs between drawings", "verdict": "false", "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"},
-  {"set": "9502", "check": "CE-10-02-U-07", "subject": "Which curb details apply to the 18\" standard and mountable curb and gutter on C301?", "verdict": "real", "why": "C301 names three curb types; C601 titles one 18\" reject mountable detail and city types D/E/G/H/X, none of which C301 names"},
-  {"set": "9502", "check": "CE-10-02-Q01", "subject": "Limits and transition lengths for curb types and flush/thickened edge sidewalk on C301", "verdict": "unclear", "why": "C301 draws the limits to scale; no transition length is printed, which may be left to the standard details"}
+  {
+   "set": "9502",
+   "check": "existing_wall_new_footing",
+   "subject": "Wall labeled existing with new footing mark W24 on S200",
+   "verdict": "real",
+   "why": "EXISTING points at the wall that carries W24 of the new footing schedule (bidder Q33)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "trench_drain_missing",
+   "subject": "Trench drains TD-1 on plumbing plans only",
+   "verdict": "real",
+   "why": "nine garage runs on P101B1/B2, only a slope line on S101B/A101B (bidder Add. 5 Q11)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "floor_finish_conflict",
+   "subject": "Concrete floor finish differs between AI101 and AI601",
+   "verdict": "real",
+   "why": "rooms 153 and 159 at the door symbols (bidder Add. 2 Q21-22)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "tag_value_conflict",
+   "subject": "EWC-1 flow differs between drawings",
+   "verdict": "false",
+   "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Which curb details apply to the 18\" standard and mountable curb and gutter on C301?",
+   "verdict": "real",
+   "why": "C301 names three curb types; C601 titles one 18\" reject mountable detail and city types D/E/G/H/X, none of which C301 names"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Limits and transition lengths for curb types and flush/thickened edge sidewalk on C301",
+   "verdict": "unclear",
+   "why": "C301 draws the limits to scale; no transition length is printed, which may be left to the standard details"
+  },
+  {
+   "set": "9358",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the equipment pads (P501, M301, AS1.1, AS1.2)",
+   "verdict": "real",
+   "why": "P501 and M301 send the pad details to the architect, AS1.1 back to MEP and civil, A1.1 to the trades; no sheet prints a thickness"
+  },
+  {
+   "set": "9358",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the generator pad (E002)",
+   "verdict": "real",
+   "why": "E002 note E25 gives only the top, 6\" above grade; C 300 and C 500 only mark the generator's place"
+  },
+  {
+   "set": "8027",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the equipment pads (M000, M351, P000, P300)",
+   "verdict": "real",
+   "why": "M000 and P000 note 16 give the 6\" past the equipment and no thickness; no S, A or C sheet names a pad"
+  },
+  {
+   "set": "9782-parks",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the bollards (A101)",
+   "verdict": "real",
+   "why": "Keynotes 2 and 3 place 4\" and 8\" bollards at the doors; no A or S sheet of the Parks set shows a footing (the Ops set has one at 19/S501)"
+  },
+  {
+   "set": "9502",
+   "check": "datum_conflict",
+   "subject": "Project elevation tied to the site two ways: 100.00' = 862.00' on A100, 0.00' = 862.00' on P201",
+   "verdict": "real",
+   "why": "P201's own drain, 97.61' = 859.61', only works from 100.00'; its floor is printed 0.00'"
+  }
  ]
 }

@@ -2933,6 +2933,14 @@ false one is a question someone has to answer:
     schedule on another sheet (one louver schedule per building), and skips a sheet whose other table lists the letters (wind zones D1-D5).
     `open_item_note` skips a legend's sample, its letters spelled out beside it (`legend_symbol`: "TOF XX'-XX\"").
     `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
+  * `concrete_item_no_detail` (`workers/src/no_detail.py`, text) — bollards, equipment / generator / dumpster pads, pole, flagpole and sign
+    bases a sheet calls for and NO sheet sizes (9358 M301 "REFER TO ARCHITECTURAL PLANS FOR HOUSEKEEPING PAD DETAILS", AS1.1 "SEE MEP AND
+    CIVIL"). Any structural mention, a size beside it, a detail title or a pointer to a detail answers it; OCR text answers, never raises; silent
+    unless every S and A sheet's text was read. A finding answers only its own item's element (`mark_is_element`). Medium. Four over the
+    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read.
+  * `datum_conflict` (`workers/src/datums.py`, text) — the project's floor tied to two civil elevations: 9502 P201 "ARCHITECTURAL FFE: 0.00' /
+    CIVIL FFE: 862.00'" beside A100's 100'-0" = 862.00'. Two SHEETS measuring from 0 and 100 is a convention, one sheet doing both is not. Medium,
+    CE-01-03. Its only finding over the eight sets. Both are `SET_CODE_CHECKS`: kept whatever sheets the review read.
   * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
     STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both
     silent), or a flight that does not add up (A3.5 "16 RISERS @ 7" = 9'-7""; allows 1/8" a riser). Pan and precast stairs are the
@@ -3642,7 +3650,7 @@ catalogue ones, then runs the code checks the asked questions link to on the rev
 `column_schedule` on the pages) and credits each finding to every question it answers
 (`code_checks_for`). Catalogue questions get their `RFI_QUESTION_CODE_CHECKS` the same way, so a
 targeted review of S2.30-B with F04 now runs the type-mark check. `dangling_reference` joined the SHEET_CODE_CHECKS (92 of 120 elements skipped it by default, it hangs on U-07): on structural sheets only, unless a ticked U-07 asks for every sheet's (`asked`); and `unmarked_element` hangs on CE-07-01-Q01, Columns' primary question. On the six bid sets' structural sheets they find S8.13, S400, S401, S410, S411 and the unmarked garage column, all real. MW (masonry wall) is a MARK_ELEMENTS family, answering block and bearing walls only, and those two elements (CE-07-06, CE-07-11) carry `unscheduled_mark`: the garage's MW-2 (bidder Q27) is the one finding over the six sets. Tilt-up panels (CE-07-07) run the same three wall checks, unproven: no set holds a tilt-up panel; a mark missing from a PANEL schedule is a panel's, never a pile's (both are marked P-1). An ELEMENT can carry code checks of its own (`codeChecks` in LINKS → `scope.library.element`, `rfi_review.linked_checks`): every review of it runs them whichever questions are ticked, and they answer no question's outcome. CE-04-08 (foundation / stem / frost walls) runs `wall_without_section`, `wall_material_conflict` and `footing_size_conflict`, since its default ticks are the universal questions, which link to none of them; over the six bid sets that is 6 findings, all on 9502 (Q26/Q27, Q35, Q36, Q38 among them). Three more
-(`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`) are about a SHEET, not a question, so every
+(`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`; since then also `missing_detail`) are about a SHEET, not a question, so every
 By element review runs them (credited to `SHEET_CREDIT`, never to a question's outcome) and keeps a finding only when it
 touches a structural sheet and is not about an out-of-scope topic (9361's `#5 DOWELS AT xx"` is rebar). Until Dec 2026 only
 the hidden project scan ran them. `schedule_not_used` trusts the absence when any schedule of the same DISCIPLINE is called
