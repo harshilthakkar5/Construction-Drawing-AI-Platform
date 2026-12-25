@@ -3299,7 +3299,8 @@ changes two of eight Victaulic elements (piers → S3.2, footing steps → S3.1)
 `unclaimed_absences` now drops an observed absence only when a proposal shares two words with THAT gap, not when its
 question has any proposal (the base plate gap sat under a question that raised only the piers' HOLD status); "not
 legible" is never an absence. A detail nothing points to (`_NO_CALLOUT`: "No callout on A-424 to the A-541 pan stair details", navy-tower
-bidder Q25, had ended "no issue") goes too, in one extra slot after the absences, unless a proposal already asks about a callout. A mark with no row in a
+bidder Q25, had ended "no issue") goes too, in one extra slot after the absences, unless a proposal asks about THAT detail's callout
+(three quarters of its words and sheets: 9502's box curb was dropped because another proposal said the standard curb had no detail reference). A mark with no row in a
 schedule is never rebar because the schedule is titled "… REINFORCING SCHEDULE" (`_NO_ROW`), and a W mark on a MASONRY schedule is also the block wall
 elements' (`mark_is_element`). `_ask` checks for a cancel before EVERY call: a cancelled review paid for discovery's follow-up.
 Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_use_aids` (By element) lists a reviewed sheet's details about the
@@ -3308,6 +3309,9 @@ discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4"
 finding; quiet unless some sheet does call one out. Over 14 stored element reviews it speaks on 2 (navy-tower Q25 and one harmless).
 The verifier then set it aside as "called out on A-403, so not orphaned": a callout on ANOTHER sheet does not say which detail applies on this one, so
 `called_elsewhere` keeps such a rejection LOW, asking which details apply (`kept_for_callout`), unless the reason says where the sheet itself points.
+The next paid run set it aside in other words ("A-424 calls out details on A-543 and A-544", which are wall and slab edges), so where the app MEASURED
+the gap (`detail_use_aids`' silent sheets, `uncalled`) the wording no longer decides: only a callout to that detail sheet, a sheet that does not draw
+the element, a duplicate, the specs or the field settles it. A picked sheet calling out the element's details on another reviewed sheet is not silent.
 `review_aids._display_lines` reads text only: "dict" also decoded every picture (same lines on 54 pages, 2.7x faster).
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,

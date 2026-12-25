@@ -63,6 +63,11 @@ words structure never prints" gives 32 notes, nearly all right), 9361 q8, q30 an
 edge detail that nobody drew: no drawn thing to compare), navy-tower q30 and q31 (CMU in A-522's details, none on S-114/S-314: nothing printed
 ties a detail to the place on the structural plan) and q53 (a lintel nobody mentions).
 
+**Both callout questions, paid again the same day (runs 48263be6 and f04e35ce, $0.36).** Each was noticed by the first step and dropped by a rule,
+and both rules are fixed (`unclaimed_absences`, `called_elsewhere`). Replayed free from the saved answers, both questions are now kept, low; the
+curb replay answers for the verifier with the first curb run's real rejection, since it was never asked. Over 22 stored reviews the first rule adds
+that one question and nothing else. Not counted in the scorecard until a run finds them.
+
 ## Test sets
 
 City of Madison public bid drawings, `https://www.cityofmadison.com/business/pw/contracts/documents/<file>`. Title-block

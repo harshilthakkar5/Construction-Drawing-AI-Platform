@@ -277,7 +277,8 @@ def test_callouts_are_read_from_the_stored_text():
 def test_the_hint_names_the_picked_sheet_that_calls_out_none_of_the_elements_details():
     details = {"A2": "METAL PAN STAIR BASE", "C3": "METAL PAN STAIR TOP", "C1": "DOOR HEAD", "C2": "TYPICAL PAN STAIR RAIL"}
     texts = [("A-403", "C3\nSim\nA-541"), ("A-424", "A1\nA-543"), ("A-404", "C1\nA-541")]
-    hint = dm.use_hint("A-541", details, STAIR, texts, ["A-424", "A-541"])
+    hint, silent = dm.use_hint("A-541", details, STAIR, texts, ["A-424", "A-541"])
+    assert silent == ["A-424"]
     assert 'A2/A-541 "METAL PAN STAIR BASE": no callout found' in hint and '"METAL PAN STAIR TOP": called out on A-403' in hint
     assert "found on A-424." in hint and "DOOR HEAD" not in hint and "TYPICAL" not in hint
     # Quiet when the picked sheet does point to one, or when no sheet points to any (typical details).

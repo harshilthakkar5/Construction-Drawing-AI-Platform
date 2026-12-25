@@ -302,15 +302,21 @@ def names_element(title: str, alternatives) -> bool:
     return any(len(set(a) & words) >= min(2, len(set(a))) for a in alternatives)
 
 
-def use_hint(sheet: str, details: dict, alternatives, texts, picked) -> str | None:
-    """Where the details on `sheet` about the reviewed element are called out, and which of the
+def element_callers(sheet: str, details: dict, alternatives, texts) -> dict[str, list[str]]:
+    """detail on `sheet` TITLED for the element → the sheets that call it out. Pure."""
+    used = called_from(texts, sheet)
+    return {k: sorted(set(used.get(_key(k), []))) for k, t in details.items()
+            if names_element(t, alternatives) and not _APPLIES_EVERYWHERE.search(t.upper())}
+
+
+def use_hint(sheet: str, details: dict, alternatives, texts, picked) -> tuple[str, list[str]] | None:
+    """(hint, silent sheets): where the details on `sheet` about the reviewed element are called out, and which of the
     sheets the person PICKED call out none of them. Navy-tower bidder Q25: A-541's metal pan stair
     details are called out on A-403 and never on A-424, the tower's own stair section. Said only
     when some sheet does call one out (so the set uses callouts for them) and a picked one does not. A
     hint, never a finding. Pure."""
-    mine = {k: t for k, t in details.items() if names_element(t, alternatives) and not _APPLIES_EVERYWHERE.search(t.upper())}
-    used = called_from(texts, sheet)
-    where = {k: sorted(set(used.get(_key(k), []))) for k in mine}
+    where = element_callers(sheet, details, alternatives, texts)
+    mine = {k: details[k] for k in where}
     callers = {s.upper() for sheets in where.values() for s in sheets}
     silent = [p for p in picked if p.upper() != sheet.upper() and p.upper() not in callers]
     if not callers or not silent:
@@ -321,7 +327,7 @@ def use_hint(sheet: str, details: dict, alternatives, texts, picked) -> str | No
             f"No callout to any of them was found on {', '.join(silent)}. If one of those sheets draws this element, the "
             "question is WHICH of these details applies there, unless another detail it points to shows the same construction. If you "
             "record it, cite that sheet's own evidence and the detail's, not only this note. The app can miss a callout drawn as lines, so look "
-            "at the sheet before treating this as a problem.")
+            "at the sheet before treating this as a problem."), silent
 
 
 def _key(n: str) -> str:

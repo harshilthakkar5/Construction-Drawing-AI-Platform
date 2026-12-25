@@ -637,9 +637,9 @@ def unpointed_detail_aids(project_id: str, scope: dict, open_page) -> list[tuple
     return out
 
 
-def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str]]:
-    """(detail sheet, hint) saying where a reviewed sheet's details about the library element
-    are called out (detail_map.use_hint). By element only. Callouts come from the STORED text of
+def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str, list[str]]]:
+    """(detail sheet, hint, the picked sheets that call none of them out) saying where a reviewed
+    sheet's details about the library element are called out (detail_map.use_hint). By element only. Callouts come from the STORED text of
     every live page, so nothing but the reviewed detail sheets is opened."""
     import detail_map
     import review_aids
@@ -658,7 +658,7 @@ def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict,
     # A detail sheet or a schedule draws no place of its own to point from.
     no_place = {s for s, _, kind in rows if kind in ("detail", "schedule", "notes")}
     picked = [(s, d) for s, d in picked if s not in no_place]
-    out = []
+    texts, titled = [r[:2] for r in rows], []
     for p in scope.get("pages", []):
         if not p.get("sheetNumber") or (p["documentId"], p["pageNumber"]) not in likely:
             continue
@@ -668,11 +668,17 @@ def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict,
         lines = review_aids._display_lines(page)
         details = (detail_map.zone_titles(lines) | detail_map.own_titles(lines, p["sheetNumber"])
                    | {n: t for n, t, _ in review_aids.detail_titles(lines) if n})
+        titled.append((p, details))
+    # A sheet that calls out the element's details on ANOTHER sheet has its answer there.
+    pointing = {s for p, details in titled for sheets in
+                detail_map.element_callers(p["sheetNumber"], details, words, texts).values() for s in sheets}
+    out = []
+    for p, details in titled:
         # An architectural plan does not call out the structural set's details.
-        same = [s for s, d in picked if d == p.get("discipline")]
-        hint = detail_map.use_hint(p["sheetNumber"], details, words, [r[:2] for r in rows], same)
+        same = [s for s, d in picked if d == p.get("discipline") and s not in pointing]
+        hint = detail_map.use_hint(p["sheetNumber"], details, words, texts, same)
         if hint:
-            out.append((p, hint))
+            out.append((p, *hint))
     return out
 
 
@@ -2307,11 +2313,18 @@ _ABSENT = re.compile(
 _NO_CALLOUT = re.compile(
     r"\bno\s+(?:[\w-]+\s+){0,3}?(?:callouts?|symbols?|bubbles?)\s+(?:[\w/.-]+\s+){0,4}?"
     r"(?:to|uses?|pointing|points?|referenc\w+|referring|found|cites?)\b"
+    # "No box curb callout was seen on the C301 site plan" (9502 bidder Q13, a second run).
+    r"|\bno\s+(?:[\w-]+\s+){0,3}?callouts?\s+(?:is|are|was|were)\s+(?:seen|found|shown|identified|located|noted)\s+(?:on|in)\b"
     r"|\bno\s+referencing\s+(?:symbols?|callouts?|bubbles?)\b"
     r"|\bcallouts?\s+(?:[\w/.-]+\s+){0,4}?carr(?:y|ies)\s+no\s+(?:detail|sheet)\b", re.I)
 # Placing an element before sizing it: those absences are the RFI's core.
 _PLACEMENT = re.compile(r"\b(?:dimension\w*|offsets?|locat\w*|centre\w*|center\w*|grid)\b", re.I)
 MAX_UNCLAIMED = 3
+
+
+# Said of any callout, so no sign of which detail is meant.
+_CALLOUT_WORDS = {"callout", "detail", "reference", "referencing", "symbol", "bubble", "seen", "found", "see", "sheet", "plan", "section",
+                  "site", "none", "carry", "point", "pointing", "use", "titled"}
 
 
 def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[dict]:
@@ -2321,7 +2334,8 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
     plate dimensions are not given") in runs whose same question raised only the
     piers' HOLD status, and was dropped there. One per question, placement first,
     then by how many observations say so. One more, last, for a detail nothing
-    points to (`_NO_CALLOUT`), unless a proposal already asks about a callout. Pure."""
+    points to (`_NO_CALLOUT`), unless a proposal already asks about THAT detail's callout: 9502's
+    box curb was dropped because another proposal said the standard curb had no detail reference. Pure."""
     # Stems, so a plural is not a second word: "pier" + "piers" once made "top of pier" cover
     # "the pier centre under the wall is not dimensioned" (Leland RFI 002).
     stems = lambda text: {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
@@ -2329,12 +2343,19 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
     raised = [stems(f"{c.get('issue') or ''} {c.get('element') or ''}") for c in proposed]
     by_check: dict[str, list[dict]] = {}
     unpointed: dict[str, list[dict]] = {}
+    # What a callout gap is about: its words and its sheets, not the detail numbers ("C3, A2 or A4").
+    named = lambda text: stems(re.sub(_SHEET_TOKEN, " ", text)) - _CALLOUT_WORDS | {
+        s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text) if not re.fullmatch(r"[A-Ka-k]\d{1,2}\.?", s)}
+    asked = [named(f"{c.get('issue') or ''} {c.get('element') or ''}") for c in proposed
+             if re.search(r"\bno\s+(?:\S+\s+){0,3}?(?:call[\s-]?outs?|detail\s+references?)\b", str(c.get("issue") or ""), re.I)]
     for o in observations:
         text = o.get("statement") or ""
         if not o.get("evidenceIds"):
             continue
         if _NO_CALLOUT.search(text):
-            unpointed.setdefault(o["checkId"], []).append(o)
+            about = named(f"{_callout_claim({'issue': text})} {o.get('element') or ''}")
+            if not any(len(about & words) >= 0.75 * len(about) for words in asked):
+                unpointed.setdefault(o["checkId"], []).append(o)
             continue
         if _ABSENT.search(text) and (_GEOMETRY.search(text) or _PLACEMENT.search(text)):
             gap = stems(" ".join(s for s in re.split(r"(?<=[.!?])(?<!\b[A-Z]\.)\s+", text) if _ABSENT.search(s)) or text)
@@ -2344,8 +2365,7 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
     ranked = sorted(by_check.items(), key=lambda kv: (
         not any(_PLACEMENT.search(o["statement"]) for o in kv[1]), -len(kv[1]), kv[0]))
     ranked = ranked[:MAX_UNCLAIMED]
-    if not any(re.search(r"\bno\s+(?:\S+\s+){0,3}?(?:call[\s-]?outs?|detail\s+references?)\b", str(c.get("issue") or ""), re.I) for c in proposed):
-        ranked += sorted(unpointed.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
+    ranked += sorted(unpointed.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
     out = []
     for check_id, obs in ranked:
         first = obs[0]
@@ -2954,17 +2974,25 @@ _CALLED_ON = re.compile(r"\b(?:called\s+out|referenced|cited|used)\s+(?:on|from|
 _POINTS = re.compile(r"\b(?:calls?\s+out|points?\s+to|refers?\s+to|references|directs?)\b", re.I)
 
 
+_NOT_DRAWN = re.compile(r"\b(?:does|do)\s+not\s+(?:draw|show|include|contain|have)\b(?!.*\bcall[\s-]?outs?\b)", re.I)
+
+
 def _callout_claim(candidate: dict) -> str:
     """The sentences of a problem saying no callout to a detail was found, or "". Pure."""
     return " ".join(s for s in _sentences(candidate.get("issue")) if _NO_CALLOUT.search(s))
 
 
-def called_elsewhere(decision: dict | None, candidate: dict) -> bool:
-    """A rejection of "no callout on THIS sheet to that detail" that only says ANOTHER sheet
-    has one. Pure. A callout on A-403 does not say which detail applies on A-424: navy-tower
+def called_elsewhere(decision: dict | None, candidate: dict, uncalled: dict[str, list[str]] | None = None) -> bool:
+    """A rejection of "no callout on THIS sheet to that detail" that does not say this sheet has
+    one: it says ANOTHER sheet does, or, when the app itself measured the gap, anything else. Pure. A callout on A-403 does not say which detail applies on A-424: navy-tower
     bidder Q25 was set aside on "called out on A-403, so the details are not orphaned", and the
     designer had to answer that the A-541 details apply. A reason saying where the sheet itself
-    points, or resting on a duplicate, the specs or the field, stands."""
+    points, or resting on a duplicate, the specs or the field, stands.
+
+    `uncalled` (detail sheet -> the picked sheets calling out none of its details titled for the
+    element, detail_use_aids) is read from every sheet's text, so the reason's wording no longer
+    decides: the next run set Q25 aside on "A-424 calls out details on A-543 and A-544", which are
+    wall and slab edges at the stair. Only a callout to THAT sheet answers it."""
     claim = _callout_claim(candidate)
     if not claim or not decision or decision.get("decision") != "reject":
         return False
@@ -2973,19 +3001,30 @@ def called_elsewhere(decision: dict | None, candidate: dict) -> bool:
         return False
     named = lambda text: {s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text)}
     about = named(claim)
+    callers = {s for m in _CALLED_ON.findall(reason) for s in named(m)}
+    measured = {s.upper(): {x.upper() for x in silent} for s, silent in (uncalled or {}).items()}
+    for sheet in about & set(measured):
+        silent = measured[sheet] & about
+        if silent and not callers & silent:
+            # A sheet that calls this one out after all, or does not draw the element, is an answer.
+            return not any(named(s) & silent and (_POINTS.search(s) and sheet in named(s) or _NOT_DRAWN.search(s))
+                           for s in _sentences(reason))
     if any(_POINTS.search(s) and named(s) & about for s in _sentences(reason)):
         return False
-    callers = {s for m in _CALLED_ON.findall(reason) for s in named(m)}
     return bool(callers) and not callers & about
 
 
 def kept_for_callout(candidate: dict, decision: dict) -> dict:
     """The decision a `called_elsewhere` rejection becomes: LOW, asking which detail applies. Pure."""
     claim = _callout_claim(candidate)
-    why = f"{decision.get('why') or candidate.get('why') or ''} Verification said another sheet calls the detail out, " \
-          "which does not say whether it applies here."
+    # A detail nothing calls out ("No box curb callout was seen on C301", drawn on C600) may apply nowhere.
+    location = candidate.get("location") or ""
+    on = f" ({location})" if _SHEET_TOKEN.search(location) and not any(s in claim for s in _SHEET_TOKEN.findall(location)) else ""
+    where = ", or that this detail is not used" if on else ""
+    why = f"{decision.get('why') or candidate.get('why') or ''} Verification pointed to another sheet or detail, " \
+          "which does not say whether this one applies here."
     return dict(decision, decision="keep", subject=_text(f"Which detail applies: {candidate.get('element') or claim}", 120),
-                question=f"{claim.rstrip('.')}. Please confirm which details apply there.",
+                question=f"{claim.rstrip('.')}{on}. Please confirm which details apply there{where}.",
                 why=why.strip(), confidence="low", priority="normal")
 
 
@@ -5389,6 +5428,7 @@ def _prepare(run: dict):
     index_aids: list[Evidence] = []
     # C03: every column-mark occurrence on each rendered page, measured.
     measured: dict[tuple[str, int], OccurrencePage] = {}
+    uncalled: dict[str, list[str]] = {}  # detail sheet -> picked sheets that call out none of its details (detail_use_aids)
     code_docs = {p["documentId"] for p in scope.get("pages", [])} if set(linked) & set(TEXT_CODE_CHECKS + PDF_CODE_CHECKS) else set()
     code_found: list = []
     with _documents(project_id, sorted({p["documentId"] for p in scope.get("pages", [])} | code_docs)) as open_page:
@@ -5464,7 +5504,9 @@ def _prepare(run: dict):
             log.exception("rfi review: the unpointed-detail hint failed")
             unpointed = []
         try:
-            unpointed = unpointed + detail_use_aids(project_id, scope, open_page)
+            use = detail_use_aids(project_id, scope, open_page)
+            unpointed = unpointed + [(p, text) for p, text, _ in use]
+            uncalled = {p["sheetNumber"]: silent for p, _, silent in use}
         except Exception:
             log.exception("rfi review: the detail-use hint failed")
         steps.done("the detail callouts")
@@ -5594,6 +5636,7 @@ def _finish(p, discover) -> dict:
     notes, planned, search_log, omissions = p.notes, p.planned, p.search_log, p.omissions
     usage, max_input, max_batches = p.usage, p.max_input, p.max_batches
     grid_found, texts, aids, index_aids, measured = p.grid_found, p.texts, p.aids, p.index_aids, p.measured
+    uncalled = p.uncalled
     overlay, all_images, evidence, stored = p.overlay, p.all_images, p.evidence, p.stored
     element, schedule_sheets = p.element, p.schedule_sheets
     exact, already, checked, element_block = p.exact, p.already, p.checked, p.element_block
@@ -5855,7 +5898,7 @@ def _finish(p, discover) -> dict:
                                           rule="two details a plan cuts at one place show one element")
                         accept(moved, kept_decision)
                         continue
-                    if called_elsewhere(decision, candidate):
+                    if called_elsewhere(decision, candidate, uncalled):
                         notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=decision,
                                           rule="a callout on another sheet does not say which detail applies here")
@@ -5945,7 +5988,7 @@ def _finish(p, discover) -> dict:
                         # Kept only because the system pushed back on the first
                         # rejection: never more than medium.
                         accept(candidate, dict(decision, confidence="low" if decision["confidence"] == "low" else "medium"))
-                    elif called_elsewhere(decision, candidate):
+                    elif called_elsewhere(decision, candidate, uncalled):
                         notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
                                           rule="a callout on another sheet does not say which detail applies here")
@@ -5963,7 +6006,7 @@ def _finish(p, discover) -> dict:
                         notes.append(f"Kept {label}: verification said another drawing gives it, and could not show where.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
                                           rule="a value said to be on another drawing must be shown")
-                        accept(candidate, overruled(candidate, decision or first))
+                        accept(candidate, (kept_for_callout if _callout_claim(candidate) else overruled)(candidate, decision or first))
         notes.append(f"Verification kept {len(kept)} of {len(candidates)} proposed issue(s).")
         if rejected:
             notes.append("Rejected: " + "; ".join(rejected[:10]) + ("…" if len(rejected) > 10 else ""))
