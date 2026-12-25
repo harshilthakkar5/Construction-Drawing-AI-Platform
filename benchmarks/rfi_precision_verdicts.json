@@ -879,6 +879,62 @@
    "subject": "Gypsum topping on A308; structural calls for a concrete topping",
    "verdict": "real",
    "why": "A308 notes 3 in. gypcrete topping, see structural; S002 schedules a 3 in. bonded concrete topping on the same plank"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"JBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"TBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"TOF XX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"JBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"TBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"TOF XX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "unscheduled_mark",
+   "subject": "L5 has no entry in the louver schedule",
+   "verdict": "false",
+   "why": "A-612's own louver schedule lists L5; the set has one louver schedule per building"
+  },
+  {
+   "set": "navy-pier",
+   "check": "unscheduled_mark",
+   "subject": "D5 has no entry in the door schedule",
+   "verdict": "false",
+   "why": "a wind zone on the AS003 wind diagram, not a door"
   }
  ]
 }
