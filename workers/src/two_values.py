@@ -5,7 +5,7 @@ Port Authority PAT-784.219's bidders asked: trench drain concrete 4000 psi on S1
 and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" on
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
 such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
-under or at the edge of a slab — and asks when one element gets two.
+under or at the edge of a slab, the layers under it — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
   * a value counts only printed right beside the element's own name
@@ -20,7 +20,7 @@ Pure: pages and chunks in, findings out. Precision over recall:
   * the two values come from two different sheets, and for a pad or insulation
     from two DISCIPLINES: one engineer printing 4" at a vault pad on the foundation
     plan and 6" under the mezzanine units (9782 Ops S101A, S201) is drawing two pads.
-Measured over five bid sets (~640 sheets): every element printed twice agrees,
+Measured over six bid sets (~800 sheets): every element printed twice agrees,
 so it fires nowhere; its positive cases are tests.
 """
 
@@ -71,6 +71,27 @@ _INSUL = r"""(?:THICK\s+|THK\.?\s+)?(?:(?:RIGID|XPS|EPS|EXTRUDED\s+POLYSTYRENE|F
 _UNDER_SLAB = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:UNDER|BELOW|BENEATH)\s+(?:THE\s+|ENTIRE\s+|ALL\s+)?SLABS?\b""")
 _SLAB_EDGE = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:AT\s+|ALL\s+AROUND\s+|AROUND\s+)?(?:THE\s+)?SLAB\s+(?:PERIMETER|EDGES?)\b""")
 _LIMIT_AFTER = re.compile(r"\s*(?:MIN(?:IMUM|\.)?|MAX(?:IMUM|\.)?|BEYOND|LARGER|WIDER)\b")
+
+# Under the slab (CE-02-01, -02, -04): the vapor retarder's mils, the granular base and the mud slab.
+_VAPOR = re.compile(
+    r"""(?<![\d.\-/])(\d{1,2})[\s-]*MILS?\.?\s+(?:THICK\s+)?(?:(?:CLASS\s+[ABC]|SHEET|REINFORCED|POLY[A-Z]*)\s+){0,3}"""
+    r"""VAPOU?R\s+(?:RETARDER|BARRIER)\b"""
+)
+_FILL = r"(?:GRANULAR|DRAINAGE|AGGREGATE|GRAVEL|CRUSHED\s+(?:STONE|AGGREGATE|ROCK)|CLEAR\s+STONE|STONE)"
+_BASE = re.compile(
+    rf"""{_NOT_FEET}\b{_INCHES}\s*(?:(?:THICK|THK\.?|OF|LAYER|COMPACTED)\s+)*(?:{_FILL}(?:\s+(?:SUB[\s-]?)?(?:BASE|FILL|COURSE)\b)+|COMPACTED\s+FILL\b)"""
+)
+_MUD = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*(?:THICK\s+|THK\.?\s+)?(?:CONC(?:RETE|\.)?\s+)?(?:MUD\s+(?:SLABS?|MATS?)|LEAN\s+CONCRETE|WORKING\s+SLABS?)\b""")
+# A layer is the slab on grade's only when the slab, or the layer next to it, is named beside it;
+# a roof or deck has a vapor retarder too, and a walk, stoop or drive its own base.
+_ON_GRADE = re.compile(r"\b(?:SLABS?|S\.?O\.?G\.?|VAPOU?R|SUB[\s-]?(?:GRADE|BASE))\b")
+_NOT_ON_GRADE = re.compile(r"\b(?:ROOF|ROOFING|DECK|CLT|TPO|EPDM|EXTERIOR|SIDEWALKS?|WALKS?|STOOPS?|PAV\w*|APRONS?|DRIVE\w*|CURBS?|FOOTINGS?|TRENCH)\b")
+
+
+def _under_slab(upper: str, start: int, end: int) -> bool:
+    near = upper[max(0, start - 90):start] + " " + upper[end:end + 60]
+    return bool(_ON_GRADE.search(near)) and not _NOT_ON_GRADE.search(near)
+
 
 # A mat (CE-04-06) is dimensioned in inches or in feet: 48" or 4'-0".
 _MAT = re.compile(
@@ -136,10 +157,11 @@ def _num(value: float) -> str:
 
 
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "insulation": 0.5, "deck": 0.25}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "mat", "insulation", "deck"}
-WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "insulation": "thickness", "deck": "total thickness"}
+CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck"}
+WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "vapor": "thickness", "base": "thickness",
+        "mud": "thickness", "insulation": "thickness", "deck": "total thickness"}
 
 
 def inches(text: str) -> float:
@@ -168,6 +190,9 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     for kind, element, rx, low, high in (
         ("pad", "housekeeping pads", _PAD_BEFORE, 2, 12),
         ("pad", "housekeeping pads", _PAD_AFTER, 2, 12),
+        ("vapor", "vapor retarder under the slab", _VAPOR, 6, 30),
+        ("base", "granular base under the slab", _BASE, 3, 24),
+        ("mud", "mud slab", _MUD, 2, 12),
         ("insulation", "insulation under slab", _UNDER_SLAB, 0.5, 8),
         ("insulation", "slab edge insulation", _SLAB_EDGE, 0.5, 8),
     ):
@@ -175,8 +200,11 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             value = inches(" ".join(m[1].split()))
             if not low <= value <= high or _LIMIT_AFTER.match(upper, m.end()):
                 continue
+            if kind in ("vapor", "base") and not _under_slab(upper, m.start(), m.end()):
+                continue
             # A limit printed between the value and the name ("6\" MIN. PAD") is caught by the pattern itself.
-            out.append((kind, element, value, f'{" ".join(m[1].split())}"', m.start(), m.end()))
+            printed = f"{m[1]} mil" if kind == "vapor" else f'{" ".join(m[1].split())}"'
+            out.append((kind, element, value, printed, m.start(), m.end()))
     for m in _MAT.finditer(upper):
         value = int(m[1] or 0) * 12 + int(m[2])
         if 12 <= value <= 180:

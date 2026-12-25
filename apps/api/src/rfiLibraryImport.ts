@@ -129,10 +129,10 @@ export const LINKS: Record<string, Link> = {
   // thrust blocks, duct banks, culverts, 11-05 / 11-06 finishes, 12-08 waterstops,
   // 12-10 grounding, 12-11 waterproofing.
   "CE-01-06": { catalogue: ["FL01"] },
-  "CE-02-01": { catalogue: ["FL02"] },
-  "CE-02-02": { catalogue: ["FL02"] },
+  "CE-02-01": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
+  "CE-02-02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-02-03": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
-  "CE-02-04": { catalogue: ["FL02"] },
+  "CE-02-04": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-03-02": { catalogue: ["F04"], codeChecks: ["footing_without_piles"] },
   "CE-03-06": { catalogue: ["F04"] },
   "CE-06-07": { catalogue: ["FL02", "FL03"], codeChecks: ["slab_recess_not_structural"] },

@@ -127,3 +127,25 @@ def test_a_mat_is_read_in_inches_or_feet_and_one_engineers_two_thicknesses_are_t
     # 9361 S1000-A prints both; two plans of one engineer printing one each are the same thing.
     assert _run(("S100A", "structural", "60\" THICK MAT FOUNDATION"), ("S100B", "structural", "84\" THICK MAT FOUNDATION"),
                 ("A301", "architectural", "84\" THICK MAT FOUNDATION")) == []
+
+
+def test_the_layers_under_the_slab():
+    # 9782 Ops prints both sides like this, and they agree.
+    arch = "INSULATED SLAB ON GRADE\nOVER 10 MIL VAPOR\nBARRIER, SEE STRUCTURAL"
+    plan = "9\" CONCRETE SLAB-ON-GROUND W/\n6X6 WWF ON {} MIL POLYETHYLENE\nVAPOR BARRIER ON {}\" COMPACTED\nGRANULAR BASE"
+    assert _run(("S101B", "structural", plan.format(10, 6)), ("A307", "architectural", arch)) == []
+    found = _run(("S101B", "structural", plan.format(15, 6)), ("A307", "architectural", arch))
+    assert [f.facts["values"] for f in found] == [["10 mil", "15 mil"]]
+    assert found[0].subject == "Vapor retarder under the slab thickness: 10 mil on A307, 15 mil on S101B"
+    # The base and a mud slab, between two disciplines only.
+    detail = "4\" CONCRETE SLAB\nON GRADE\n6\" GRANULAR FILL\nVAPOR BARRIER"
+    assert [f.facts["values"] for f in _run(("S101", "structural", plan.format(10, 4)), ("A341", "architectural", detail))] == [['4"', '6"']]
+    assert _run(("S101", "structural", plan.format(10, 4)), ("S102", "structural", detail)) == []
+    assert len(_run(("S201", "structural", "3\" MUD SLAB"), ("A501", "architectural", "2\" CONCRETE MUD MAT, SEE WATERPROOFING"))) == 1
+
+
+def test_a_roofs_retarder_a_walks_base_and_a_minimum_are_not_the_slabs():
+    assert readings("POLYISOCYANURATE INSULATION\n15 MIL VAPOR BARRIER\nCLT DECK; SEE STRUCTURAL") == []
+    assert readings("4\" CONCRETE SIDEWALK SLAB ON 6\" CRUSHED STONE BASE") == []
+    assert readings("A 10-MIL. (MIN.) POLYETHYLENE VAPOR BARRIER UNDER ALL SLABS ON GRADE") == []
+    assert readings("SLAB ON GROUND ON A MINIMUM OF 6\" OF CRUSHED STONE OR GRANULAR FILL") == []

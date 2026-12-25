@@ -2822,6 +2822,8 @@ false one is a question someone has to answer:
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
     CE-09-03-Q02, CE-10-01-Q02, and by default to the elements CE-01-04 and CE-02-03 (their questions start unticked) and CE-04-06: a MAT's
     strength and thickness are read too (inches or feet). One DISCIPLINE printing two pads, mats or insulations has several, not only one sheet.
+    Under the slab it reads the vapor retarder (mil), granular base and mud slab too (CE-02-01, -02, -04), only with the slab on grade named
+    beside them, never a roof's or walk's, never a minimum; the six sets agree (Ops: 10 mil on 7 A and 3 S sheets), so it is silent there.
     CE-01-07-Q01 runs `missing_detail`, and vaults / below-grade rooms (CE-05-06) the basement wall checks.
     Slab ON METAL DECK too (CE-08-08-Q01): a note giving the deck and the concrete over it or the TOTAL ("3\" CONCRETE
     ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\"", 9358 S1.2A); a note whose concrete plus deck is not its own total is raised

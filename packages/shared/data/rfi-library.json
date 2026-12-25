@@ -199,6 +199,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -218,6 +221,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -257,6 +263,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
