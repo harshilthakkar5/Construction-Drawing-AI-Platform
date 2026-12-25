@@ -887,7 +887,7 @@ CODE_CHECK_WORDS = {
     "stair_gap": "concrete steps no sheet details, or stair risers that do not add up to the height given",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
-    "element_value_conflict": "one concrete element's strength, pad thickness, insulation or slab-on-deck thickness given two values",
+    "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) given two values",
     "level_elevation_conflict": "one named floor level marked at two different elevations on two sheets",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",

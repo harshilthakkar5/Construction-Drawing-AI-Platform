@@ -4,7 +4,7 @@ The commonest real concrete RFI is the same element printed twice and disagreein
 Port Authority PAT-784.219's bidders asked: trench drain concrete 4000 psi on S100
 and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" on
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
-such values — concrete strength, housekeeping/equipment pad thickness, insulation
+such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
 under or at the edge of a slab — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
@@ -15,7 +15,8 @@ Pure: pages and chunks in, findings out. Precision over recall:
   * a MIN or MAX is a limit, masonry and grout strengths are not concrete, OCR
     text never counts;
   * a sheet printing two values for one element means the project has several,
-    and that element is left alone — so are three or more values;
+    and that element is left alone — so are three or more values, and a pad, mat
+    or insulation one discipline prints two ways;
   * the two values come from two different sheets, and for a pad or insulation
     from two DISCIPLINES: one engineer printing 4" at a vault pad on the foundation
     plan and 6" under the mezzanine units (9782 Ops S101A, S201) is drawing two pads.
@@ -42,6 +43,7 @@ _STRENGTH_ELEMENTS = {
     "piers": r"PIERS?",
     "grade beams": r"GRADE\s+BEAMS?",
     "pile caps": r"PILE\s+CAPS?",
+    "mat foundation": r"(?:MAT|RAFT)\s+(?:FOUNDATIONS?|SLABS?|FOOTINGS?)",
     "slab on grade": r"SLABS?[\s-]+ON[\s-]+(?:GRADE|GROUND)",
     "elevated slabs": r"ELEVATED\s+SLABS?",
     "columns": r"COLUMNS?",
@@ -69,6 +71,12 @@ _INSUL = r"""(?:THICK\s+|THK\.?\s+)?(?:(?:RIGID|XPS|EPS|EXTRUDED\s+POLYSTYRENE|F
 _UNDER_SLAB = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:UNDER|BELOW|BENEATH)\s+(?:THE\s+|ENTIRE\s+|ALL\s+)?SLABS?\b""")
 _SLAB_EDGE = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:AT\s+|ALL\s+AROUND\s+|AROUND\s+)?(?:THE\s+)?SLAB\s+(?:PERIMETER|EDGES?)\b""")
 _LIMIT_AFTER = re.compile(r"\s*(?:MIN(?:IMUM|\.)?|MAX(?:IMUM|\.)?|BEYOND|LARGER|WIDER)\b")
+
+# A mat (CE-04-06) is dimensioned in inches or in feet: 48" or 4'-0".
+_MAT = re.compile(
+    r"""(?<![\d'])(?:(\d{1,2})\s*'\s*-?\s*)?\b(\d{1,3})\s*\"\s*(?:THICK|THK\.?|DEEP)?\s*(?:CONC(?:RETE|\.)?\s+)?"""
+    r"""(?:MAT|RAFT)\s+(?:FOUNDATION|SLAB|FOOTING)\b"""
+)
 
 # Concrete on metal deck (CE-08-08-Q01): the deck and either the concrete over it
 # ("3\" CONCRETE ON TOP OF 1.5VL20") or the TOTAL ("FOR A TOTAL OF 4.5\"").
@@ -128,10 +136,10 @@ def _num(value: float) -> str:
 
 
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "insulation": 0.5, "deck": 0.25}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "insulation": 0.5, "deck": 0.25}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "insulation", "deck"}
-WHAT = {"strength": "concrete strength", "pad": "thickness", "insulation": "thickness", "deck": "total thickness"}
+CROSS_DISCIPLINE = {"pad", "mat", "insulation", "deck"}
+WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "insulation": "thickness", "deck": "total thickness"}
 
 
 def inches(text: str) -> float:
@@ -169,6 +177,10 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
                 continue
             # A limit printed between the value and the name ("6\" MIN. PAD") is caught by the pattern itself.
             out.append((kind, element, value, f'{" ".join(m[1].split())}"', m.start(), m.end()))
+    for m in _MAT.finditer(upper):
+        value = int(m[1] or 0) * 12 + int(m[2])
+        if 12 <= value <= 180:
+            out.append(("mat", "mat foundation", float(value), f"{m[1]}'-{m[2]}\"" if m[1] else f'{m[2]}"', m.start(), m.end()))
     for deck, topping, total, start, end in deck_readings(text):
         if topping is not None and total is not None and abs(topping + deck - total) >= MIN_DIFF["deck"]:
             continue  # the note disagrees with itself: element_value_conflicts reports it alone
@@ -220,11 +232,12 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
             ))
     for (kind, element), rows in sorted(seen.items()):
         diff = MIN_DIFF[kind]
-        per_sheet: dict[str, set[float]] = {}
+        per_source: dict[str, set[float]] = {}
         for page, _, value, *_ in rows:
-            per_sheet.setdefault(page.id, set()).add(value)
-        if any(max(v) - min(v) >= diff for v in per_sheet.values()):
-            continue  # one sheet with two values: the project has several of these
+            source = page.discipline if kind in CROSS_DISCIPLINE and page.discipline else page.id
+            per_source.setdefault(source, set()).add(value)
+        if any(max(v) - min(v) >= diff for v in per_source.values()):
+            continue  # one sheet, or one discipline, with two values: the project has several of these
         groups: list[list] = []
         for row in sorted(rows, key=lambda r: r[2]):
             if groups and row[2] - groups[-1][0][2] < diff:

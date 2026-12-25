@@ -118,3 +118,12 @@ def test_deck_slab_totals_disagreeing_between_disciplines():
         ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
         ("S-201", "structural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
     ) == []
+
+
+def test_a_mat_is_read_in_inches_or_feet_and_one_engineers_two_thicknesses_are_two_zones():
+    found = _run(("S100", "structural", "60\" THICK MAT FOUNDATION\n#9 BOTTOM BARS"),
+                 ("A301", "architectural", "4'-0\" CONCRETE MAT SLAB, SEE STRUCTURAL"))
+    assert [f.facts["values"] for f in found] == [["4'-0\"", '60"']]
+    # 9361 S1000-A prints both; two plans of one engineer printing one each are the same thing.
+    assert _run(("S100A", "structural", "60\" THICK MAT FOUNDATION"), ("S100B", "structural", "84\" THICK MAT FOUNDATION"),
+                ("A301", "architectural", "84\" THICK MAT FOUNDATION")) == []

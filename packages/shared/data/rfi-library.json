@@ -130,7 +130,10 @@
    "attributes": "Strength per element, exposure/durability, slump, admixtures",
    "triggers": "Element not listed in schedule; Spec vs general notes strength mismatch; exposure class missing for exterior/sulfate soils",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ]
   },
   {
    "id": "CE-01-05",
@@ -233,6 +236,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -499,6 +505,9 @@
    "active": true,
    "catalogue": [
     "F03"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -734,7 +743,12 @@
    "attributes": "Size, wall/roof thickness, openings, traffic loading",
    "triggers": "Vault traffic rating not stated",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "wall_without_section",
+    "wall_layout_conflict",
+    "wall_thickness_conflict"
+   ]
   },
   {
    "id": "CE-06-01",
@@ -3001,7 +3015,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "missing_detail"
+   ],
    "tier": "primary"
   },
   {

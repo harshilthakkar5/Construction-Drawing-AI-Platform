@@ -98,7 +98,7 @@ export const LINKS: Record<string, Link> = {
   "CE-04-01": { catalogue: ["F01"], codeChecks: ["footing_without_piles"] },
   "CE-04-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
   "CE-04-04": { catalogue: ["F02"], codeChecks: ["footing_removal_narrow"] },
-  "CE-04-06": { catalogue: ["F03"] },
+  "CE-04-06": { catalogue: ["F03"], codeChecks: ["element_value_conflict"] },
   "CE-04-07-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-04-10-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-06-01": { catalogue: ["FL02"] },
@@ -131,7 +131,7 @@ export const LINKS: Record<string, Link> = {
   "CE-01-06": { catalogue: ["FL01"] },
   "CE-02-01": { catalogue: ["FL02"] },
   "CE-02-02": { catalogue: ["FL02"] },
-  "CE-02-03": { catalogue: ["FL02"] },
+  "CE-02-03": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-02-04": { catalogue: ["FL02"] },
   "CE-03-02": { catalogue: ["F04"], codeChecks: ["footing_without_piles"] },
   "CE-03-06": { catalogue: ["F04"] },
@@ -179,6 +179,11 @@ export const LINKS: Record<string, Link> = {
   "CE-05-04-Q01": { codeChecks: ["pit_depth_conflict"] },
   // sog_thickness.py: an architectural slab on grade thickness structural never gives.
   "CE-06-01-Q01": { catalogue: ["FL02"], codeChecks: ["slab_thickness_conflict"] },
+  // Backlog 15: checks these elements already answered but ran only when a tertiary question was ticked.
+  "CE-01-04": { codeChecks: ["element_value_conflict"] },
+  "CE-01-07-Q01": { codeChecks: ["missing_detail"] },
+  // A below-grade room's walls are basement walls.
+  "CE-05-06": { codeChecks: ["wall_without_section", "wall_layout_conflict", "wall_thickness_conflict"] },
   // two_values.py: one element's strength, pad thickness or insulation given two values.
   "CE-01-04-Q01": { codeChecks: ["element_value_conflict"] },
   "CE-02-03-Q02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
