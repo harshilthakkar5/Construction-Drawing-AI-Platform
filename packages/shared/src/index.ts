@@ -1394,6 +1394,12 @@ export const RFI_CHECK_LABELS = {
   schedule_blank_cell: "Schedule cell left blank where every other row fills it",
   // workers/src/toppings.py
   topping_conflict: "Concrete topping the architect and structural give differently",
+  // workers/src/trench_drains.py
+  trench_drain_missing: "Trench drain on the plumbing plan only",
+  // workers/src/existing_walls.py
+  existing_wall_new_footing: "Wall labeled existing with a new footing mark",
+  // workers/src/floor_finishes.py
+  floor_finish_conflict: "Concrete floor finish differs between plan and schedule",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3204,6 +3210,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   B03: ["pier_above_grade_beam"],
   C03: ["column_mismatch", "pier_off_grid"],
   FL03: ["slab_recess_not_structural"],
+  FL04: ["trench_drain_missing"],
   O01: ["slab_opening_conflict"],
 };
 
@@ -3243,6 +3250,9 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "slab_recess_not_structural",
   "schedule_blank_cell",
   "topping_conflict",
+  "trench_drain_missing",
+  "existing_wall_new_footing",
+  "floor_finish_conflict",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

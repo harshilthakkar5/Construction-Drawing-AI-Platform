@@ -310,7 +310,19 @@ def _segments(page: fitz.Page, to_display) -> list[tuple[float, float, float, fl
     return out
 
 
-def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, float]]) -> tuple[float | None, float | None]:
+def _ends_index(segments) -> dict[tuple[int, int], list[int]]:
+    """Which lines end in each LEADER_JOIN_PT cell. Built once a page: a dense sheet
+    has a hundred thousand lines, and reading them all again for every bend, then
+    for every bubble, took minutes (9782 S101A, then its plumbing sheets)."""
+    ends: dict[tuple[int, int], list[int]] = {}
+    for i, t in enumerate(segments):
+        for x, y in {(t[0], t[1]), (t[2], t[3])}:
+            ends.setdefault((int(x // LEADER_JOIN_PT), int(y // LEADER_JOIN_PT)), []).append(i)
+    return ends
+
+
+def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, float]],
+                  ends: dict | None = None) -> tuple[float | None, float | None]:
     """Where a bubble's KINKED leader lands: (x of the line it runs to, or None;
     y of the line it runs to, or None). Pure, on display-space segments.
 
@@ -342,16 +354,16 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
             return (t[0], t[1])
         return None
 
-    # The lines ending near a point, in drawing order: a dense sheet has tens of
-    # thousands, and reading them all for every bend took minutes (9782 S101A).
-    ends: dict[tuple[int, int], list[int]] = {}
-    for i, t in enumerate(segments):
-        for x, y in {(t[0], t[1]), (t[2], t[3])}:
-            ends.setdefault((int(x // LEADER_JOIN_PT), int(y // LEADER_JOIN_PT)), []).append(i)
+    ends = _ends_index(segments) if ends is None else ends
+
+    def within(x0, y0, x1, y1):
+        """The lines with an end in these cells, in drawing order."""
+        cells = ((i, j) for i in range(int(x0 // LEADER_JOIN_PT) - 1, int(x1 // LEADER_JOIN_PT) + 2)
+                 for j in range(int(y0 // LEADER_JOIN_PT) - 1, int(y1 // LEADER_JOIN_PT) + 2))
+        return [segments[k] for k in sorted({k for c in cells for k in ends.get(c, ())})]
 
     def touching(here):
-        i, j = int(here[0] // LEADER_JOIN_PT), int(here[1] // LEADER_JOIN_PT)
-        return [segments[k] for k in sorted({k for a in (-1, 0, 1) for b in (-1, 0, 1) for k in ends.get((i + a, j + b), ())})]
+        return within(*here, *here)
 
     def carries_on(stub, start, end) -> bool:
         """The stub's own line runs on straight past its end (dashes included):
@@ -372,8 +384,10 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
 
     # The drafter's diagonal first; a square jog only when no diagonal leader
     # exists, so a bubble the diagonal rule already placed never moves.
+    reach = radius + LEADER_TOUCH_PT
+    stubs = within(cx - reach, cy - reach, cx + reach, cy + reach)
     for allow_jog in (False, True):
-        for stub in segments:
+        for stub in stubs:
             if not (vertical(stub) or horizontal(stub)):
                 continue
             for start, end in (((stub[0], stub[1]), (stub[2], stub[3])), ((stub[2], stub[3]), (stub[0], stub[1]))):
@@ -417,8 +431,8 @@ def _line_at(label: str, printed: float, found, on_line, index: int) -> float:
     return printed
 
 
-def _on_line(shown: fitz.Rect, x: float, y: float, segments) -> tuple[float, float]:
-    lx, ly = leader_target(shown, segments)
+def _on_line(shown: fitz.Rect, x: float, y: float, segments, ends) -> tuple[float, float]:
+    lx, ly = leader_target(shown, segments, ends)
     return (x if lx is None else lx), (y if ly is None else ly)
 
 
@@ -649,9 +663,10 @@ def _systems_from(page: fitz.Page, by_colour: dict[str, list[tuple[str, float, f
     on_line: dict[tuple[str, float, float], tuple[float, float]] = {}
     if any(by_colour.values()):
         segments = _segments(page, to_display)
+        ends = _ends_index(segments)
         for found in by_colour.values():
             for label, x, y, shown, _ in found:
-                on_line[(label, x, y)] = _on_line(shown, x, y, segments)
+                on_line[(label, x, y)] = _on_line(shown, x, y, segments, ends)
 
     # Sizes are CLUSTERED per colour, never bucketed: one drafter's bubble is
     # one size give or take the stroke (26.9 beside 27.0), and a fixed bucket

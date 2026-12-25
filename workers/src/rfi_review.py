@@ -913,7 +913,8 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "footing_removal_narrow",
                    "slab_recess_not_structural",
                    "schedule_blank_cell",
-                   "topping_conflict")
+                   "topping_conflict",
+                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -940,6 +941,9 @@ CODE_CHECK_WORDS = {
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
+    "trench_drain_missing": "a trench drain on the plumbing plan that neither the structural nor the architectural plan draws",
+    "existing_wall_new_footing": "a wall labelled existing that carries a new wall footing's mark",
+    "floor_finish_conflict": "a concrete floor finish the finish plan and the room finish schedule give differently",
     "topping_conflict": "a concrete topping the architect refers to structural with another thickness or material than structural gives",
     "schedule_blank_cell": "a schedule cell left blank where every other row fills that column",
     "slab_recess_not_structural": "a recessed slab labelled on the first floor plan where the foundation plan gives no recess or slab level",
@@ -1147,6 +1151,9 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import slab_recess
     import schedule_blanks
     import toppings
+    import trench_drains
+    import existing_walls
+    import floor_finishes
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
@@ -1161,14 +1168,17 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("footing_without_piles", footing_piles),
                                ("footing_removal_narrow", footing_removal),
                                ("slab_recess_not_structural", slab_recess),
-                               ("schedule_blank_cell", schedule_blanks), ("topping_conflict", toppings)):
+                               ("schedule_blank_cell", schedule_blanks), ("topping_conflict", toppings),
+                               ("trench_drain_missing", trench_drains),
+                               ("existing_wall_new_footing", existing_walls),
+                               ("floor_finish_conflict", floor_finishes)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
                                                            wall_materials, slab_openings, wall_layout, section_thickness, footing_removal, slab_recess,
-                                                           toppings) else {}
+                                                           toppings, trench_drains, existing_walls, floor_finishes) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
                 findings += found
@@ -1405,7 +1415,8 @@ def without_out_of_scope_sheets(findings: list, oos_pages: dict) -> tuple[list, 
     """Code findings with no evidence on an out-of-scope sheet, and how many were left out. A missing
     detail ON a floor plan pointing AT an interior casework sheet touches that sheet. Pure."""
     keep = [f for f in findings
-            if not any((ev.get("documentId"), ev.get("pageNumber")) in oos_pages for ev in f.evidence or [])]
+            # A concrete floor finish is concrete work, and only a finish plan shows where it goes (CE-11-06).
+            if f.check_type == "floor_finish_conflict" or not any((ev.get("documentId"), ev.get("pageNumber")) in oos_pages for ev in f.evidence or [])]
     return keep, len(findings) - len(keep)
 
 

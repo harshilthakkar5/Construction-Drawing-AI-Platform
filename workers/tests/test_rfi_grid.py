@@ -774,3 +774,15 @@ def test_a_building_line_on_a_grid_line_is_not_a_renaming():
     systems = [GridSystem("s", "blue 27pt", COLUMNS, STRUCT_ROWS),
                GridSystem("a", "grey 18pt", shifted(COLUMNS, 50), shifted(rows_a, 50))]
     assert grid_mismatches(pages, systems)[0] == []
+
+
+def test_a_sheet_drawn_at_another_size_than_its_title_block_says_is_not_renamed():
+    """9782 S300: 1" = 20' under a title block printing 1/8". Its lines 9, 16, 23.7 sit where
+    P101B1's 8, 11, 13 do, while 6 to 15 are the same lines at 2/5 the size."""
+    plan = {"6": 346, "7": 580, "8": 832, "9": 1012, "10": 1210, "11": 1444, "13": 1912, "14": 2146, "15": 2344}
+    roof = {k: 641.0 + 0.4 * v for k, v in plan.items()}
+    assert rfi_grid.another_size(plan, roof)
+    # One naming a step out on an even grid, a plain shift, and too few shared names are compared as before.
+    assert not rfi_grid.another_size(plan, shifted(plan, 90))
+    assert not rfi_grid.another_size(STRUCT_ROWS, shifted(ARCH_ROWS, -30))
+    assert not rfi_grid.another_size(plan, {k: roof[k] for k in ("6", "7", "8")})

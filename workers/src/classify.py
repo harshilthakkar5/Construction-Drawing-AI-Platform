@@ -103,9 +103,10 @@ DISCIPLINE_NAMES: dict[str, str] = {
 # (one floor drawn in halves), "S2.33-B-PT" / "S2.33-B-R" (that half's
 # post-tensioning and reinforcing plans), "S101P"; and the number may carry a
 # second group ("A2.81.01", "A2.81.02": one sheet each). Without it every one of
-# those read as "S2.30" and a review of one sheet got the others mixed in.
+# those read as "S2.30" and a review of one sheet got the others mixed in. "P101B1" / "P101B2" is
+# one zone drawn on two sheets (9782 Ops plumbing), which had no number at all.
 SHEET_TOKEN = re.compile(
-    r"\b(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
+    r"\b(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:[A-Z]\d(?!\d)|-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
 )
 
 # The sheet number that leads a filename: 'A17-11 EQUIPMENT PLANS.pdf',

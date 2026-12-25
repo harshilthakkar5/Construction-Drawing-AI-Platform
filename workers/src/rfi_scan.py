@@ -1270,6 +1270,9 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import slab_recess
         import schedule_blanks
         import toppings
+        import trench_drains
+        import existing_walls
+        import floor_finishes
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1295,6 +1298,9 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("slab_recess_not_structural", slab_recess, "recessed slabs missing from the foundation plan"),
             ("schedule_blank_cell", schedule_blanks, "blank cells in schedules"),
             ("topping_conflict", toppings, "toppings that differ between architect and structure"),
+            ("trench_drain_missing", trench_drains, "trench drains only the plumbing plans draw"),
+            ("existing_wall_new_footing", existing_walls, "walls labeled existing with a new footing mark"),
+            ("floor_finish_conflict", floor_finishes, "concrete floor finishes that differ between plan and schedule"),
         ):
             if check_type not in ran:
                 continue

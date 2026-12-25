@@ -67,7 +67,7 @@ export const LINKS: Record<string, Link> = {
   "CE-04-07": { catalogue: ["B01", "B02", "B03"] },
   // On the element, not a question: these are about the wall itself, and its default ticks are the
   // universal questions only. Warner Park bidder Q26, Q27, Q35, Q36, Q38.
-  "CE-04-08": { codeChecks: ["wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-04-08": { codeChecks: ["existing_wall_new_footing", "wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
   "CE-04-09": { catalogue: ["C02"], codeChecks: ["wall_without_section", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
   "CE-04-10": { catalogue: ["C01"] },
   "CE-04-12": { codeChecks: ["unscheduled_mark", "footing_size_conflict", "wall_thickness_conflict"] },
@@ -97,7 +97,7 @@ export const LINKS: Record<string, Link> = {
   "CE-07-02-Q02": { codeChecks: ["pilaster_width", "detail_location", "deferred_at_grid"] },
   "CE-04-01": { catalogue: ["F01"], codeChecks: ["footing_without_piles"] },
   "CE-04-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
-  "CE-04-04": { catalogue: ["F02"], codeChecks: ["footing_removal_narrow", "footing_top_at_slab"] },
+  "CE-04-04": { catalogue: ["F02"], codeChecks: ["existing_wall_new_footing", "footing_removal_narrow", "footing_top_at_slab"] },
   "CE-04-06": { catalogue: ["F03"], codeChecks: ["element_value_conflict"] },
   "CE-04-07-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-04-10-Q01": { codeChecks: ["unscheduled_mark"] },
@@ -105,7 +105,7 @@ export const LINKS: Record<string, Link> = {
   // Slab thickenings and thickened edges: a TS mark with no row, a note pointing at the wrong detail.
   "CE-06-03": { codeChecks: ["unscheduled_mark", "missing_detail"] },
   "CE-04-11": { codeChecks: ["unscheduled_mark", "missing_detail"] },
-  "CE-06-06": { catalogue: ["FL04"] },
+  "CE-06-06": { catalogue: ["FL04"], codeChecks: ["trench_drain_missing"] },
   "CE-07-01": { catalogue: ["C01"] },
   "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element", "unsized_column"] },
   "CE-07-01-Q02": { codeChecks: ["column_mismatch"] },
@@ -126,7 +126,7 @@ export const LINKS: Record<string, Link> = {
   // The client's red rows, enabled 21 Oct: linked where one of the 17 asks about the element.
   // Not linked (none of the 17 covers them): CE-01-04 mix, 01-05 rebar general, 01-07 typical
   // details, 02-05 flowable fill, 06-08 flatness, 10-02 curb & gutter, 10-12..10-15 storm,
-  // thrust blocks, duct banks, culverts, 11-05 / 11-06 finishes, 12-08 waterstops,
+  // thrust blocks, duct banks, culverts, 11-05 finishes, 12-08 waterstops,
   // 12-10 grounding, 12-11 waterproofing.
   "CE-01-06": { catalogue: ["FL01"] },
   "CE-02-01": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
@@ -166,6 +166,10 @@ export const LINKS: Record<string, Link> = {
   "CE-11-03": { catalogue: ["C02"] },
   "CE-11-04": { catalogue: ["F03"] },
   "CE-08-17": { codeChecks: ["topping_conflict"] },
+  // trench_drains.py: 9782 Ops bidder question, drains in the garage slab on the plumbing plans alone.
+  "CE-05-03": { codeChecks: ["trench_drain_missing"] },
+  // floor_finishes.py: 9782 Ops bidder Q21-Q24, a coating that differs between finish plan and schedule.
+  "CE-11-06": { codeChecks: ["floor_finish_conflict"] },
   "CE-11-07": { catalogue: ["FL02"], codeChecks: ["topping_conflict"] },
   "CE-11-08": { catalogue: ["C02", "FL02", "O01"] },
   "CE-11-09": { catalogue: ["B01", "B03"] },

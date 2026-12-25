@@ -64,7 +64,7 @@ def test_an_elements_own_checks_run_whichever_questions_are_ticked():
     import json
     lib = json.loads((Path(__file__).resolve().parents[2] / "packages/shared/data/rfi-library.json").read_text())
     checks = next(e for e in lib["elements"] if e["id"] == "CE-04-08")["codeChecks"]
-    assert set(checks) == {"wall_without_section", "wall_material_conflict", "footing_size_conflict",
+    assert set(checks) == {"existing_wall_new_footing", "wall_without_section", "wall_material_conflict", "footing_size_conflict",
                            "wall_layout_conflict", "wall_thickness_conflict"}
     assert set(checks) <= set(rfi_review.PDF_CODE_CHECKS)
     # An unticked check answers no question; one a ticked question links to keeps that question.

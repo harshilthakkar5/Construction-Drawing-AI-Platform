@@ -52,6 +52,17 @@ An element number above is a starting point: check it against `packages/shared/d
 - **19, done.** New small check `topping_conflict` (`workers/src/toppings.py`) for CE-08-17 and CE-11-07: a concrete topping the architect himself hands to structural, given another thickness than every one structure prints, or called gypsum where structure has only concrete. The thickness is read from the note or measured in the assembly drawing (the note's leader picks the layer, and the one dimension beside it must be true at a standard scale). Two findings over the six sets, both looked at and real: 9361-garage A0000-1, split slab assemblies B1010-01 and B1010-02 dimension "CONCRETE TOPPING, REFER TO STRUCTURAL" 4", and the framing plans call it 3 1/2" (8" at the bus lanes, where both agree); 9782-ops A308, "3" GYPCRETE TOPPING, SEE STRUCTURAL PLANS" at the storage mezzanine, against S002's "3" BONDED CONCRETE TOPPING" and S001's 4,000 psi. The other four sets: 0 (8027 prints a topping only on S102; 9358 and 9502 print no topping thickness on both sides). Under 1 s a set. Ledges (CE-07-09): nothing new built and nothing linked. Warner Park's ledge elevation is already found by `deferral_loop`, which every By element review runs; Ops prints its ledge heights as tags on the plan, the garage says "T/LEDGE = 4'-8" BELOW T/WALL" on S1000-A and S1000-B and its details send the reader there, so no other set has a ledge with none or two.
 - **20, rejected.** Nothing to build it on, and both rules tried fail on the drawings. No set has a concrete parapet: 8027's are framed with a metal cap, 9358's are metal panel on framing, 9502 and Ops only mention parapets in a masonry bond beam note, the garage only in its wind and masonry notes. No sheet of any set prints a top-of-parapet elevation. (a) "Top of parapet, coping, wall or roof marked at two heights", by letting `level_elevation_conflict` read those names: 0 findings, and the only two names both disciplines print are the low eaves of Ops' metal building, which agree (114'-8" and 126'-8"). It was not kept as a silent check either, because it is not sound: a parapet's height changes from one part of a building to the next, the reason that check already leaves ROOF out, so two sheets of two parts would read as a conflict. (b) "Structure hands an upturn to the architect and no architectural sheet names it": fires once, on the garage's curb walls under masonry (S3002-1 "T/ CURB WALL, REFER TO ARCH", S4001-1 detail 14), and is false: A5104-1 and A5105-1 draw those curbs without calling them curb walls, one dimensioned 2'-0" (A4/A5104-1). Parapets stay with the AI review; CE-07-08 has no check of its own.
 
+**Bidder questions still missed, second pass (25 Dec 2026).** Three more found by code, each from the drawings of its own question and silent
+on the other seven sets: `trench_drain_missing` (9782 Ops Q11, after adding the public plumbing exhibit F to the set; item 7 was rejected for
+want of those sheets), `floor_finish_conflict` (9782 Ops Q21) and `existing_wall_new_footing` (9502 Q33). Side fixes: "P101B1" now reads as a
+sheet number, reading the grid of a dense plumbing sheet no longer takes minutes, and a sheet drawn at another size than its title block says
+is not called a grid naming conflict. navy-tower q25 had been counted found by ANY finding about A-424's stairs; its key now also asks for the callout, so it counts only
+when that is what is asked. 9502 q13 (box curb): its stored rejection is one the later "might be on sheets not shown" rule re-checks, so
+only a new paid run can tell. Looked at and left to the AI review: 9358 q6 (steel posts on a timber deck, not concrete; "SEE STRUCTURAL with
+words structure never prints" gives 32 notes, nearly all right), 9361 q8, q30 and q33 (a roof plan, the extent of a cut and a later phase's slab
+edge detail that nobody drew: no drawn thing to compare), navy-tower q30 and q31 (CMU in A-522's details, none on S-114/S-314: nothing printed
+ties a detail to the place on the structural plan) and q53 (a lintel nobody mentions).
+
 ## Test sets
 
 City of Madison public bid drawings, `https://www.cityofmadison.com/business/pw/contracts/documents/<file>`. Title-block
@@ -62,7 +73,7 @@ box is relX, relY, relW, relH. Read with `OCR_ENGINE=off` or the free local engi
 | 8027 | `8027 Bid Document Drawing Set.pdf` | .935 .935 .064 .06 |
 | 9358 | `9358 Exhibit-A Bartillon Shelter Drawings 3-1-2024 updated.pdf` | .875 .895 .1 .06 |
 | 9502 | `9502 Exhibit A - Volume 1 Drawings.pdf`, `9502 Exhibit B - Volume 2 Drawings.pdf` | .885 .885 .1 .06 |
-| 9782-ops | `9782_Exhibit D - Structural (S) Series Sheets- Ops Building.pdf`, `9782_Exhibit E - Architectural, Interiors and Equipment.pdf` | .93 .955 .069 .04 |
+| 9782-ops | `9782_Exhibit D - Structural (S) Series Sheets- Ops Building.pdf`, `9782_Exhibit E - Architectural, Interiors and Equipment.pdf`, `9782_Exhibit F - Plumbing (P) Series Sheets - Ops Building.pdf` | .93 .955 .069 .04 |
 | 9782-parks | `9782_Exhibit J - Parks Building - All Sheets (See Exhibit B for Civil).pdf` | .93 .955 .069 .04 |
 | 9361-garage | `9361 Exhibit-A Drawings Volume 1 dated 10_2_2023.pdf` | .905 .88 .09 .11 |
 

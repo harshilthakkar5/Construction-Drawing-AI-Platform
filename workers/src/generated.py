@@ -266,6 +266,9 @@ RFI_CHECK_LABELS = {
     "slab_recess_not_structural": "Recessed slab the architect labels, not on the foundation plan",
     "schedule_blank_cell": "Schedule cell left blank where every other row fills it",
     "topping_conflict": "Concrete topping the architect and structural give differently",
+    "trench_drain_missing": "Trench drain on the plumbing plan only",
+    "existing_wall_new_footing": "Wall labeled existing with a new footing mark",
+    "floor_finish_conflict": "Concrete floor finish differs between plan and schedule",
     "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
@@ -936,6 +939,9 @@ RFI_QUESTION_CODE_CHECKS = {
     "FL03": [
         "slab_recess_not_structural",
     ],
+    "FL04": [
+        "trench_drain_missing",
+    ],
     "O01": [
         "slab_opening_conflict",
     ],
@@ -1033,6 +1039,9 @@ RFI_PROJECT_CHECK_TYPES = [
     "slab_recess_not_structural",
     "schedule_blank_cell",
     "topping_conflict",
+    "trench_drain_missing",
+    "existing_wall_new_footing",
+    "floor_finish_conflict",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

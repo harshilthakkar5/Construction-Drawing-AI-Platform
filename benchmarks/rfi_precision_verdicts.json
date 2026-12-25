@@ -963,6 +963,10 @@
    "subject": "Top of footing 100' - 0\" on S-120 is as high as the slab",
    "verdict": "real",
    "why": "bidder Q23: S-120 to be revised to 97'-2\""
-  }
+  },
+  {"set": "9502", "check": "existing_wall_new_footing", "subject": "Wall labeled existing with new footing mark W24 on S200", "verdict": "real", "why": "EXISTING points at the wall that carries W24 of the new footing schedule (bidder Q33)"},
+  {"set": "9782-ops", "check": "trench_drain_missing", "subject": "Trench drains TD-1 on plumbing plans only", "verdict": "real", "why": "nine garage runs on P101B1/B2, only a slope line on S101B/A101B (bidder Add. 5 Q11)"},
+  {"set": "9782-ops", "check": "floor_finish_conflict", "subject": "Concrete floor finish differs between AI101 and AI601", "verdict": "real", "why": "rooms 153 and 159 at the door symbols (bidder Add. 2 Q21-22)"},
+  {"set": "9782-ops", "check": "tag_value_conflict", "subject": "EWC-1 flow differs between drawings", "verdict": "false", "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"}
  ]
 }

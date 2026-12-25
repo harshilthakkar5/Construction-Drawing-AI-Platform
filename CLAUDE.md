@@ -2815,6 +2815,18 @@ false one is a question someone has to answer:
     Silent on all five bid sets (only 8027's architect prints a thickness, and S101 prints both); positive case is
     a test. Linked to CE-06-01-Q01. 9358's walk-in recess (bidder Q3, 8" on FS4 vs 7" on FS7) stays with the AI
     review: FS7's 7" exists only as OCR text, read "T".
+  * `trench_drain_missing` (`workers/src/trench_drains.py`, PDF) — a trench drain a PLUMBING plan tags (TD-1) and draws (two capped parallel
+    lines, ≥ 8 ft, so never a shower channel) that no structural or architectural slab plan draws at the same place by grid names (`place`: one
+    shared line one way is enough when three agree the other way; scales may differ). 9782 Ops Add. 5 Q11: nine runs down the garage aisles on
+    P101B1/B2, only a dashed slope line on S101B/A101B. "(E)" and a structural plan naming trench drains are silent. The wash bays' drains agree
+    there, as do 8027's and Parks'. Medium. Linked to FL04, CE-05-03, CE-06-06; `every=`. It needs the plumbing sheets in the project.
+  * `floor_finish_conflict` (`workers/src/floor_finishes.py`, PDF) — a concrete floor finish at a door transition (two codes either side of one
+    symbol) that no room it can see (no wall crossed) has in the room finish schedule's FLOOR column. 9782 Ops Add. 2 Q21-22: rooms 153 and 159.
+    One finding per plan and schedule. A room number printed outside its own door is left alone. Exempt from the interiors scope topic, since only
+    a finish plan shows where the concrete finish goes. Medium. Linked to CE-11-06. Its only finding over the eight bid sets.
+  * `existing_wall_new_footing` (`workers/src/existing_walls.py`, PDF) — a bare EXISTING label whose leader ends at a wall carrying a mark of the
+    new wall footing schedule (9502 S200 along EK, W24; bidder Q33), unless its elevations are printed as existing (EX TF). Medium. Linked to
+    CE-04-04 and CE-04-08; `every=`. Its only finding over the eight bid sets.
   * `element_value_conflict` (`workers/src/two_values.py`, text) — one concrete element given two values on two sheets,
     the commonest real concrete RFI (Port Authority PAT-784.219's bidders: trench drain 4000 psi on S100 and 5000 on
     C706, housekeeping pads 6" against 4"). Reads three values: concrete STRENGTH right beside an element's name
@@ -3021,6 +3033,11 @@ false one is a question someone has to answer:
     A grid is kept per SHEET, so `MAX_SYSTEMS` (600) counts gridded sheets: at 80 the UT Law set
     (103 grids) dropped its architectural sheets when the structural set was uploaded first, and
     RFI 002 depended on upload order (e2e, Dec 2026).
+    A sheet drawn at another size than its title block prints is not compared either: when the lines two sheets
+    name ALIKE sit in one proportion at a ratio other than 1 (`rfi_grid.another_size`, ≥ 4 lines), the naming agrees.
+    9782 Ops S300 is 1" = 20' under a printed 1/8", and read "8 = 9, 11 = 16, 13 = 23.7" against P101B1.
+    `leader_target` takes one index of line ends built per PAGE (it was rebuilt for every bubble: over 6 minutes of
+    grid reading on Ops' plumbing sheets and not done, now under a minute, same answers on 818 bubbles).
     `align` refines the winning vote bin by trying the median of EACH of its three bins and
     keeping the best: one median over all three was pulled off a true offset sitting just past a
     bin edge (A1.01 against S2.01 at -27.3pt landed at -22.8, matched 2 lines instead of 17) and
