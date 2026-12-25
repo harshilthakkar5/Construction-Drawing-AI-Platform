@@ -172,6 +172,9 @@ def _classify_pages(project_id: str) -> list[dict]:
         [(row["region_text"], row["filename"]) for row in to_read], redis_conn, preread
     )
     by_page = {row["page_id"]: reading for row, reading in zip(to_read, readings)}
+    if classify.building_structural([(by_page[r["page_id"]][0], r["title_lines"]) for r in to_read]):
+        by_page = {pid: (n, "structural", src) if n and n.upper().startswith("AS") else (n, d, src)
+                   for pid, (n, d, src) in by_page.items()}
     _step(project_id, "grouping")  # the last place to stop: the writes below re-sort the project
 
     resolved: list[str | None] = []

@@ -55,6 +55,9 @@ PREFIX_TO_DISCIPLINE: dict[str, str] = {
     "FA": "fire_alarm",
     "IT": "information_technology",
     "AV": "audio_visual",
+    "AS": "architectural",  # architectural site (9358 AS1.1), or the building's structure: `building_structural`
+    "AD": "architectural",  # demolition (9361 AD1000-1)
+    "AI": "architectural",  # interiors (9782 AI101)
     "G": "general",
     "A": "architectural",
     "S": "structural",
@@ -102,13 +105,13 @@ DISCIPLINE_NAMES: dict[str, str] = {
 # second group ("A2.81.01", "A2.81.02": one sheet each). Without it every one of
 # those read as "S2.30" and a review of one sheet got the others mixed in.
 SHEET_TOKEN = re.compile(
-    r"\b(FP|FA|FS|IT|AV|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
+    r"\b(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
 )
 
 # The sheet number that leads a filename: 'A17-11 EQUIPMENT PLANS.pdf',
 # 'A00-01 - GENERAL NOTES.pdf'. Leading separators/spaces/underscores allowed.
 FILENAME_SHEET = re.compile(
-    r"^[\s_\-]*(FP|FA|FS|IT|AV|[GASCLIMHPEFTX])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
+    r"^[\s_\-]*(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
 )
 
 
@@ -136,6 +139,17 @@ def _line_containing(text: str, match: re.Match) -> str:
     start = text.rfind("\n", 0, match.start()) + 1
     end = text.find("\n", match.end())
     return text[start : end if end != -1 else len(text)].strip()
+
+
+_STRUCTURAL_TITLE = re.compile(r"(?m)^.*\b(?:FOUNDATION|FRAMING|PILE LAYOUT)\b.*\bPLAN\b")
+
+
+def building_structural(sheets: list[tuple[str | None, str | None]]) -> bool:
+    """Whether this project's AS sheets are a building's STRUCTURAL drawings: two or more of them
+    are titled a foundation or framing plan (Navy pier AS101-AS107, where plain S is the pier's).
+    9358's AS1.1-AS1.5 are site plans. `sheets` is (sheet number, title lines). Pure."""
+    return sum(bool(n and re.match(r"AS-?\d", n.upper()) and _STRUCTURAL_TITLE.search((t or "").upper()))
+               for n, t in sheets) >= 2
 
 
 def classify_by_filename(filename: str | None) -> str | None:

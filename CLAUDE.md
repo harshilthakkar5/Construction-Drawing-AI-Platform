@@ -487,7 +487,8 @@ discipline (two-letter prefixes win over single letters; mirrored in workers/src
 
 G → General | A → Architectural | S → Structural | C → Civil | L → Landscape | I → Interiors |
 M → Mechanical | H → HVAC | P → Plumbing | E → Electrical | F/FP → Fire Protection |
-FA → Fire Alarm | FS → Other (food service) | T → Telecommunications | IT → Information Technology | AV → Audio Visual |
+FA → Fire Alarm | AS / AD / AI → Architectural (site, demolition, interiors; AS is STRUCTURAL when two or more AS sheets are titled a
+foundation or framing plan, `classify.building_structural`: a Navy pier's building set) | FS → Other (food service) | T → Telecommunications | IT → Information Technology | AV → Audio Visual |
 X → Other/Special. Each page's discipline is stored on pages.discipline; there is ONE portion
 per discipline (FR-15) covering all its pages even when non-contiguous (startPage/endPage span
 them, start is the jump target). Chunks and page summaries group by pages.discipline (not page
@@ -2831,6 +2832,10 @@ false one is a question someone has to answer:
     ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\"", 9358 S1.2A); a note whose concrete plus deck is not its own total is raised
     alone, and two disciplines giving one deck two totals is a conflict. "6\" SLAB ON 1 1/2\" DECK" never counts: some
     mean the total, some the concrete over the flutes.
+  * `footing_top_at_slab` (`workers/src/footing_tops.py`, text) — a plan printing one footing top (TOF) as high as the slab it prints
+    (TOP OF SLAB / T/SLAB), with ≥ 2 other tops, more of them, below it; the section sheet it points to is cited when its tops differ.
+    Navy tower bidder Q23 (S-120 "TOF 100'-0\"" against D3/S-320's 97'-2"). Medium. Its only finding over the eight bid sets. Linked to F02
+    and CE-04-04.
   * `level_elevation_conflict` (`workers/src/level_elevations.py`, text) — one named floor level marked at two heights
     on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
     just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
@@ -2911,6 +2916,10 @@ false one is a question someone has to answer:
     fill, a dash counting as filled. 9782 Ops S002: LL4's live and snow load. Cells come from the ruled lines crossing the row, so a merged
     cell is never blank and a stroke fills one; two blanks make a column optional; remarks, detail, location and reinforcing columns are
     skipped. In `SHEET_CODE_CHECKS`, so every By element review runs it. Medium. One finding over the six bid sets (10 tables read).
+    `unscheduled_mark` keeps one KIND of schedule per family apart (`_by_kind`: the architect's window W3 hid the Navy tower's masonry wall
+    W3), reads a sheet's own schedule row by row when it is one table under a MARK column (`_tagged_beside`, ≥ 3 tags), counts a one-row
+    schedule on another sheet (one louver schedule per building), and skips a sheet whose other table lists the letters (wind zones D1-D5).
+    `open_item_note` skips a legend's sample, its letters spelled out beside it (`legend_symbol`: "TOF XX'-XX\"").
     `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
   * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
     STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both

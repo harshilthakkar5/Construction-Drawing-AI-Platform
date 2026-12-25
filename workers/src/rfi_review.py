@@ -853,7 +853,7 @@ _TRUST_RULES = (
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
-                    "level_elevation_conflict")
+                    "level_elevation_conflict", "footing_top_at_slab")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
@@ -890,6 +890,7 @@ CODE_CHECK_WORDS = {
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
     "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) given two values",
     "level_elevation_conflict": "one named floor level marked at two different elevations on two sheets",
+    "footing_top_at_slab": "a footing top printed as high as the slab on the same plan",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",

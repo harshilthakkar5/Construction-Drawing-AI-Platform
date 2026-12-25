@@ -935,6 +935,34 @@
    "subject": "D5 has no entry in the door schedule",
    "verdict": "false",
    "why": "a wind zone on the AS003 wind diagram, not a door"
+  },
+  {
+   "set": "9782-parks",
+   "check": "dangling_reference",
+   "subject": "Sheet AI601 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "A601 says SEE INTERIOR FINISH SCHEDULE ON AI601; the set's index lists AI101 and AI501 only"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Concrete steps on AS1.2 have no detail in the set",
+   "verdict": "real",
+   "why": "same finding as 'on page 7', now that AS sheet numbers are read"
+  },
+  {
+   "set": "navy-tower",
+   "check": "unscheduled_mark",
+   "subject": "W3 has no entry in the masonry wall schedule",
+   "verdict": "real",
+   "why": "S-110 tags W3 seven times; its own schedule lists W1 and W2 only"
+  },
+  {
+   "set": "navy-tower",
+   "check": "footing_top_at_slab",
+   "subject": "Top of footing 100' - 0\" on S-120 is as high as the slab",
+   "verdict": "real",
+   "why": "bidder Q23: S-120 to be revised to 97'-2\""
   }
  ]
 }

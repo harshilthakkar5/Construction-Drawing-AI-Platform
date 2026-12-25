@@ -477,7 +477,8 @@
     "F02"
    ],
    "codeChecks": [
-    "footing_removal_narrow"
+    "footing_removal_narrow",
+    "footing_top_at_slab"
    ]
   },
   {

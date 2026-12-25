@@ -89,6 +89,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "element_value_conflict",
                # level_elevations.py: one named floor level marked at two heights
                "level_elevation_conflict",
+               # footing_tops.py: a footing top printed as high as the slab
+               "footing_top_at_slab",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -1004,6 +1006,9 @@ def title_names_family(title: str, family: str) -> bool:
     """
     words = [w.strip(".,:()") for w in title.upper().split()]
     words = [w for w in words if w and w not in _TITLE_FILLER]
+    # "MASONRY WALL REINFORCING SCHEDULE" schedules walls.
+    if len(words) > 1 and words[-1] in ("REINFORCING", "REINFORCEMENT", "REINF"):
+        words.pop()
     if not words:
         return False
     if len(family) == 1:
@@ -1028,6 +1033,8 @@ def title_names_family(title: str, family: str) -> bool:
     return False
 
 
+# "W6 STAIR COLUMN" is a steel section, not wall mark W6 (Navy tower S-435).
+_STEEL_AFTER = re.compile(r"\s+(?:[A-Z]+\s+){0,2}(?:COLUMNS?|BEAMS?|POSTS?|GIRDERS?)\b")
 _EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
 
 
@@ -1040,7 +1047,8 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
     PC) over at least MIN_SCHEDULE_MARKS of its marks. Shared by the two schedule checks."""
     sheet_keys = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     sheet_numbers = {p.sheet_number.upper() for p in pages if p.sheet_number}
-    callout_ids = detail_ids(c.text for c in chunks)
+    callout_ids: dict[str | None, set[str]] = {None: detail_ids(c.text for c in chunks)}  # None: on every sheet
+    discipline_of = {p.id: p.discipline for p in pages}
     # ...and beside one of THIS set's sheet numbers when they carry no dot: Ops writes
     # detail E4 of A503 as "E4" over "A503", which read as equipment E4 missing from a schedule.
     undotted = sorted((n for n in sheet_numbers if "." not in n), key=len, reverse=True)
@@ -1048,7 +1056,11 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
         # A second callout may sit between ("E3 C1 A503": two callouts over one sheet number).
         beside = re.compile(rf"(?<![\w./-])([A-Z]\d{{1,2}})(?=(?:\s+[A-Z]\d{{1,2}})?\s*/?\s*"
                             rf"(?:{'|'.join(map(re.escape, undotted))})(?![\w.]))")
-        callout_ids |= {m.group(1) for c in chunks for m in beside.finditer(c.text.upper())}
+        # Kept per discipline: a window tag W3 beside "A-511" on the architect's plan says nothing
+        # about the masonry wall W3 on the engineer's (Navy tower).
+        for c in chunks:
+            for m in beside.finditer(c.text.upper()):
+                callout_ids.setdefault(discipline_of.get(c.page_id), set()).add(m.group(1))
     # On the plan side and the schedule side alike: a grade listed in a
     # schedule's notes is not one of its rows either.
     catalogue = catalogue_ids(c.text for c in chunks)
@@ -1070,12 +1082,8 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
     # continuation is still found. The cost is a check that is blind on a plan
     # sheet which carries its own schedule — a missed finding, which is the
     # direction an error here is allowed to fall.
-    schedule_pages: dict[str, set[str]] = {}
-    schedule_chunk: dict[str, Chunk] = {}
-    schedule_name: dict[str, str] = {}
-    dotted: dict[str, bool] = {}
-    schedule_text: dict[str, list[str]] = {}
-    schedule_body: dict[str, set[str]] = {}
+    # (family, heading chunk, title, the chunks of its rows, whether it stands alone as a schedule)
+    entries: list[tuple[str, Chunk, str, list[Chunk], bool]] = []
     on_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
         on_page.setdefault(chunk.page_id, []).append(chunk)
@@ -1103,39 +1111,114 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
                 families.setdefault(family, set()).update(marks)
         has_mark_column = any(_MARK_COLUMN.search(c.text.upper()) for c in body)
         for family, marks in families.items():
-            # One listed mark is a schedule only as a row under a MARK column, and only for a
-            # family of two or more letters: 9361's masonry wall schedule lists MW-1 alone, and
-            # MW-2 on five framing plans had no row (bidder Q 02.27).
-            if len(marks) < MIN_SCHEDULE_MARKS and not (has_mark_column and len(family) >= 2):
-                continue
             # The schedule must be a heading, and a heading about THIS family.
             named = [t for t in titles if title_names_family(t, family)]
             if not named:
                 continue
-            schedule_pages.setdefault(family, set()).add(chunk.page_id)
-            schedule_chunk.setdefault(family, chunk)
-            schedule_name.setdefault(family, named[0])
-            dotted[family] = dotted.get(family, False) or any(_writes_dotted(family, c.text) for c in body)
-            schedule_text.setdefault(family, []).extend(c.text.upper() for c in body)
-            schedule_body.setdefault(family, set()).update(c.id for c in body)
-    return (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body,
-            marks_of, indexes, sheet_keys, sheet_numbers, callout_ids)
+            # One listed mark is a schedule only as a row under a MARK column, and only for a
+            # family of two or more letters: 9361's masonry wall schedule lists MW-1 alone, and
+            # MW-2 on five framing plans had no row (bidder Q 02.27).
+            alone = len(marks) >= MIN_SCHEDULE_MARKS or (has_mark_column and len(family) >= 2)
+            entries.append((family, chunk, named[0], body, alone))
+    return entries, marks_of, indexes, sheet_keys, sheet_numbers, callout_ids
+
+
+def _merge_schedules(entries):
+    """The schedules of each family as one: its pages, first heading, name, whether marks carry a
+    dot, the text and the chunks of its rows."""
+    schedule_pages: dict[str, set[str]] = {}
+    schedule_chunk: dict[str, Chunk] = {}
+    schedule_name: dict[str, str] = {}
+    dotted: dict[str, bool] = {}
+    schedule_text: dict[str, list[str]] = {}
+    schedule_body: dict[str, set[str]] = {}
+    for family, chunk, name, body, alone in entries:
+        if not alone:
+            continue
+        schedule_pages.setdefault(family, set()).add(chunk.page_id)
+        schedule_chunk.setdefault(family, chunk)
+        schedule_name.setdefault(family, name)
+        dotted[family] = dotted.get(family, False) or any(_writes_dotted(family, c.text) for c in body)
+        schedule_text.setdefault(family, []).extend(c.text.upper() for c in body)
+        schedule_body.setdefault(family, set()).update(c.id for c in body)
+    # A schedule too short to stand alone still lists its row: the Navy tower set has one louver
+    # schedule per building, and L5 is the only row of A-612's.
+    for family, chunk, _, _, alone in entries:
+        if not alone and family in schedule_pages:
+            schedule_pages[family].add(chunk.page_id)
+    return schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body
+
+
+def _by_kind(entries, by_page: dict[str, Page]) -> list[list]:
+    """The entries in layers holding one KIND of schedule per family. W is a wall on the structural
+    sheets and a window on the architect's (Navy tower), and read as one family the window
+    schedule's W3 hid a masonry wall W3 its own schedule lacks. Two schedules are one kind when
+    they are the same discipline's (or none was read) or their titles share a word."""
+    kinds: dict[str, list[list]] = {}
+    for entry in entries:
+        family, chunk, name = entry[:3]
+        own = by_page[chunk.page_id].discipline if chunk.page_id in by_page else None
+        words = set(name.split()) - _TITLE_FILLER
+        same = [k for k in kinds.setdefault(family, [])
+                if any(own is None or d is None or d == own or words & w for d, w, _ in k)]
+        merged = [x for k in same for x in k] + [(own, words, entry)]
+        kinds[family] = [k for k in kinds[family] if k not in same] + [merged]
+    layers: list[list] = []
+    for groups in kinds.values():
+        # By discipline name, never by read order: the layer is part of a finding's fingerprint.
+        for i, group in enumerate(sorted(groups, key=lambda k: min(d or "" for d, _, _ in k))):
+            if i == len(layers):
+                layers.append([])
+            layers[i].extend(e for _, _, e in group)
+    return layers
 
 
 def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     notes: list[str] = []
     by_page = {p.id: p for p in pages}
-    (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, _,
-     marks_of, indexes, sheet_keys, sheet_numbers, callout_ids) = _mark_schedules(pages, chunks)
-
-    if not schedule_pages:
+    entries, marks_of, indexes, _, sheet_numbers, callout_ids = _mark_schedules(pages, chunks)
+    if not any(e[4] for e in entries):
         notes.append(
             "Schedule check: no schedule found in this project's text (a heading "
             "naming a mark family, such as PILE CAP SCHEDULE for PC marks, with "
             "at least two of its marks), so no mark was checked."
         )
         return [], notes
+    findings: list[Finding] = []
+    for i, layer in enumerate(_by_kind(entries, by_page)):
+        findings += _marks_without_row(layer, i, by_page, chunks, marks_of, indexes, sheet_numbers, callout_ids)
+    return _cap("unscheduled_mark", findings, notes), notes
 
+
+_TABLE_MARK_COLUMN = re.compile(r"(?m)^\|\s*(?:[A-Z]+ ){0,3}MARK\s*\|")
+MIN_TAGS_BESIDE = 3
+
+
+def _tagged_beside(family: str, marks: set[str], chunk: Chunk, table: Chunk | None, page_chunks: list[Chunk]) -> set[str]:
+    """The marks this plan's own schedule leaves out: S-110 (Navy tower) tags masonry walls W3 over
+    and over beside a schedule of W1 and W2. Only against a schedule read as one table, a mark that
+    begins no table row on the sheet, and one printed MIN_TAGS_BESIDE times. Pure."""
+    if table is None or chunk is table:
+        return set()
+    out = set()
+    for mark in marks - set(table.identifiers):
+        pattern = _mark_pattern(mark)
+        texts = [c.text.upper() for c in page_chunks if not c.ocr]
+        row = re.compile(r"(?m)^\|\s*" + pattern.pattern + r"\s*\|")
+        if sum(len(pattern.findall(t)) for t in texts) >= MIN_TAGS_BESIDE and not any(row.search(t) for t in texts):
+            out.add(mark)
+    return out
+
+
+def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_numbers, callout_ids) -> list[Finding]:
+    """`unscheduled_marks` over one kind of schedule per family (`_by_kind`)."""
+    schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body = _merge_schedules(layer)
+    # A schedule read as one table under a MARK column states its rows exactly.
+    schedule_table = {(family, chunk.page_id): chunk for family, chunk, _, body, alone in layer
+                      if alone and chunk.text.lstrip().startswith("|") and _TABLE_MARK_COLUMN.search(chunk.text.upper())}
+    same_page: dict[str, list[Chunk]] = {}
+    for chunk in chunks:
+        same_page.setdefault(chunk.page_id, []).append(chunk)
     scheduled: dict[str, set[str]] = {}
     on_plans: dict[str, dict[str, list[tuple[Page, Chunk]]]] = {}
     for chunk in chunks:
@@ -1147,7 +1230,11 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                 continue
             if chunk.page_id in schedule_pages[family]:
                 # OCR-read schedule rows count: they can only SUPPRESS a finding.
-                scheduled.setdefault(family, set()).update(marks)
+                tagged = set() if chunk.ocr else _tagged_beside(family, marks, chunk, schedule_table.get((family, page.id)),
+                                                                same_page[page.id])
+                scheduled.setdefault(family, set()).update(marks - tagged)
+                for mark in tagged:
+                    on_plans.setdefault(family, {}).setdefault(mark, []).append((page, chunk))
             elif chunk.page_id in indexes:
                 # An index lists sheet titles ("UNIT PLAN - S1-S2A"); a mark in
                 # one is nobody's drawn element.
@@ -1180,6 +1267,13 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
     # schedule's vocabulary — S2.01 tags two F6.0 among some thirty F5.0,
     # F7.0, F8.0 and F11.0 footings.
     foreign: set[tuple[str, str]] = set()
+    # So is a sheet whose own table of something else lists them: the wind zones D1..D5 of a
+    # "COMPONENTS AND CLADDING SCHEDULE" (Navy pier AS003) are no doors.
+    for chunk in chunks:
+        if chunk.text.lstrip().startswith("|") and (titles := schedule_titles(chunk.text)):
+            for family, marks in marks_of(chunk).items():
+                if len(marks) >= MIN_SCHEDULE_MARKS and not any(title_names_family(t, family) for t in titles):
+                    foreign.add((family, chunk.page_id))
     for family, marks in on_plans.items():
         in_schedule = scheduled.get(family, set())
         per_page: dict[str, tuple[set[str], set[str]]] = {}
@@ -1215,7 +1309,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
         listed = [shown(m, schedule_text.get(family, [])) for m in sorted(in_schedule, key=lambda m: (len(m), m))]
 
         for mark, places in sorted(on_plans[family].items()):
-            if mark in in_schedule or _mark_parts(mark)[1:] not in shapes or mark in callout_ids:
+            if mark in in_schedule or _mark_parts(mark)[1:] not in shapes or mark in callout_ids[None]:
                 continue
             # C-15.E / C-15.S: the scheduled column C-15 with an eccentric step
             # or a slope within its height (UT Law's plan notes define both).
@@ -1228,7 +1322,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                 continue
             evidence: list[dict] = []
             for page, chunk in places:
-                if (family, page.id) in foreign:
+                if (family, page.id) in foreign or mark in callout_ids.get(page.discipline, ()):
                     continue
                 # A schedule speaks for its own discipline's sheets: a footing
                 # schedule says nothing about F10 on an architectural sheet.
@@ -1243,6 +1337,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                      and not part_of_other_label(upper, h.start(), h.end())
                      and not referenced(upper, h.start())
                      and not legend_sample(upper, h.start(), h.end())
+                     and not (family == "W" and _STEEL_AFTER.match(upper, h.end()))
                      # "WIND LOADS ON S0.0": the start of sheet S0.01, cut off.
                      and not ("." in h.group(0) and any(s.startswith(h.group(0)) for s in sheet_numbers))
                      # "FP3-1": sheet FP3-1 (Victaulic), not fire pump FP3.
@@ -1255,16 +1350,22 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                     # ("TYPE S-8 … SCREWS"); no quote means nothing to check.
                     continue
                 if len(evidence) < MAX_EVIDENCE:
-                    evidence.append(_evidence(page, chunk, _quote(chunk.text, hit.start(), hit.end()),
-                                              term=chunk.text[hit.start():hit.end()]))
+                    term = chunk.text[hit.start():hit.end()]
+                    quote = _quote(chunk.text, hit.start(), hit.end())
+                    # A plan whose linework was read as a table quotes as empty cells.
+                    evidence.append(_evidence(page, chunk, term if "| | |" in quote else quote, term=term))
             if not evidence:
                 continue
             printed = shown(mark, [c.text.upper() for _, c in places])
             distinct_places = {(e["documentId"], e["pageNumber"], e["chunkId"]) for e in evidence}
+            # The sheet's own schedule when it carries one (a set may have one per building).
+            beside = next((c for (f, pid), c in schedule_table.items()
+                           if f == family and by_page[pid].document_id == evidence[0]["documentId"]
+                           and by_page[pid].page_number == evidence[0]["pageNumber"]), None)
             evidence.append(
                 _evidence(
-                    schedule_page,
-                    schedule_chunk[family],
+                    by_page[beside.page_id] if beside else schedule_page,
+                    beside or schedule_chunk[family],
                     f"{title}: lists {', '.join(listed[:12])}{'…' if len(listed) > 12 else ''}",
                     role="context",
                     term=title,
@@ -1277,7 +1378,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             findings.append(
                 Finding(
                     check_type="unscheduled_mark",
-                    fingerprint=fingerprint("unscheduled_mark", mark),
+                    fingerprint=fingerprint("unscheduled_mark", mark, *([title] if index else [])),
                     confidence=confidence,
                     subject=f"{printed} has no entry in the {title.lower()}",
                     question=(
@@ -1295,7 +1396,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                     },
                 )
             )
-    return _cap("unscheduled_mark", findings, notes), notes
+    return findings
 
 
 def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
@@ -1306,8 +1407,8 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     An absence, so only where the reading is trusted: another family scheduled by
     the same discipline must be called out elsewhere (the plans' tags are readable text), and
     any copy of a mark (OCR'd, "BP-2", "BP(2)") outside the schedule counts as a use."""
-    (schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body,
-     marks_of, indexes, *_rest) = _mark_schedules(pages, chunks)
+    entries, marks_of, indexes, *_rest = _mark_schedules(pages, chunks)
+    schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body = _merge_schedules(entries)
     by_page = {p.id: p for p in pages}
     use = {f: re.compile(rf"(?<![A-Z0-9.]){re.escape(f)}\s*-?\s*\(?\s*\d") for f in schedule_pages}
 
@@ -1445,6 +1546,16 @@ def defined_acronyms(texts) -> set[str]:
     return out
 
 
+def legend_symbol(upper: str, start: int, end: int) -> bool:
+    """Whether a length left as X's is a legend's sample: a line holding only an abbreviation and
+    the X's, with the abbreviation spelled out beside it ("TOF XX'-XX\"" over "TOP OF FOOTING
+    ELEVATION FROM"; the Navy sets' plan legends). On a plan nothing spells it out. Pure."""
+    a, b = upper.rfind("\n", 0, start) + 1, upper.find("\n", end)
+    line = upper[a : b if b != -1 else len(upper)]
+    m = re.fullmatch(r"\s*([A-Z]{2,4})\s*X{1,3}'\s*-\s*XX+\"\s*", line)
+    return bool(m) and bool(re.search(r"\b" + r"\s+".join(f"{ch}[A-Z]+" for ch in m.group(1)) + r"\b", upper))
+
+
 def open_items(text: str) -> list[tuple[int, int, str, str]]:
     """Every (start, end, confidence, meaning) open-item marker in the text.
 
@@ -1480,7 +1591,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
         for start, end, confidence, meaning in open_items(chunk.text):
             if upper[start:end].replace(".", "") in acronyms:
                 continue
-            if any(a <= start and end <= b for a, b in defined):
+            if any(a <= start and end <= b for a, b in defined) or legend_symbol(upper, start, end):
                 continue
             if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
                 handed_off += 1
@@ -1902,6 +2013,12 @@ def run_all(
         import level_elevations
 
         found, said = level_elevations.level_elevation_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("footing_top_at_slab"):
+        import footing_tops
+
+        found, said = footing_tops.footing_tops_at_slab(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

@@ -74,10 +74,12 @@ Found and scanned 25 Dec 2026; no check was built or tuned on them, so they show
 | navy-tower | `ID196175651026759081285435638529152135244` | `1596300dwg15of29_Architectural.pdf`, `1596300dwg16of29_Architectural.pdf`, `1596300dwg14of29_Structural.pdf`; bidder questions in `Amendment%200003.pdf`, `Amendment%200005.pdf` | .918 .94 .066 .03 |
 | navy-pier | `ID339311631294575036508388223381846014544` | `1614696dwg15of22_ARCH-BUILD.pdf`, `1614696dwg16of22_STRUCT-BUILD.pdf`; questions in `Amendment%200006.pdf` | .918 .94 .066 .03 |
 
-What they showed, not yet fixed:
+What they showed, all fixed with general rules (since then they are no longer unseen drawings):
 
 - A legend's sample symbols (`TOF XX'-XX"`) read as blank values: 6 false findings.
 - One schedule per building: L5 is on A-612's louver schedule, but the check read another one. A wind zone (D5) read as a door.
-- navy-pier numbers its structural sheets AS001 to AS504, a prefix the sheet reader does not know: 21 sheets with no number or discipline.
-- Missed, and real: S-110 draws masonry wall W3 seven times and its schedule lists only W1 and W2 (hidden by the architect's window marks W3).
-- Missed bidder question 23: S-120 prints a footing top of 100'-0", the same as its slab.
+- navy-pier numbers its structural sheets AS001 to AS504: 21 sheets with no number or discipline. AD (demolition) and AI (interiors) sheets had the same hole.
+- S-110 draws masonry wall W3 seven times and its schedule lists only W1 and W2 (hidden by the architect's window marks W3).
+- Bidder question 23: S-120 prints a footing top of 100'-0", the same as its slab (`footing_tops.py`).
+
+Still missed: navy-tower q25 (stair details not referenced), q30 and q31 (CMU drawn on A sheets, not on S), q53 (no brick lintel).

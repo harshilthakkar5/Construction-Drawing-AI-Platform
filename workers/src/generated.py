@@ -255,6 +255,7 @@ RFI_CHECK_LABELS = {
     "slab_thickness_conflict": "Slab on grade thickness differs from structural",
     "element_value_conflict": "Element given two different values",
     "level_elevation_conflict": "Level marked at two different elevations",
+    "footing_top_at_slab": "Top of footing as high as the slab",
     "footing_size_conflict": "Footing detail sized differently from its schedule mark",
     "wall_without_section": "Foundation wall with no section cut through it",
     "wall_material_conflict": "CMU and concrete wall sections on walls drawn alike",
@@ -895,6 +896,7 @@ RFI_QUESTION_CODE_CHECKS = {
     "F02": [
         "schedule_plan_loop",
         "footing_size_conflict",
+        "footing_top_at_slab",
         "wall_without_section",
         "wall_material_conflict",
         "footing_removal_narrow",
@@ -1019,6 +1021,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "slab_thickness_conflict",
     "element_value_conflict",
     "level_elevation_conflict",
+    "footing_top_at_slab",
     "footing_size_conflict",
     "wall_without_section",
     "wall_material_conflict",

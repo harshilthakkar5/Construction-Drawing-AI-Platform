@@ -1372,6 +1372,8 @@ export const RFI_CHECK_LABELS = {
   element_value_conflict: "Element given two different values",
   // workers/src/level_elevations.py: one named floor level marked at two heights on two sheets.
   level_elevation_conflict: "Level marked at two different elevations",
+  // workers/src/footing_tops.py: a footing top printed as high as the slab on the same plan.
+  footing_top_at_slab: "Top of footing as high as the slab",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
@@ -3193,7 +3195,7 @@ export function libraryCatalogueIds(
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop", "footing_without_piles"],
-  F02: ["schedule_plan_loop", "footing_size_conflict", "wall_without_section", "wall_material_conflict", "footing_removal_narrow"],
+  F02: ["schedule_plan_loop", "footing_size_conflict", "footing_top_at_slab", "wall_without_section", "wall_material_conflict", "footing_removal_narrow"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
     "pier_off_grid", "pier_above_grade_beam", "footing_without_piles"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
@@ -3229,6 +3231,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "slab_thickness_conflict",
   "element_value_conflict",
   "level_elevation_conflict",
+  "footing_top_at_slab",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",

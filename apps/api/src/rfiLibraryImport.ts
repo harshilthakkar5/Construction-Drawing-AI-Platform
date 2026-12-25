@@ -97,7 +97,7 @@ export const LINKS: Record<string, Link> = {
   "CE-07-02-Q02": { codeChecks: ["pilaster_width", "detail_location", "deferred_at_grid"] },
   "CE-04-01": { catalogue: ["F01"], codeChecks: ["footing_without_piles"] },
   "CE-04-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element"] },
-  "CE-04-04": { catalogue: ["F02"], codeChecks: ["footing_removal_narrow"] },
+  "CE-04-04": { catalogue: ["F02"], codeChecks: ["footing_removal_narrow", "footing_top_at_slab"] },
   "CE-04-06": { catalogue: ["F03"], codeChecks: ["element_value_conflict"] },
   "CE-04-07-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-04-10-Q01": { codeChecks: ["unscheduled_mark"] },

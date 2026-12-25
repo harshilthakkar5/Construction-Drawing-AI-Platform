@@ -406,3 +406,17 @@ def test_an_area_suffix_is_part_of_the_sheet_number():
         "SHEET NUMBER SHEET TITLE S2.33-B-PT LEVEL 2 - POST-TENSIONING PLAN - AREA B") == ("S2.33-B-PT", "structural")
     # A word starting after the number is not a suffix.
     assert [m.group(0) for m in classify.SHEET_TOKEN.finditer("S2.30-AREA")] == ["S2.30"]
+
+
+def test_architectural_two_letter_prefixes_are_sheets():
+    """AS (site), AD (demolition) and AI (interiors) sheets had no number and took their
+    neighbour's discipline: 9361's AD1000-1 was filed Structural."""
+    for text, sheet in (("600 AS101 427", "AS101"), ("HASE 1 AD1000-1", "AD1000-1"), ("AI101", "AI101")):
+        assert classify.classify_region_text(text, None)[:2] == (sheet, "architectural")
+    assert classify.classify_by_rules("SAME AS 101") is None
+
+
+def test_as_sheets_are_structural_when_titled_foundation_and_framing_plans():
+    pier = [("A-101", "FLOOR PLAN"), ("AS101", "FOUNDATION AND SLAB PLAN"), ("AS105", "KEY PLAN\nROOF FRAMING PLAN")]
+    assert classify.building_structural(pier)
+    assert not classify.building_structural(pier[:2] + [("AS1.1", "ARCH SITE PLAN"), (None, "FRAMING PLAN")])

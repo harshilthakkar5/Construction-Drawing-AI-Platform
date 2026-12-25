@@ -34,7 +34,7 @@ from rfi_checks import (  # noqa: E402
 SHARED = Path(__file__).resolve().parents[2] / "packages/shared/src/index.ts"
 
 
-def page(pid, sheet, n=None, *, doc="doc-1", region=None):
+def page(pid, sheet, n=None, *, doc="doc-1", region=None, discipline=None):
     n = n if n is not None else int(re.sub(r"\D", "", pid) or 1)
     return Page(
         id=pid,
@@ -43,6 +43,7 @@ def page(pid, sheet, n=None, *, doc="doc-1", region=None):
         combined_page_number=n,
         sheet_number=sheet,
         region_text=region,
+        discipline=discipline,
     )
 
 
@@ -688,6 +689,8 @@ def test_run_all_runs_every_check():
     # The second floor marked at two heights: level_elevation_conflict.
     chunks.append(chunk("lv1", "p9", "SECOND FLOOR\n114'-0\""))
     chunks.append(chunk("lv2", "p11", "SECOND FLOOR\n114'-8\""))
+    # A footing top as high as the slab: footing_top_at_slab.
+    chunks.append(chunk("ft1", "p9", "TOP OF SLAB = 100'-0\"\nTOF 98'-8\"\nTOF 97'-4\"\nTOF 100'-0\""))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),
@@ -1315,3 +1318,62 @@ def test_a_one_row_schedule_under_a_mark_column_counts():
     assert unscheduled_marks(pages, chunks)[0] == []
     chunks = [chunk("s", "p5", "WALL SCHEDULE\nMARK\nW1", ["W1"]), chunk("m", "p2", "W2", ["W2"])]
     assert unscheduled_marks(pages, chunks)[0] == []
+
+
+# --- The Navy tower and pier sets (public federal bids) ------------------------
+
+
+def test_a_plan_legends_sample_length_is_not_an_open_item():
+    legend = "D\nTOF XX'-XX\"\nTOP OF FOOTING ELEVATION FROM\nJOIST BEARING ELEVATION FROM\nJBE XXX'-XX\""
+    assert rfi_checks.open_item_notes([page("p1", "S-002")], [chunk("c1", "p1", legend)])[0] == []
+    # Nothing beside it spells the letters out: a value somebody left blank.
+    plan = "WF3.0\nTOF XX'-XX\"\nSTEP FOOTING"
+    assert len(rfi_checks.open_item_notes([page("p1", "S-120")], [chunk("c1", "p1", plan)])[0]) == 1
+
+
+def test_a_one_row_schedule_for_another_building_lists_its_mark():
+    pages = [page("p1", "A-211"), page("p2", "A-604"), page("p3", "A-612")]
+    chunks = [chunk("c1", "p1", "L5\nL5", ("L5",)),
+              chunk("c2", "p2", "LOUVER SCHEDULE\nL1\nL2\nL4", ("L1", "L2", "L4"))]
+    assert [f.facts["mark"] for f in rfi_checks.unscheduled_marks(pages, chunks)[0]] == ["L5"]
+    chunks.append(chunk("c3", "p3", "LOUVER SCHEDULE\nL5\n5'-0\"", ("L5",)))
+    assert rfi_checks.unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_a_table_of_something_else_owns_its_letters_on_that_sheet():
+    pages = [page("p1", "A-003"), page("p2", "A-601")]
+    door = chunk("c2", "p2", "DOOR SCHEDULE\nD1\nD2\nD3", ("D1", "D2", "D3"))
+    diagram = chunk("c1", "p1", "D5\nD4", ("D5",))
+    assert len(rfi_checks.unscheduled_marks(pages, [diagram, door])[0]) == 1
+    zones = chunk("c3", "p1", "| GUARD BOOTH COMPONENTS AND CLADDING SCHEDULE |\n| WIND ZONE |\n| D4 |\n| D5 |", ("D4", "D5"))
+    assert rfi_checks.unscheduled_marks(pages, [diagram, zones, door])[0] == []
+
+
+def _wall_set(wall_tags="W1\nW2\nW3\nW3\nW3", table="| MASONRY WALL REINFORCING SCHEDULE |\n| MARK | SIZE |\n| W1 | 8\" |\n| W2 | 8\" |"):
+    """S-110 tags W3 beside its own wall schedule of W1 and W2; the architect's W3 is a window."""
+    pages = [page("p1", "A-101", discipline="architectural"), page("p2", "A-603", discipline="architectural"),
+             page("p3", "S-110", discipline="structural")]
+    return pages, [
+        chunk("c1", "p1", "W3\nA-101\nW3", ("W3",)),
+        chunk("c2", "p2", "WINDOW SCHEDULE\nW1\nW2\nW3", ("W1", "W2", "W3")),
+        chunk("c3", "p3", table, ("W1", "W2")),
+        chunk("c4", "p3", wall_tags, ("W1", "W2", "W3")),
+    ]
+
+
+def test_a_window_schedule_does_not_list_a_masonry_wall():
+    found = rfi_checks.unscheduled_marks(*_wall_set())[0]
+    assert [f.facts["mark"] for f in found] == ["W3"]
+    assert found[0].facts["schedule"] == "MASONRY WALL REINFORCING SCHEDULE"
+    assert [e["sheetNumber"] for e in found[0].evidence] == ["S-110", "S-110"]
+
+
+def test_a_mark_on_its_own_schedules_sheet_needs_three_tags_and_no_row():
+    assert rfi_checks.unscheduled_marks(*_wall_set("W3\nW3"))[0] == []
+    # The schedule's text not read as one table: its rows are not known exactly.
+    assert rfi_checks.unscheduled_marks(*_wall_set(table="MASONRY WALL REINFORCING SCHEDULE\nMARK\nW1\nW2"))[0] == []
+    # "W6 STAIR COLUMN" is a steel section.
+    pages, chunks = _wall_set("W1")
+    pages.append(page("p4", "S-435", discipline="structural"))
+    chunks.append(chunk("c5", "p4", "GROUT\nW6 STAIR COLUMN", ("W6",)))
+    assert rfi_checks.unscheduled_marks(pages, chunks)[0] == []
