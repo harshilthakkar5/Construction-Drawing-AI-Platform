@@ -1351,6 +1351,7 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
 # information does not exist yet. LOW is a verification instruction: often a
 # genuine gap, often boilerplate telling the contractor to check dimensions,
 # so it is proposed but not pre-selected.
+_NO_REFERENCE = "reference never filled in"
 _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?D\.?(?![A-Z0-9]|\.[A-Z0-9])"), "high", "to be determined"),
     (re.compile(r"\bTO BE DETERMINED\b"), "high", "to be determined"),
@@ -1365,6 +1366,13 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     # A length left as X's: EP9-1's anchor "BAR x XX\"" (9361 S4001-1), "MAXIMUM OF X'-XX\" OC"
     # (9502 S800). Two X's in the inches at least: a legend's sample symbol is X'-X" (Ops S100, A001).
     (re.compile(r"(?<![A-Z0-9'-])(?:X{1,3}'\s*-\s*)?XX+\"(?![A-Z0-9])"), "medium", "placeholder never filled in"),
+    # A pointer whose sheet was never typed in: "SEE X/SXXX FOR JOINT INFORMATION" (9358 S1.1A),
+    # "SEE __/S___" (S0.02), "CAP PLATE. SEE ______" (S8.10). Only after a pointer word: a legend's
+    # sample symbol prints X/SXXX alone. A pointer that names the sheet ("REFER TO X/S3000-1", 9361
+    # S2000-1, whose seven details have one on column footings) is answered by looking there.
+    (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAILS?\s+|SHEETS?\s+)?"
+                r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#{2,})|_{3,})"),
+     "medium", _NO_REFERENCE),
 ]
 # "VERIFY IN FIELD" is not on this list on purpose. It is an instruction to the
 # contractor — take the measurement on site — and the contract makes that the
@@ -1490,7 +1498,13 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             # ACHIEVED BY on G2.01, eight rows of it). Alone it says nothing,
             # and every bare "TBD" in the project would group as one finding,
             # so it is named — and grouped — by the table it sits in.
-            table = _table_title(chunk.text) if key == normalize(chunk.text[start:end]) else None
+            bare = key == normalize(chunk.text[start:end])
+            if bare and meaning == _NO_REFERENCE:
+                # 9361 L1.1 prints "SEE X/CXXX" on the line under what it is about.
+                above = chunk.text[:start].rstrip().rpartition("\n")[2].strip()
+                quote = f"{above} {quote}".strip()
+                key, bare = normalize(quote), False
+            table = _table_title(chunk.text) if bare else None
             if table:
                 key = f"{key}|{normalize(table)}"
             entry = grouped.setdefault(
@@ -1509,7 +1523,12 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     for key, entry in sorted(grouped.items(), key=lambda kv: (_RANK[kv[1]["confidence"]], kv[0])):
         quote, where = entry["quote"], _where(entry["evidence"])
         short = quote if len(quote) <= 60 else quote[:57] + "…"
+        if entry["meaning"] == _NO_REFERENCE and len(quote) > 60:
+            at = open_items(quote)[0][0]  # the pointer itself, not the words before it
+            short = "…" + quote[at : at + 57] if at else short
         ask = "Please provide the missing information, or confirm when it will be issued."
+        if entry["meaning"] == _NO_REFERENCE:
+            ask = "The detail or sheet it points to was never filled in. Please give the reference, or provide the detail."
         facts = {"note": quote, "meaning": entry["meaning"], "shownOn": where}
         if entry["table"]:
             table, cells = entry["table"], entry["cells"]

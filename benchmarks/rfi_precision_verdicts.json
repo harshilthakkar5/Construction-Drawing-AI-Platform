@@ -106,7 +106,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
+   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT…\"",
    "verdict": "real-other-trade",
    "why": "civil: left to project engineer"
   },
@@ -428,7 +428,7 @@
   {
    "set": "8027",
    "check": "open_item_note",
-   "subject": "Open item on E300: \"FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHI\u2026\"",
+   "subject": "Open item on E300: \"FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHI…\"",
    "verdict": "false",
    "why": "fixture colour to be confirmed"
   },
@@ -830,6 +830,41 @@
    "subject": "\"TRUSS BLOCKING BEYOND\" points to 4/S802, which is EXTERIOR GYM WALL SECTION",
    "verdict": "real-other-trade",
    "why": "6/S802: the blocking is 7/S802 TYP TRUSS BLOCKING; light gauge trusses, not concrete"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S1.1B, S0.01 and S1.1A: \"…SEE x/Sxxx FOR JOINT INFORMATION. ALL\"",
+   "verdict": "real",
+   "why": "slab joint note 4 on all three sheets points to x/Sxxx; S8.00 has two joint details, neither named"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S0.02: \"…SEE __/S___ FOR ADDITIONAL INFORMATION. PROVIDE (1) #5 VE\"",
+   "verdict": "real",
+   "why": "masonry lintel schedule note 1 points to an unfilled detail"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S8.10: \"1/2\"x7 1/2\"x1'-0\" CAP PLATE. SEE ______\"",
+   "verdict": "real",
+   "why": "cap plate note ends in a blank reference"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S2010-1: \"OVERTURNING STEEL QUANTITY PER NOTES. REFER TO x/Sxxx.\"",
+   "verdict": "real",
+   "why": "shear wall footing dowels: note 1 points to an unfilled detail"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on L1.1: \"6\" CONCRETE, SEE X/CXXX\"",
+   "verdict": "real-other-trade",
+   "why": "landscape plan points to a civil detail never filled in"
   }
  ]
 }

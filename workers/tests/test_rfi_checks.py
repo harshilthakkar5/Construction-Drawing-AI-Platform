@@ -547,6 +547,10 @@ def test_a_schedule_title_names_its_mark_family(title, family, names):
         ("ANCHOR EMBED ???", "medium"),
         ('(4) #5 A706 HOOKED BAR x XX"', "medium"),
         ('MAXIMUM OF X\'-XX" OC', "medium"),
+        ("SEE x/Sxxx FOR JOINT INFORMATION", "medium"),
+        ("SEE __/S___ FOR ADDITIONAL INFORMATION", "medium"),
+        ("REFER TO DETAIL 5/S-XXX", "medium"),
+        ("CAP PLATE. SEE ______", "medium"),
     ],
 )
 def test_open_item_markers(text, confidence):
@@ -569,7 +573,8 @@ def test_overlapping_patterns_report_once_at_the_stronger_confidence(monkeypatch
     "text",
     ["STBD SIDE", "TBDX", "WHAT? YES", "VIFTER", "VERIFY IN FIELD", "DIM V.I.F.",
      "TRAFFIC BEARING (T.B.C.O.)",
-     "FLOOR ELEVATION X'-X\"", "XXX'-X\" FLOOR ELEVATION SYMBOL", "3XX\" BOX"],  # C-301: a cover rating, not "to be confirmed"
+     "FLOOR ELEVATION X'-X\"", "XXX'-X\" FLOOR ELEVATION SYMBOL", "3XX\" BOX",
+     "DETAIL REFERENCE X/SXXX", "REFER TO X/S3000-1 FOR DOWELS", "SEE 5/S800", "PER X/Y RATIO"],  # C-301: a cover rating, not "to be confirmed"
 )
 def test_look_alikes_are_not_open_items(text):
     assert open_items(text) == []
@@ -582,6 +587,16 @@ def test_the_same_note_on_many_sheets_is_one_open_item():
     assert len(findings) == 1
     assert len(findings[0].evidence) == rfi_checks.MAX_EVIDENCE
     assert findings[0].facts["note"] == "TOP OF PILE ELEV TBD"
+
+
+def test_an_unfilled_reference_asks_for_the_reference():
+    # 9358 S1.1A's slab joint note, and 9361 L1.1's bare "SEE X/CXXX" under what it is about.
+    pages = [page("p1", "S1.1A"), page("p2", "L1.1")]
+    note = "ASPECT RATIO LESS THAN 1.5 AND ACUTE ANGLES LESS THAN 45 DEGREES AVOIDED. SEE x/Sxxx FOR JOINT INFORMATION."
+    found, _ = open_item_notes(pages, [chunk("c1", "p1", note), chunk("c2", "p2", '6" CONCRETE,\nSEE X/CXXX')])
+    assert [f.subject for f in found] == [
+        'Open item on L1.1: "6" CONCRETE, SEE X/CXXX"', 'Open item on S1.1A: "…SEE x/Sxxx FOR JOINT INFORMATION."']
+    assert all(f.question.endswith("Please give the reference, or provide the detail.") for f in found)
 
 
 @pytest.mark.parametrize(

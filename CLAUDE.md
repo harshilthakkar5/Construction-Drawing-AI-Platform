@@ -2721,7 +2721,9 @@ false one is a question someone has to answer:
   * `open_item_note` — TBD / TO BE DETERMINED / TO BE CONFIRMED (high), TBC / ??? / PENDING …
     (medium), and a length left as X's (`XX"`, `X'-XX"`; two X's in the inches at least, since a legend's
     sample symbol is `X'-X"`): over every local set exactly 9361 EP9-1, 9361 S2010-1 dowels and 9502 S800's
-    control joints, all real. Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
+    control joints, all real. A POINTER whose sheet was never typed in ("SEE X/SXXX FOR JOINT INFORMATION", "SEE ______"; only after
+    SEE/REFER TO/PER, and never one naming the sheet, "X/S3000-1", since looking there answers it) asks for the reference: 9358 S1.1A, S0.02
+    and S8.10, 9361 S2010-1 and L1.1, all real. Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
     with up to five evidence locations. VERIFY IN FIELD is NOT an open item: field verification is
     the contractor's contractual duty, not a question for the designer. Nor is a note that hands
     the item to another party (`_OTHER_PARTY`, read on the note's own sentence: BY CONTRACTOR,
