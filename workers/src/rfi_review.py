@@ -50,9 +50,11 @@ an RFI is kept out of scope altogether (rfi_sources).
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import os
+import math
 import re
 import tempfile
 import contextvars
@@ -4597,37 +4599,142 @@ def discovery_batches(
     return kept, omitted
 
 
+# Words that say WHERE to look, not what for: "fire-rated hatch size on architectural drawings" is a
+# search for a fire-rated hatch. Lexemes, as Postgres' `english` configuration stems them.
+_SEARCH_FILLER = frozenset(
+    "size locat dimens draw plan detail sheet note section show view see refer print state give valu "
+    "architectur structur civil mechan electr plumb".split())
+_SEARCH_DISCIPLINE = re.compile(r"\b(architectural|structural|civil|mechanical|electrical|plumbing)\b", re.I)
+SEARCH_NEAR_WORDS = 3
+
+
+def near_words(wanted: dict[str, int], found: dict[str, list[int]]) -> list[tuple[str, str]]:
+    """Neighbouring words of the search printed near each other in the text. Pure. `wanted`: lexeme ->
+    position in the search; `found`: lexeme -> positions in the text."""
+    order = sorted((w for w in wanted if w in found), key=lambda w: wanted[w])
+    return [(a, b) for a, b in zip(order, order[1:])
+            if any(abs(x - y) <= SEARCH_NEAR_WORDS for x in found[a] for y in found[b])]
+
+
+def search_score(wanted: dict[str, int], found: dict[str, list[int]], rarity: dict[str, float]) -> float:
+    """How well a piece of text answers a search. Pure. Each DIFFERENT word counts once, a rare one
+    more, and two neighbours of the search printed near each other count again ("FLOOR ACCESS HATCH"
+    against a finish plan's "FLOOR FINISH NOTES ... HATCH PATTERN"). Counting how OFTEN any word
+    occurs, as before, sent "fire-rated hatch size on architectural drawings" to three sheets that
+    only repeat the note, never to A-123, which dimensions the hatch."""
+    return (sum(rarity[w] for w in wanted if w in found)
+            + sum(min(rarity[a], rarity[b]) for a, b in near_words(wanted, found)))
+
+
 def resolving_search(project_id: str, query: str, exclude: set[str], limit: int = RESOLVING_HITS) -> list[dict]:
     """Chunks of THIS project's analysable drawings that could settle a
-    "needs evidence" item: an exact identifier match first (the same
-    cdip_identifiers() definition the index uses), then full-text on the
-    same `english` configuration as chat retrieval. Only the drawings' own
-    words — never a description, never an excluded document."""
+    "needs evidence" item: pieces ON a sheet the search names first, then an exact
+    identifier match (the same cdip_identifiers() definition the index uses), then
+    the discipline the search names, then `search_score` on the same `english` configuration as chat
+    retrieval. Only the drawings' own words — never a description, never an
+    excluded document."""
     with db.connect() as conn:
+        wanted = dict(conn.execute(
+            "SELECT lexeme, positions[1] FROM unnest(to_tsvector('english', %s))", (query,)).fetchall())
+        # "fire-rated" is stemmed to itself AND its parts: counted whole too, it beat the hatch.
+        words = {w: at for w, at in wanted.items()
+                 if w not in _SEARCH_FILLER and not (w[0].isalpha() and "-" in w)} or wanted
         rows = conn.execute(
             """
-            WITH q AS (
-              SELECT to_tsquery('english', NULLIF(array_to_string(
-                       tsvector_to_array(to_tsvector('english', %(q)s)), ' | '), '')) AS tsq,
-                     cdip_identifiers(upper(%(q)s)) AS ids
-            )
             SELECT c.id, c.text, c.bbox, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber",
-                   (EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id AND ci.identifier = ANY(q.ids)))::int AS exact,
-                   COALESCE(ts_rank(to_tsvector('english', c.text), q.tsq), 0) AS rank
+                   EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id
+                            AND ci.identifier = ANY(cdip_identifiers(upper(%(q)s))))::int AS exact,
+                   (SELECT jsonb_object_agg(lexeme, positions) FROM unnest(to_tsvector('english', c.text))
+                     WHERE lexeme = ANY(%(words)s::text[])) AS found,
+                   p.discipline
               FROM chunks c
               JOIN pages p ON p.id = c."pageId"
-              JOIN documents d ON d.id = p."documentId", q
+              JOIN documents d ON d.id = p."documentId"
              WHERE d."projectId" = %(project)s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-               AND p."fullyProcessed" AND c.kind = 'text' AND NOT (c.id = ANY(%(exclude)s::text[]))
-               AND (EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id AND ci.identifier = ANY(q.ids))
-                    OR (q.tsq IS NOT NULL AND to_tsvector('english', c.text) @@ q.tsq))
-             ORDER BY exact DESC, rank DESC, c.id
-             LIMIT %(limit)s
+               AND p."fullyProcessed" AND c.kind = 'text'
             """,
-            {"q": query, "project": project_id, "exclude": sorted(exclude), "limit": limit},
+            {"q": query, "project": project_id, "words": sorted(words)},
         ).fetchall()
-    keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact", "rank")
-    return [dict(zip(keys, r)) for r in rows]
+    held = collections.Counter(w for r in rows for w in (r[8] or {}))
+    rarity = {w: math.log(1 + len(rows) / n) for w, n in held.items()}
+    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(query)}
+    # "A-603 window schedule" is answered on A-603, not by the notes on three plans that say SEE A-603.
+    asked = {rfi_checks.normalize(t.rstrip(".-")) for t in _SHEET_TOKEN.findall(query)}
+    keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact")
+    rows = [(*r[:7], 2 if (r[7] or r[8]) and r[6] and rfi_checks.normalize(r[6]) in asked else r[7], *r[8:]) for r in rows]
+    hits = [dict(zip(keys, r), rank=search_score(words, r[8] or {}, rarity), named=r[9] in named,
+                 times=sum(len(at) for at in (r[8] or {}).values()),
+                 phrase=sorted({w for pair in near_words(words, r[8] or {}) for w in pair}))
+            for r in rows if r[0] not in exclude and (r[7] or r[8])]
+    hits.sort(key=lambda h: (-h["exact"], -h["named"], -h["rank"], -h["times"], h["chunkId"]))
+    # Two pieces of a sheet asked for, one of any other, then whatever is left: three pieces of one
+    # sheet left no room for the sheet that answers.
+    taken: collections.Counter = collections.Counter()
+    for h in hits:
+        h["nth"] = taken[h["sheetNumber"]]
+        taken[h["sheetNumber"]] += 1
+    hits.sort(key=lambda h: (h["nth"] >= (2 if h["exact"] == 2 else 1), -h["exact"], h["nth"]))
+    return hits[:limit]
+
+
+# A dimension is DRAWN beside what it measures, and the text layer keeps the two apart: A-123's "2 HR
+# RATED ACCESS HATCH" is one piece of text and its 5'-1" x 3'-9" another. So a sheet the search found
+# is also LOOKED at, close up, round the words it was found by.
+MAX_SEARCHED_CLOSEUPS = 6  # a review
+CLOSEUPS_PER_SEARCH = 2
+SEARCHED_WORDS_PT = 100.0
+
+
+def words_window(page, phrase: list[str]) -> fitz.Rect | None:
+    """A window (PLAN_WINDOW of the sheet a side, DISPLAY space) round where the words of `phrase`
+    (stemmed) are printed together; None when fewer than two of them are."""
+    spots = []
+    for x0, y0, x1, y1, text, *_ in page.get_text("words"):
+        plain = re.sub(r"[^a-z]", "", text.lower())
+        spots += [(w, fitz.Point((x0 + x1) / 2, (y0 + y1) / 2) * page.rotation_matrix)
+                  for w in phrase if plain.startswith(re.sub(r"[^a-z]", "", w) or "-")]
+    best, at = 1, None
+    for _, p in spots:
+        together = {w for w, q in spots if abs(p.x - q.x) + abs(p.y - q.y) <= SEARCHED_WORDS_PT}
+        if len(together) > best:
+            best, at = len(together), p
+    if at is None:
+        return None
+    w, h = page.rect.width * PLAN_WINDOW, page.rect.height * PLAN_WINDOW
+    # Kept whole at the sheet's edge, so the window is never cut thin.
+    x = min(max(at.x - w / 2, page.rect.x0), page.rect.x1 - w)
+    y = min(max(at.y - h / 2, page.rect.y0), page.rect.y1 - h)
+    return fitz.Rect(x, y, x + w, y + h)
+
+
+def searched_closeups(project_id: str, hits: list[dict], limit: int, seen: set[tuple] = frozenset()) -> list[dict]:
+    """hits whose words are printed together, with `image` and `imageBox` (unrotated) of that spot,
+    one a sheet, at most `limit`, never a sheet in `seen` ((document, page) already shown close up).
+    A failure costs the picture, never the review."""
+    chosen, sheets = [], set(seen)
+    for h in hits:
+        key = (h["documentId"], h["pageNumber"])
+        if h.get("phrase") and key not in sheets and len(chosen) < limit:
+            sheets.add(key)
+            chosen.append(h)
+    if not chosen:
+        return []
+    import vlm
+
+    out = []
+    try:
+        with _documents(project_id, sorted({h["documentId"] for h in chosen})) as open_page:
+            for h in chosen:
+                page = open_page(h["documentId"], h["pageNumber"])
+                window = words_window(page, h["phrase"]) if page is not None else None
+                if window is None:
+                    continue
+                box = fitz.Rect(window * page.derotation_matrix).normalize()
+                out.append(dict(h, image=vlm.render_crop(page, window, CROP_EDGE),
+                                imageBox={"x": box.x0, "y": box.y0, "width": box.width, "height": box.height}))
+    except Exception:
+        log.exception("rfi review: the close-ups of the searched sheets failed")
+    return out
 
 
 # A token that could be a sheet number in ANY numbering style: "A5.07",
@@ -5786,22 +5893,36 @@ def _finish(p, discover) -> dict:
         searches = 0
         next_id = max(int(e[2:]) for e in evidence) + 1 if evidence else 1
         in_scope = {ev.chunk_id for ev in evidence.values() if ev.chunk_id}
+        looked: list[Evidence] = []
+
+        def gather(candidate: dict, hits: list[dict]) -> None:
+            """What a search found, as evidence: the text of each piece, and a close-up of the spot."""
+            nonlocal next_id
+            closeups = searched_closeups(
+                project_id, hits, min(CLOSEUPS_PER_SEARCH, MAX_SEARCHED_CLOSEUPS - len(looked)),
+                {(ev.document_id, ev.page_number) for ev in evidence.values() if ev.kind == "crop"})
+            for hit, image in [(h, None) for h in hits] + [(h, h["image"]) for h in closeups]:
+                ev = Evidence(
+                    id=f"ev{next_id}", kind="crop" if image else "text", document_id=hit["documentId"],
+                    page_number=hit["pageNumber"], combined_page_number=hit["combinedPageNumber"],
+                    sheet_number=hit["sheetNumber"], side=None, bbox=hit["imageBox"] if image else hit["bbox"],
+                    chunk_id=None if image else hit["chunkId"], text="" if image else hit["text"] or "", image=image,
+                )
+                next_id += 1
+                evidence[ev.id] = ev
+                if image:
+                    looked.append(ev)
+                else:
+                    in_scope.add(hit["chunkId"])
+                candidate["searched"].append(ev.id)
+
         for candidate in candidates:
             if candidate["disposition"] != "needs_evidence" or searches >= MAX_RESOLVING_SEARCHES:
                 continue
             searches += 1
             hits = resolving_search(project_id, candidate["searchFor"], in_scope)
             search_log.append({"query": f"{candidate['checkId']}: {candidate['searchFor']}", "found": len(hits), "stage": "verification"})
-            for hit in hits:
-                ev = Evidence(
-                    id=f"ev{next_id}", kind="text", document_id=hit["documentId"], page_number=hit["pageNumber"],
-                    combined_page_number=hit["combinedPageNumber"], sheet_number=hit["sheetNumber"], side=None,
-                    bbox=hit["bbox"], chunk_id=hit["chunkId"], text=hit["text"] or "",
-                )
-                next_id += 1
-                evidence[ev.id] = ev
-                in_scope.add(hit["chunkId"])
-                candidate["searched"].append(ev.id)
+            gather(candidate, hits)
             if not hits:
                 candidate["why"] = f"{candidate['why']} The project was searched for \"{candidate['searchFor']}\" and nothing was found.".strip()
         _checkpoint(run_id, "verification", 70, run)
@@ -6011,16 +6132,7 @@ def _finish(p, discover) -> dict:
                         query = first["lookFor"] or first["reason"]
                         hits = resolving_search(project_id, query, in_scope)
                     search_log.append({"query": f"{candidate['checkId']} recheck: {query}", "found": len(hits), "stage": "verification"})
-                    for hit in hits:
-                        ev = Evidence(
-                            id=f"ev{next_id}", kind="text", document_id=hit["documentId"], page_number=hit["pageNumber"],
-                            combined_page_number=hit["combinedPageNumber"], sheet_number=hit["sheetNumber"], side=None,
-                            bbox=hit["bbox"], chunk_id=hit["chunkId"], text=hit["text"] or "",
-                        )
-                        next_id += 1
-                        evidence[ev.id] = ev
-                        in_scope.add(hit["chunkId"])
-                        candidate["searched"].append(ev.id)
+                    gather(candidate, hits)
                 again = [c for c, _ in recheck]
                 cited2 = with_page_aids(sorted({e for c in again for e in c["evidenceIds"] + c["searched"]}, key=lambda e: int(e[2:])), evidence)
                 problems2 = json.dumps(
@@ -6061,6 +6173,9 @@ def _finish(p, discover) -> dict:
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
                                           rule="a value said to be on another drawing must be shown")
                         accept(candidate, (kept_for_callout if _callout_claim(candidate) else overruled)(candidate, decision or first))
+        if looked:
+            _store_images(project_id, run_id, looked)
+            notes.append(f"Looked closer at {len(looked)} sheet(s) the search found: {', '.join(ev.where for ev in looked)}.")
         notes.append(f"Verification kept {len(kept)} of {len(candidates)} proposed issue(s).")
         if rejected:
             notes.append("Rejected: " + "; ".join(rejected[:10]) + ("…" if len(rejected) > 10 else ""))

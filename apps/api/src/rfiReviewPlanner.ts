@@ -56,6 +56,7 @@ import {
   titlePattern,
   titleReferences,
   pointedSheets,
+  detailCallers,
   pointerWords,
   disciplineNotUploaded,
   MAX_TITLE_REFERENCES,
@@ -679,6 +680,22 @@ export async function planReview(
       if (inPlan.has(page.id)) continue;
       forced.push({ page: asPage(page), role: "reference", reason: `${ref.from ?? "a reviewed sheet"} sends ${ref.words.join(" ")} to ${page.sheetNumber}` });
       inPlan.add(page.id);
+    }
+  }
+  // A picked detail sheet's details are BUILT somewhere: the sheet that calls them out is read too.
+  if (libraryScope) {
+    const rows = await prisma.page.findMany({
+      where: {
+        id: { in: all.filter((p) => p.sheetNumber && !excluded.has(p.id)).map((p) => p.id) },
+        OR: [{ id: { in: [...namedIds] } }, ...namedPages.flatMap((p) => (p.sheetNumber ? [{ text: { contains: p.sheetNumber } }] : []))],
+      },
+      select: { id: true, sheetNumber: true, text: true },
+    });
+    const texts = rows.map((r) => ({ pageId: r.id, sheet: r.sheetNumber!, text: r.text ?? "" }));
+    for (const c of detailCallers(texts, namedIds, libraryScope.element.name)) {
+      if (inPlan.has(c.pageId)) continue;
+      forced.push({ page: asPage(byId.get(c.pageId)!), role: "reference", reason: `calls out ${c.details.join(", ")}, so it shows where they go` });
+      inPlan.add(c.pageId);
     }
   }
   if (!all.some((p) => p.sheetKind)) {

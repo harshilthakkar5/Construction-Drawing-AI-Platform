@@ -3311,6 +3311,14 @@ bidder Q25, had ended "no issue") goes too, in one extra slot after the absences
 (three quarters of its words and sheets: 9502's box curb was dropped because another proposal said the standard curb had no detail reference). A mark with no row in a
 schedule is never rebar because the schedule is titled "… REINFORCING SCHEDULE" (`_NO_ROW`), and a W mark on a MASONRY schedule is also the block wall
 elements' (`mark_is_element`). `_ask` checks for a cancel before EVERY call: a cancelled review paid for discovery's follow-up.
+A review also reads the sheet that ANSWERS it (Dec 2026: four of nine false Navy tower findings came from sheets never opened). The planner
+adds, By element, up to 2 sheets that call out a picked sheet's details about the element when no picked sheet does (`detailCallers`: A-403 for
+A-541's stair landing detail; 1 of 17 stored element reviews changes, +3% price). And a "needs evidence" search (`resolving_search`) reads pieces
+ON a sheet the search names first (it used to return the notes saying "SEE A-603", or the garage's sheet index), then ranks by how many DIFFERENT,
+rarer words a piece holds, two printed near each other counting again (`search_score`), never by how often one repeats: "fire-rated hatch size on
+architectural drawings" now finds A-123. A dimension is not in the text beside what it measures, so the best 2 sheets a search finds are looked at
+close up round the found words (`searched_closeups`, ≤ 6 a review, never a sheet already shown close up); on A-123 that picture holds the hatch's
+5'-1" x 3'-9". Not yet measured on a model.
 Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_use_aids` (By element) lists a reviewed sheet's details about the
 element with the sheets that call each out, read from every page's STORED text (`detail_map.called_from`), and names the picked sheets of the same
 discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4", Navy sets) are read by `zone_titles`, for this hint only. A hint, never a

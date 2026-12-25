@@ -1,0 +1,90 @@
+"""What a review finds when it searches the project for the sheet that answers a problem."""
+import os
+import sys
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+
+import fitz
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+import rfi_review  # noqa: E402
+from test_rfi_review import database  # noqa: E402,F401
+
+needs_db = pytest.mark.skipif(not os.environ.get("RFI_TEST_DATABASE_URL"), reason="set RFI_TEST_DATABASE_URL to a migrated database")
+RARE = {"fire": 2.0, "rate": 2.0, "hatch": 3.0, "floor": 0.5}
+
+
+def test_the_text_holding_more_of_the_search_beats_the_one_repeating_a_word():
+    wanted = {"fire": 1, "rate": 2, "hatch": 3}
+    note = rfi_review.search_score(wanted, {"fire": [1, 9, 20], "rate": [2, 10, 21]}, RARE)
+    hatch = rfi_review.search_score(wanted, {"rate": [5], "hatch": [7]}, RARE)
+    assert hatch > note - 2.0 and rfi_review.near_words(wanted, {"rate": [5], "hatch": [7]}) == [("rate", "hatch")]
+    assert rfi_review.search_score({"floor": 1, "hatch": 2}, {"floor": [1], "hatch": [3]}, RARE) \
+        > rfi_review.search_score({"floor": 1, "hatch": 2}, {"floor": [1], "hatch": [30]}, RARE)
+
+
+@needs_db
+def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database):  # noqa: F811
+    project = str(uuid.uuid4())
+    sheets = [
+        ("S-132", "structural", "FIRE-RATED HATCH PER ARCH DRAWINGS. SIZE PER ARCHITECTURAL DRAWINGS. ARCHITECTURAL DRAWINGS"),
+        ("A-123", "architectural", "MECHANICAL ROOM 2 HR RATED ACCESS HATCH"),
+        ("A-801", "architectural", "SEE ARCHITECTURAL DRAWINGS FOR SIZE AND DETAILS. SEE DRAWINGS"),
+        ("A-101", "architectural", "WINDOW SILL HEIGHT WINDOW HEAD HEIGHT SEE A-603 WINDOW SCHEDULE"),
+        ("A-603", "architectural", "WINDOW SCHEDULE W1 SILL 3'-0\""),
+    ]
+    with database.connect() as conn:
+        conn.execute("INSERT INTO projects (id, name) VALUES (%s, 'searched')", (project,))
+        doc = str(uuid.uuid4())
+        conn.execute('INSERT INTO documents (id, "projectId", filename, "spacesKey", pages, status) '
+                     "VALUES (%s, %s, 'x.pdf', 'k', 5, 'completed')", (doc, project))
+        for n, (sheet, discipline, text) in enumerate(sheets, 1):
+            page = str(uuid.uuid4())
+            conn.execute('INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", discipline, "fullyProcessed") '
+                         "VALUES (%s, %s, %s, %s, %s, %s, true)", (page, doc, n, n, sheet, discipline))
+            conn.execute('INSERT INTO chunks (id, "pageId", text, bbox, "tokenCount", kind) VALUES (%s, %s, %s, \'{}\', 5, \'text\')',
+                         (str(uuid.uuid4()), page, text))
+        conn.execute('INSERT INTO chunk_identifiers ("chunkId", identifier) SELECT c.id, i FROM chunks c JOIN pages p ON p.id = c."pageId", '
+                     'unnest(cdip_identifiers(c.text)) i WHERE p."documentId" = %s ON CONFLICT DO NOTHING', (doc,))
+    found = rfi_review.resolving_search(project, "fire-rated hatch size on architectural drawings", set())
+    assert found[0]["sheetNumber"] == "A-123" and found[0]["phrase"] == ["hatch", "rate"]
+    assert "A-801" not in [h["sheetNumber"] for h in found]  # only the words that say where to look
+    named = rfi_review.resolving_search(project, "A-603 window schedule sill height", set())
+    assert named[0]["sheetNumber"] == "A-603"
+    assert rfi_review.resolving_search(project, "A-603 window schedule", {named[0]["chunkId"]})[0]["sheetNumber"] == "A-101"
+
+
+def _page(rotation=0):
+    page = fitz.open().new_page(width=1200, height=900)
+    page.insert_text((900, 700), "2 HR RATED")
+    page.insert_text((900, 712), "ACCESS HATCH")
+    page.insert_text((60, 60), "HATCH PATTERN")
+    page.set_rotation(rotation)
+    return page
+
+
+def test_the_window_is_round_the_words_printed_together_at_any_rotation():
+    for rotation in (0, 90, 180, 270):
+        page = _page(rotation)
+        window = rfi_review.words_window(page, ["hatch", "rate"])
+        back = fitz.Rect(window * page.derotation_matrix).normalize()
+        assert back.contains(fitz.Point(920, 705)) and page.rect.contains(window)
+        assert "RATED" in page.get_text("text", clip=back)
+    assert rfi_review.words_window(_page(), ["hatch", "vault"]) is None
+
+
+def test_one_close_up_a_sheet_and_none_where_the_review_already_looked(monkeypatch):
+    @contextmanager
+    def documents(project_id, ids):
+        yield lambda doc, n: _page()
+
+    monkeypatch.setattr(rfi_review, "_documents", documents)
+    hit = lambda n, phrase: {"documentId": "d", "pageNumber": n, "phrase": phrase}  # noqa: E731
+    hits = [hit(1, ["hatch", "rate"]), hit(1, ["hatch", "rate"]), hit(2, ["hatch", "rate"]), hit(3, []), hit(4, ["hatch", "rate"])]
+    got = rfi_review.searched_closeups("p", hits, 2, {("d", 2)})
+    assert [h["pageNumber"] for h in got] == [1, 4]
+    assert got[0]["image"].startswith(b"\x89PNG") and got[0]["imageBox"]["width"] == 400
+    assert rfi_review.searched_closeups("p", hits, 0) == []
