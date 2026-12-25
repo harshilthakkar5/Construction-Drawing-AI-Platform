@@ -1072,7 +1072,19 @@ def _broken_then(monkeypatch, fix_text):
 
     monkeypatch.setattr(rfi_review, "_send", send)
     monkeypatch.setattr(rfi_review, "_stage_calls", lambda *a: None, raising=False)
+    monkeypatch.setattr(rfi_review, "_status", lambda run_id: "running")
     return calls, broken
+
+
+def test_a_cancelled_review_pays_for_no_further_call(monkeypatch):
+    # Discovery's follow-up went out after the person pressed Cancel: only checkpoints and retries looked.
+    calls, _ = _broken_then(monkeypatch, "")
+    monkeypatch.setattr(rfi_review, "_status", lambda run_id: "cancelled")
+    usage = rfi_review.ReviewUsage(provider="claude", model="claude-sonnet-5-5", thinking="medium")
+    with pytest.raises(rfi_review.Cancelled):
+        rfi_review._ask("discovery", "SYS", "USER", rfi_review.parse_json_object,
+                        run={"id": "run1", "projectId": "p", "limits": {}}, usage=usage)
+    assert calls == []
 
 
 def test_a_broken_reply_is_repaired_from_the_reply_alone_not_by_resending_the_drawings(monkeypatch):

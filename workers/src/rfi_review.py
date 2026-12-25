@@ -3692,8 +3692,10 @@ def _ask(
                     run["id"][:8], stage, delay,
                 )
                 time.sleep(delay)
-                if _status(run["id"]) == "cancelled":
-                    raise Cancelled()
+            # Before every call, not only a retry: discovery asks follow-ups
+            # between checkpoints, and a cancelled review must not pay for one.
+            if _status(run["id"]) == "cancelled":
+                raise Cancelled()
             with usage_ledger.tagged(run["id"], stage, attempt + 1), diagnostics.call(
                 stage, attempt=attempt + 1, afterFailure=bool(delay), maxTokens=budget,
                 thinkingSetting=thinking_setting(run), provider=usage.provider, model=usage.model,
