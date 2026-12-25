@@ -87,5 +87,7 @@ Still missed: navy-tower q25 (stair details not referenced), q30 and q31 (CMU dr
 Paid test on those four (25 Dec, Sonnet 5.6 batch, 3 By element reviews, $0.62): 0 of 4 found, 6 findings, 1 real (A-424 riser
 counts against the 7" typical on A-541). Discovery DID write q25 ("No callout on A-424 to the A-541 pan stair details") and the
 question ended "no issue"; `rfi_review._NO_CALLOUT` now sends that observation to verification. Over the stored reviews it matches three
-bidder questions (q25, 9358 Q5, 9502 Q13) and nothing else. Whether verification keeps it is untested (needs a paid run). Wall W3 had been hidden twice in the block
+bidder questions (q25, 9358 Q5, 9502 Q13) and nothing else. Re-run of the stairs review ($0.18): discovery did not
+mention the missing callout this time, so the rule never ran and q25 is still missed; it raised A-543's stair pans with no fill thickness (real) instead. A code hint
+would need the detail map to read letter-number titles ("A4 METAL PAN STAIR LANDING ANCHOR AT WALL"): A-541's map holds no titles. Wall W3 had been hidden twice in the block
 wall review: as rebar (the schedule is named "Masonry Wall Reinforcing Schedule") and as another element's mark. Both fixed.
