@@ -3318,7 +3318,7 @@ ON a sheet the search names first (it used to return the notes saying "SEE A-603
 rarer words a piece holds, two printed near each other counting again (`search_score`), never by how often one repeats: "fire-rated hatch size on
 architectural drawings" now finds A-123. A dimension is not in the text beside what it measures, so the best 2 sheets a search finds are looked at
 close up round the found words (`searched_closeups`, ≤ 6 a review, never a sheet already shown close up); on A-123 that picture holds the hatch's
-5'-1" x 3'-9". Not yet measured on a model.
+5'-1" x 3'-9". The first paid run (25 Dec) still missed four answers: the sheets a search NAMES are guesses (A-111, A-622 for A-123's hatch) and filled every place. Now they get two and other sheets the rest (four in all), words in brackets and the numbers of the project's sheets are never matched ("SEE A-105" is not A-105), the best spot is looked at first, a piece only discovery read is shown again (S-512's lintel schedule), and a re-check searches its `lookFor` even when the rejection names a sheet, often the problem's own. Replayed on that run's replies, all four reach verification for about the same tokens; not yet re-run on a model.
 Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_use_aids` (By element) lists a reviewed sheet's details about the
 element with the sheets that call each out, read from every page's STORED text (`detail_map.called_from`), and names the picked sheets of the same
 discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4", Navy sets) are read by `zone_titles`, for this hint only. A hint, never a

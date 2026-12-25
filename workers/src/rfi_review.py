@@ -4603,7 +4603,7 @@ def discovery_batches(
 # search for a fire-rated hatch. Lexemes, as Postgres' `english` configuration stems them.
 _SEARCH_FILLER = frozenset(
     "size locat dimens draw plan detail sheet note section show view see refer print state give valu "
-    "architectur structur civil mechan electr plumb".split())
+    "architectur structur civil mechan electr plumb area grid".split())
 _SEARCH_DISCIPLINE = re.compile(r"\b(architectural|structural|civil|mechanical|electrical|plumbing)\b", re.I)
 SEARCH_NEAR_WORDS = 3
 
@@ -4633,12 +4633,19 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
     the discipline the search names, then `search_score` on the same `english` configuration as chat
     retrieval. Only the drawings' own words — never a description, never an
     excluded document."""
+    # Sheets named ARE the place, never words to match: "SEE A-105" on three plans is not A-105.
+    asked = {rfi_checks.normalize(s) for s in named_sheets(query, project_sheets(project_id))}
+    subject = _SHEET_TOKEN.sub(
+        lambda m: " " if rfi_checks.normalize(m.group().rstrip(".-")) in asked else m.group(), query)
+    marks = subject
+    # Brackets say where the model would look: "(architectural ATC tower floor plans, A-111)" is a guess.
+    subject = re.sub(r"\([^()]*\)?", " ", subject)
     with db.connect() as conn:
-        wanted = dict(conn.execute(
-            "SELECT lexeme, positions[1] FROM unnest(to_tsvector('english', %s))", (query,)).fetchall())
+        lexemes = "SELECT lexeme, positions[1] FROM unnest(to_tsvector('english', %s))"
+        wanted = dict(conn.execute(lexemes, (subject,)).fetchall()) or dict(conn.execute(lexemes, (query,)).fetchall())
         # "fire-rated" is stemmed to itself AND its parts: counted whole too, it beat the hatch.
         words = {w: at for w, at in wanted.items()
-                 if w not in _SEARCH_FILLER and not (w[0].isalpha() and "-" in w)} or wanted
+                 if len(w) > 1 and w not in _SEARCH_FILLER and not (w[0].isalpha() and "-" in w)} or wanted
         rows = conn.execute(
             """
             SELECT c.id, c.text, c.bbox, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber",
@@ -4653,13 +4660,12 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
              WHERE d."projectId" = %(project)s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
                AND p."fullyProcessed" AND c.kind = 'text'
             """,
-            {"q": query, "project": project_id, "words": sorted(words)},
+            {"q": marks, "project": project_id, "words": sorted(words)},
         ).fetchall()
     held = collections.Counter(w for r in rows for w in (r[8] or {}))
     rarity = {w: math.log(1 + len(rows) / n) for w, n in held.items()}
-    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(query)}
+    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(subject)}
     # "A-603 window schedule" is answered on A-603, not by the notes on three plans that say SEE A-603.
-    asked = {rfi_checks.normalize(t.rstrip(".-")) for t in _SHEET_TOKEN.findall(query)}
     keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact")
     rows = [(*r[:7], 2 if (r[7] or r[8]) and r[6] and rfi_checks.normalize(r[6]) in asked else r[7], *r[8:]) for r in rows]
     hits = [dict(zip(keys, r), rank=search_score(words, r[8] or {}, rarity), named=r[9] in named,
@@ -4667,14 +4673,16 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
                  phrase=sorted({w for pair in near_words(words, r[8] or {}) for w in pair}))
             for r in rows if r[0] not in exclude and (r[7] or r[8])]
     hits.sort(key=lambda h: (-h["exact"], -h["named"], -h["rank"], -h["times"], h["chunkId"]))
-    # Two pieces of a sheet asked for, one of any other, then whatever is left: three pieces of one
-    # sheet left no room for the sheet that answers.
+    # Two pieces of the sheets asked for, then one a sheet of the others. The sheets a search names are
+    # often guesses (A-111 and A-622 for a hatch dimensioned on A-123), and filling every place with
+    # them left no room for the sheet that answers, so such a search gets one place more.
     taken: collections.Counter = collections.Counter()
     for h in hits:
         h["nth"] = taken[h["sheetNumber"]]
         taken[h["sheetNumber"]] += 1
     hits.sort(key=lambda h: (h["nth"] >= (2 if h["exact"] == 2 else 1), -h["exact"], h["nth"]))
-    return hits[:limit]
+    guessed = [h for h in hits if h["exact"] == 2]
+    return (guessed[:2] + [h for h in hits if h["exact"] != 2] + guessed[2:])[: limit + bool(guessed)]
 
 
 # A dimension is DRAWN beside what it measures, and the text layer keeps the two apart: A-123's "2 HR
@@ -4712,7 +4720,7 @@ def searched_closeups(project_id: str, hits: list[dict], limit: int, seen: set[t
     one a sheet, at most `limit`, never a sheet in `seen` ((document, page) already shown close up).
     A failure costs the picture, never the review."""
     chosen, sheets = [], set(seen)
-    for h in hits:
+    for h in sorted(hits, key=lambda h: -h.get("rank", 0)):  # the best spot first, not the sheet guessed first
         key = (h["documentId"], h["pageNumber"])
         if h.get("phrase") and key not in sheets and len(chosen) < limit:
             sheets.add(key)
@@ -5896,12 +5904,18 @@ def _finish(p, discover) -> dict:
         looked: list[Evidence] = []
 
         def gather(candidate: dict, hits: list[dict]) -> None:
-            """What a search found, as evidence: the text of each piece, and a close-up of the spot."""
+            """What a search found, as evidence: the text of each piece, and a close-up of the spot. A piece
+            the review already holds is shown again, not copied: verification sees only what is cited or searched."""
             nonlocal next_id
+            held = {ev.chunk_id: ev.id for ev in evidence.values() if ev.chunk_id and ev.kind == "text"}
             closeups = searched_closeups(
                 project_id, hits, min(CLOSEUPS_PER_SEARCH, MAX_SEARCHED_CLOSEUPS - len(looked)),
                 {(ev.document_id, ev.page_number) for ev in evidence.values() if ev.kind == "crop"})
             for hit, image in [(h, None) for h in hits] + [(h, h["image"]) for h in closeups]:
+                if not image and hit["chunkId"] in held:
+                    if held[hit["chunkId"]] not in candidate["evidenceIds"] + candidate["searched"]:
+                        candidate["searched"].append(held[hit["chunkId"]])
+                    continue
                 ev = Evidence(
                     id=f"ev{next_id}", kind="crop" if image else "text", document_id=hit["documentId"],
                     page_number=hit["pageNumber"], combined_page_number=hit["combinedPageNumber"],
@@ -5916,11 +5930,17 @@ def _finish(p, discover) -> dict:
                     in_scope.add(hit["chunkId"])
                 candidate["searched"].append(ev.id)
 
+        def search(candidate: dict, query: str) -> list[dict]:
+            """The project's pieces for this search, all but the problem's own: a piece only DISCOVERY read
+            may hold the answer (S-512's lintel schedule, navy-tower)."""
+            own = {evidence[e].chunk_id for e in candidate["evidenceIds"] + candidate["searched"] if e in evidence}
+            return resolving_search(project_id, query, own)
+
         for candidate in candidates:
             if candidate["disposition"] != "needs_evidence" or searches >= MAX_RESOLVING_SEARCHES:
                 continue
             searches += 1
-            hits = resolving_search(project_id, candidate["searchFor"], in_scope)
+            hits = search(candidate, candidate["searchFor"])
             search_log.append({"query": f"{candidate['checkId']}: {candidate['searchFor']}", "found": len(hits), "stage": "verification"})
             gather(candidate, hits)
             if not hits:
@@ -6122,15 +6142,19 @@ def _finish(p, discover) -> dict:
                     named = named_sheets(f"{first['reason']} {first['lookFor']}", sheets)[:MAX_NAMED_SHEETS]
                     if named:
                         hits = [h for s in named for h in sheet_chunks(project_id, s, in_scope)]
-                        query = f"sheet {', '.join(named)}"
+                        query = f"sheet {', '.join(named)}" + (f"; {first['lookFor']}" if first["lookFor"] else "")
                         # Evidence from those sheets the review already holds.
                         candidate["searched"] += [
                             ev.id for ev in evidence.values()
                             if ev.sheet_number in named and ev.id not in candidate["evidenceIds"] + candidate["searched"]
                         ]
+                        # The sheet named is often the problem's own; what to look for is what settles it.
+                        if first["lookFor"]:
+                            got = {h["chunkId"] for h in hits}
+                            hits += [h for h in search(candidate, first["lookFor"]) if h["chunkId"] not in got]
                     else:
                         query = first["lookFor"] or first["reason"]
-                        hits = resolving_search(project_id, query, in_scope)
+                        hits = search(candidate, query)
                     search_log.append({"query": f"{candidate['checkId']} recheck: {query}", "found": len(hits), "stage": "verification"})
                     gather(candidate, hits)
                 again = [c for c, _ in recheck]

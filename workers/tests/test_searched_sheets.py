@@ -35,6 +35,9 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
         ("A-801", "architectural", "SEE ARCHITECTURAL DRAWINGS FOR SIZE AND DETAILS. SEE DRAWINGS"),
         ("A-101", "architectural", "WINDOW SILL HEIGHT WINDOW HEAD HEIGHT SEE A-603 WINDOW SCHEDULE"),
         ("A-603", "architectural", "WINDOW SCHEDULE W1 SILL 3'-0\""),
+        ("A-111", "architectural", "ATC TOWER FLOOR PLAN"),
+        ("A-622", "architectural", "FIRE RATED GLAZING"),
+        ("A-622", "architectural", "FIRE RATED DOORS OF THE ATC TOWER FLOOR"),
     ]
     with database.connect() as conn:
         conn.execute("INSERT INTO projects (id, name) VALUES (%s, 'searched')", (project,))
@@ -55,6 +58,12 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
     named = rfi_review.resolving_search(project, "A-603 window schedule sill height", set())
     assert named[0]["sheetNumber"] == "A-603"
     assert rfi_review.resolving_search(project, "A-603 window schedule", {named[0]["chunkId"]})[0]["sheetNumber"] == "A-101"
+    # The sheets it guesses never fill every place, and where it would look is not what it looks for.
+    guess = rfi_review.resolving_search(project, "fire-rated hatch size (architectural ATC tower floor plans, A-111, A-622)", set())
+    assert {"A-622", "A-123"} <= {h["sheetNumber"] for h in guess} and len(guess) == 4
+    # "SEE A-603" is no reason to read a sheet: only A-603's own pieces come first for its number.
+    sill = rfi_review.resolving_search(project, "A-603 rated access hatch", set())
+    assert [h["sheetNumber"] for h in sill][:1] == ["A-123"] and "A-101" not in [h["sheetNumber"] for h in sill]
 
 
 def _page(rotation=0):
@@ -88,3 +97,6 @@ def test_one_close_up_a_sheet_and_none_where_the_review_already_looked(monkeypat
     assert [h["pageNumber"] for h in got] == [1, 4]
     assert got[0]["image"].startswith(b"\x89PNG") and got[0]["imageBox"]["width"] == 400
     assert rfi_review.searched_closeups("p", hits, 0) == []
+    # The best match is looked at first, not the sheet the search guessed.
+    ranked = [dict(hit(5, ["hatch", "rate"]), rank=1.0), dict(hit(6, ["hatch", "rate"]), rank=9.0)]
+    assert [h["pageNumber"] for h in rfi_review.searched_closeups("p", ranked, 1)] == [6]
