@@ -600,7 +600,11 @@
    "attributes": "Depth, width, rebar, edge condition at doors",
    "triggers": "Turndown depth conflicts with door threshold / sidewalk",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "missing_detail"
+   ]
   },
   {
    "id": "CE-04-12",
@@ -784,7 +788,11 @@
    "attributes": "Width, depth, rebar, location",
    "triggers": "Thickening shown under wall that moved on Arch; rack post loads not addressed",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "missing_detail"
+   ]
   },
   {
    "id": "CE-06-04",

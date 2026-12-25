@@ -1214,6 +1214,19 @@ def test_a_schedule_called_out_anywhere_in_its_discipline_is_not_raised(callout)
     assert rfi_checks.schedules_never_used(*_bp_project(f"P1 P2 {callout}"))[0] == []
 
 
+def test_a_schedule_alone_on_its_sheet_is_raised_when_its_discipline_calls_out_others():
+    # 9361 S3003-1 lists one thickened slab, TS20, and no plan prints TS20.
+    pages, chunks = _bp_project("P1 P2 P1")
+    from dataclasses import replace
+    pages.append(replace(page("p4", "S3.03"), discipline="structural"))
+    chunks = [c for c in chunks if c.id != "bp"] + [
+        chunk("ts", "p4", "THICKENED SLAB SCHEDULE\nMARK\nSIZE\nTS20\n2'-0\" x 1'-0\"", ["TS20"])]
+    [f] = rfi_checks.schedules_never_used(pages, chunks)[0]
+    assert f.facts["scheduledMarks"] == ["TS20"] and "calls it out, so" in f.question
+    pages[-1] = replace(pages[-1], discipline="civil")  # no civil tag is readable
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
 def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_out():
     # The plans print no pier mark either: their tags may not be text at all.
     assert rfi_checks.schedules_never_used(*_bp_project("FOUNDATION PLAN"))[0] == []

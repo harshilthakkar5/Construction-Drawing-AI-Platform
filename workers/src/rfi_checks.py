@@ -1300,8 +1300,8 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     shown nowhere. 9358 S0.02 schedules base plates BP1-BP5 and defines a "BP(##)
     base plate call-out", and no plan or detail calls one out.
 
-    An absence, so only where the reading is trusted: another family scheduled on the
-    same sheet must be called out elsewhere (the plans' tags are readable text), and
+    An absence, so only where the reading is trusted: another family scheduled by
+    the same discipline must be called out elsewhere (the plans' tags are readable text), and
     any copy of a mark (OCR'd, "BP-2", "BP(2)") outside the schedule counts as a use."""
     (schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body,
      marks_of, indexes, *_rest) = _mark_schedules(pages, chunks)
@@ -1320,8 +1320,10 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     findings: list[Finding] = []
     for family in sorted(set(schedule_pages) - used):
         chunk = schedule_chunk[family]
-        sheet_mates = {f for f, ids in schedule_pages.items() if f != family and chunk.page_id in ids}
-        if not sheet_mates & used:
+        # Not only on the same sheet: 9361 S3003-1's thickened slab schedule (TS20) stands alone there.
+        own = by_page[chunk.page_id].discipline
+        if not any(chunk.page_id in schedule_pages[f] or (own and by_page[schedule_chunk[f].page_id].discipline == own)
+                   for f in used):
             continue
         listed = sorted({m for c in chunks if c.id in schedule_body[family] for m in marks_of(c).get(family, ())},
                         key=lambda m: (len(m), m))
@@ -1333,9 +1335,9 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
             check_type="schedule_not_used",
             fingerprint=fingerprint("schedule_not_used", family),
             confidence="medium",
-            subject=f"{title.title()} on {sheet} lists {shown}, but no drawing calls them out",
-            question=(f"The {title} on {sheet} lists {shown}, but no plan or detail calls out any of them, "
-                      f"so the drawings do not show which element gets which. Please show the {family} marks "
+            subject=f"{title.title()} on {sheet} lists {shown}, but no drawing calls {'them' if len(listed) > 1 else 'it'} out",
+            question=(f"The {title} on {sheet} lists {shown}, but no plan or detail calls "
+                      f"{'out any of them' if len(listed) > 1 else 'it out'}, so the drawings do not show which element gets which. Please show the {family} marks "
                       "on the plans, or state where each one applies."),
             evidence=[_evidence(page, chunk, f"{title}: lists {shown}", term=title)],
             facts={"family": family, "schedule": title, "scheduledMarks": listed[:12], "sheet": sheet},

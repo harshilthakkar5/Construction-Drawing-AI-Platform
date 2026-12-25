@@ -802,6 +802,34 @@
    "subject": "Stair risers on A3.5 do not add up to the height given",
    "verdict": "real",
    "why": "Stair C: section 4 puts the landing at 9'-7\", section 3 at 9'-4\", both 16 risers at 7\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "schedule_not_used",
+   "subject": "Thickened Slab Schedule on S3003-1 lists TS20, but no drawing calls it out",
+   "verdict": "real",
+   "why": "TS20 is printed on S3003-1 only; 6/S3003-1 says REFER TO PLAN, and S1000-A draws the elevator lobby CMU walls with no footing or thickening mark"
+  },
+  {
+   "set": "9361-garage",
+   "check": "missing_detail",
+   "subject": "\"THICKENED STAIR FOOTING\" points to 5/S3002-1, which is BASEMENT WALL SECTION",
+   "verdict": "real",
+   "why": "Keynote 4 on S1000-1, S1000-A and S1000-B; the stair footing is 5/S3003-1 STEEL STAIR FOOTING / FOUNDATION"
+  },
+  {
+   "set": "9361-garage",
+   "check": "missing_detail",
+   "subject": "\"TRANSFER COLUMN/WALL\" points to 5/S2000-1, which is BARRIER CABLE AT SPEED RAMP",
+   "verdict": "real",
+   "why": "Column schedule remark E on S2000-1; the transfer columns and wall are details 1 to 4 of S2001-1"
+  },
+  {
+   "set": "9502",
+   "check": "missing_detail",
+   "subject": "\"TRUSS BLOCKING BEYOND\" points to 4/S802, which is EXTERIOR GYM WALL SECTION",
+   "verdict": "real-other-trade",
+   "why": "6/S802: the blocking is 7/S802 TYP TRUSS BLOCKING; light gauge trusses, not concrete"
   }
  ]
 }

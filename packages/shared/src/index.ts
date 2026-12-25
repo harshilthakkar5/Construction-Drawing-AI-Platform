@@ -1353,8 +1353,8 @@ export const RFI_CHECK_LABELS = {
   twin_column_cap: "Pier cap carrying two columns with no detail called out",
   // workers/src/cap_tags.py: a pile cap cut by a "pile cap" section with no cap tag, on a plan that tags caps.
   untagged_pile_cap: "Pile cap drawn with no tag or size",
-  // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24.
-  missing_detail: "Detail referenced but not on its sheet",
+  // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24, or where it details something else.
+  missing_detail: "Detail reference that leads to no detail, or to the wrong one",
   // workers/src/tag_lengths.py: "DP24B" once where the sheet's other copies say "DP24B-8'".
   tag_missing_length: "Tag printed without its length",
   // workers/src/undefined_tags.py: TA-01 drawn where TA-02, TA-03 ... are named and it is not.

@@ -192,3 +192,49 @@ def test_ensure_without_reading_returns_only_stored_entries(monkeypatch):
     opened = []
     out = dm.ensure([_page("p1", "S1", 1), _page("p2", "S2", 2)], lambda d, n: opened.append(n), read=False)
     assert len(out) == 1 and opened == [] and fake.updates == []
+
+
+def _bubble(page, x, y, number, sheet, title):
+    """A detail titled by its own bubble (9361): the number over the sheet's number, the
+    title to its right, no scale line."""
+    page.insert_text((x + 12, y), number, fontsize=9)
+    page.insert_text((x, y + 11), sheet, fontsize=7)
+    page.insert_text((x + 45, y + 3), title, fontsize=8)
+
+
+def _wrong(note="4 THICKENED STAIR FOOTING PER 5/S3002-1, REFER TO ARCHITECTURAL DRAWINGS", there="BASEMENT WALL SECTION",
+           elsewhere="STEEL STAIR FOOTING / FOUNDATION"):
+    doc = fitz.open()
+    for _ in range(3):
+        doc.new_page(width=1200, height=800)
+    doc[0].insert_text((300, 300), note, fontsize=8)
+    _bubble(doc[1], 200, 500, "5", "S3002-1", there)
+    _bubble(doc[2], 200, 500, "5", "S3003-1", elsewhere)
+    pages = [_page("p1", "S1000-1", 1), _page("p2", "S3002-1", 2), _page("p3", "S3003-1", 3)]
+    return doc, pages
+
+
+def test_a_note_pointing_at_a_detail_of_something_else_is_found(monkeypatch):
+    # 9361 S1000-1: 5/S3002-1 is a basement wall section; the stair footing is 5/S3003-1.
+    monkeypatch.setitem(sys.modules, "db", _FakeDb())
+    doc, pages = _wrong()
+    [f], _ = dm.findings(pages, [], lambda d, n: doc[n - 1])
+    assert f.check_type == "missing_detail"
+    assert "5/S3002-1 is \"BASEMENT WALL SECTION\"" in f.question
+    assert "5/S3003-1 (STEEL STAIR FOOTING / FOUNDATION)" in f.question
+    assert [(e["sheetNumber"], e["role"]) for e in f.evidence] == [("S1000-1", "finding"), ("S3002-1", "context")]
+    assert f.evidence[0]["_term"] == "5/S3002-1"
+
+
+@pytest.mark.parametrize("why, kw", [
+    ("the detail is about what the note says", {"there": "STAIR FOOTING AT WALL"}),
+    ("no other detail is about it, so the words prove nothing (8027 5/S401)", {"elsewhere": "SLAB STEP AT DOOR"}),
+    ("a title of one word says too little (8027 1/S502 FRAMING DETAIL)", {"there": "FRAMING DETAIL"}),
+    ("a title printed without its spaces is still about it (9358 SHEARTAB)", {"there": "STAIRFOOTING BASE WALL"}),
+    ("the note does not say what it is about", {"note": "4 SEE 5/S3002-1"}),
+    ("the sentence before is another note", {"note": "STAIR FOOTING BELOW. DOWELS PER 5/S3002-1"}),
+])
+def test_a_note_is_left_alone(monkeypatch, why, kw):
+    monkeypatch.setitem(sys.modules, "db", _FakeDb())
+    doc, pages = _wrong(**kw)
+    assert dm.findings(pages, [], lambda d, n: doc[n - 1])[0] == [], why

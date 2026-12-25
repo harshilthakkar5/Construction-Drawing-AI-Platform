@@ -2741,7 +2741,12 @@ false one is a question someone has to answer:
     printed at, read once per `MAP_VERSION` (~1 s a page) and saved on `pages.detailMap`. A sheet is
     trusted only with ≥ `MIN_TITLED` (3) titles read, and a number printed ≥ `LARGE_SHARE` of its
     detail numbers' size is a title the reader missed, never a missing detail. A sheet not in the set
-    is `dangling_reference`'s. Linked to library U-07. Its reverse is a review HINT, never a finding
+    is `dangling_reference`'s. Linked to library U-07, and by default to CE-06-03 and CE-04-11 (slab thickenings, thickened
+    edges). It also reads a NOTE that says what it wants and points at a detail of something else (`wrong_details`: 9361's
+    "THICKENED STAIR FOOTING PER 5/S3002-1", a BASEMENT WALL SECTION; the stair footing is 5/S3003-1): note and title share no
+    word, two subject words each, and another detail carries ≥ 2 and over half of the note's. No shared word alone is noise
+    (71 of 129 such notes on the garage); with the last rule it fires 3 times over the six bid sets, all real. 9361's
+    `S3002-1` numbers and bubble titles without a scale line (`own_titles`) are read since `MAP_VERSION` 3. Its reverse is a review HINT, never a finding
     (`detail_map.unpointed_hint`, `rfi_review.unpointed_detail_aids`): titled details on a reviewed sheet that no
     symbol in the set points to, when the set points to at least half that sheet's details (TYP/plan/elevation/
     schedule titles skipped; only once every live page is in the map — nothing is read for it). Madison S8.10 details
@@ -3588,7 +3593,8 @@ targeted review of S2.30-B with F04 now runs the type-mark check. `dangling_refe
 (`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`) are about a SHEET, not a question, so every
 By element review runs them (credited to `SHEET_CREDIT`, never to a question's outcome) and keeps a finding only when it
 touches a structural sheet and is not about an out-of-scope topic (9361's `#5 DOWELS AT xx"` is rebar). Until Dec 2026 only
-the hidden project scan ran them. Over the six bid sets that is 8 findings, all judged real; `undefined_tag` and
+the hidden project scan ran them. `schedule_not_used` trusts the absence when any schedule of the same DISCIPLINE is called
+out (9361's thickened slab schedule, TS20, stands alone on S3003-1 and no plan prints TS20). Over the six bid sets that is 9 findings, all judged real; `undefined_tag` and
 `door_not_on_plan` (architectural), `tag_value_conflict` and `illegible_schedule` stay scan-only. AI-only library answers cap at
 medium; a project's own question saves as checkType `custom`. Phase 5: chat → review. SHARED_RULES
 asks for one final `RFI: …` line when the cited chunks show a problem; `takeRfiSuggestion` takes it

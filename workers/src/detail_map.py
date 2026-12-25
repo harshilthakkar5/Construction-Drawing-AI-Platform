@@ -8,6 +8,11 @@ set), and a review read the note as an answer. Measured over all 648 Leland +
 UT Law pages before this shipped: 2 such references on Leland (24/S4.02 and
 "SEE 0/S4.00"), 1 on UT Law.
 
+The same map answers a second question: a note that names what it wants and
+points at a detail about something else ("THICKENED STAIR FOOTING PER 5/S3002-1",
+9361 garage, where 5/S3002-1 is BASEMENT WALL SECTION and the stair footing is
+5/S3003-1). See `wrong_details`.
+
 A page is read once per MAP_VERSION and cached on `pages.detailMap`, because
 reading a sheet's titles and symbols is ~1 s a page and every scan needs it.
 
@@ -26,7 +31,7 @@ import statistics
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 2
+MAP_VERSION = 3
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3
@@ -37,15 +42,76 @@ PAD_PT = 6.0
 _NUMBER = re.compile(r"^\d{1,3}[A-Z]?$")
 
 
-def read_page(page) -> dict:
-    """The map entry of one fitz page: titled details, symbols, and the largest
-    size each detail-number-shaped token is printed at."""
+# A note pointing at a detail, and where its sentence ends or its keynote number is.
+_POINTER = re.compile(r"\b(?:PER|SEE|REFER TO|REF|REFERENCE)\s+(?:TYP(?:ICAL)?\s+)?(?:DETAIL|SECTION)?\s*"
+                      r"(\d{1,3}[A-Z]?)\s*/\s*([A-Z]{1,3}-?\d[A-Z0-9.-]*)")
+_NOTE_START = re.compile(r"\.\s|;|(?:^|\s)\d{1,2}\.?\s(?=[A-Z])")
+# Words that do not say what a detail is about.
+_NOT_A_SUBJECT = set(
+    "THE AND FOR WITH PER SEE REFER ALL ARE FROM TYPICAL TYP PROVIDE DETAIL SECTION SHOWN NOTE PLAN THIS THAT NOT INTO "
+    "REQUIRED REQ EACH ADDITIONAL INFORMATION DRAWING SHEET SIM SIMILAR NEW EXISTING LOCATION REQUIREMENT CONNECT "
+    "CONNECTION SCALE".split())
+
+
+def own_titles(lines, sheet: str | None) -> dict[str, str]:
+    """number → title where a detail is titled by its own bubble, the number over
+    THIS sheet's number with the title to its right and no scale line under it
+    (9361: "5" over "S3003-1", STEEL STAIR FOOTING / FOUNDATION). Pure over
+    `review_aids._display_lines`.
+
+    shortcut: a page read before its sheet number was known gets none until MAP_VERSION moves."""
+    import review_aids
+
+    out = {}
+    level = [(t.strip(), r) for t, r, vertical in lines if not vertical]
+    for text, own in level:
+        if not sheet or text.upper() != sheet.upper():
+            continue
+        h, cx = own.y1 - own.y0, (own.x0 + own.x1) / 2
+        number = next(((t, r) for t, r in level if _NUMBER.match(t) and abs((r.x0 + r.x1) / 2 - cx) <= (own.x1 - own.x0) / 2
+                       and -0.5 * h <= own.y0 - r.y1 <= 2 * h), None)
+        if number is None:
+            continue
+        title = [(r.y0, r.x0, t) for t, r in level if re.search(r"[A-Za-z]{3,}", t) and not review_aids._SCALE.match(t)
+                 and 0 <= r.x0 - own.x1 <= 5 * h and r.y0 < own.y0 + 0.3 * h and r.y1 > number[1].y0 - 1.5 * h]
+        if title:
+            out[number[0]] = " ".join(t for _, _, t in sorted(title))
+    return out
+
+
+def notes_of(text: str) -> list[tuple[str, str, str]]:
+    """(detail, sheet, what the note is about) for every note in a text block that
+    points at a detail: its own sentence, and what a FOR after the pointer names. Pure."""
+    text = re.sub(r"\s+", " ", text.upper())
+    out = []
+    for m in _POINTER.finditer(text):
+        after = re.match(r"\s*FOR\b[^.;,]*", text[m.end():])
+        about = _NOTE_START.split(text[: m.start()])[-1] + (after.group() if after else "")
+        out.append((m.group(1), m.group(2).rstrip(".-"), about.strip(" ,-")))
+    return out
+
+
+def subject(text: str) -> set[str]:
+    """The words that say what a note or a title is about. Pure."""
+    text = re.sub(r"(?<=\b\w) (?=\w\b)", "", text.upper())  # a title printed letter by letter
+    return {w.rstrip("S") for w in re.findall(r"[A-Z]{3,}", text)} - _NOT_A_SUBJECT
+
+
+def read_page(page, sheet: str | None = None) -> dict:
+    """The map entry of one fitz page: titled details, symbols, the largest
+    size each detail-number-shaped token is printed at, and the notes that say
+    what they are about before pointing at a detail."""
     import callouts
     import review_aids
 
-    details = {n: t for n, t, _ in review_aids.detail_titles(review_aids._display_lines(page)) if n}
+    lines = review_aids._display_lines(page)
+    details = own_titles(lines, sheet) | {n: t for n, t, _ in review_aids.detail_titles(lines) if n}
     printed: dict[str, float] = {}
+    notes = []
     for block in page.get_text("dict")["blocks"]:
+        said = "\n".join("".join(s["text"] for s in line["spans"]) for line in block.get("lines", []))
+        notes += [{"detail": d, "sheet": s, "about": about, "bbox": [round(v, 2) for v in block["bbox"]]}
+                  for d, s, about in notes_of(said) if len(subject(about)) >= 2]
         for line in block.get("lines", []):
             for span in line["spans"]:
                 token = span["text"].strip().upper()
@@ -53,7 +119,7 @@ def read_page(page) -> dict:
                     printed[token] = max(printed.get(token, 0.0), round(span["size"], 2))
     links = [{"detail": c["detail"], "sheet": c["sheet"], "bbox": [round(v, 2) for v in c["rect"]]}
              for c in callouts.any_callouts(callouts.display_words(page))]
-    return {"details": details, "links": links, "printed": printed}
+    return {"details": details, "links": links, "printed": printed, "notes": notes}
 
 
 def ensure(rows, open_page, progress=None, read=True) -> dict[tuple[str, int], dict]:
@@ -80,7 +146,7 @@ def ensure(rows, open_page, progress=None, read=True) -> dict[tuple[str, int], d
         try:
             page = open_page(r.document_id, r.page_number)
             if page is not None:
-                entry = read_page(page)
+                entry = read_page(page, r.sheet_number)
         except Exception as exc:  # an unreadable page has no map entry worth trusting; read it again next time
             log.warning("detail map: could not read page %s: %s", r.id[:8], exc)
             out[(r.document_id, r.page_number)] = entry
@@ -122,6 +188,37 @@ def missing_details(sources, targets) -> list[dict]:
             f = found.setdefault((sheet, num), {"sheet": sheet, "detail": num, "target": t["page"],
                                                 "details": sorted(t["details"], key=_order), "places": []})
             f["places"].append((page, link["bbox"]))
+    return list(found.values())
+
+
+def wrong_details(sources, targets) -> list[dict]:
+    """Notes pointing at a detail that is about something else. Pure.
+
+    Both sides must say what they are about (two subject words each) and share
+    none, and another detail of the set must carry at least two and more than
+    half of the note's words: the one the note most likely means. Without that
+    last rule 8027's "BRACING OF NON-STRUCTURAL MASONRY PARTITION" at 5/S401
+    WALL AT STEEL DECK is reported, and that detail is the bracing."""
+    titled = {}
+    for page, entry in targets:
+        for k, t in (entry.get("details") or {}).items():
+            titled.setdefault(((page.sheet_number or "").upper(), _key(k)), (page, t))
+    found: dict[tuple, dict] = {}
+    for page, entry in sources:
+        for note in entry.get("notes") or []:
+            at = (note["sheet"], _key(note["detail"]))
+            if at not in titled:
+                continue
+            want, title = subject(note["about"]), titled[at][1]
+            if len(subject(title)) < 2 or any(w in re.sub(r"[^A-Z]", "", title.upper()) for w in want):
+                continue
+            meant = [(k, t) for k, (_, t) in titled.items()
+                     if k[0] and k != at and len(want & subject(t)) >= 2 and 2 * len(want & subject(t)) > len(want)]
+            if not meant:
+                continue
+            f = found.setdefault((*at, note["about"]), {"sheet": at[0], "detail": at[1], "about": note["about"], "title": title,
+                                                       "target": titled[at][0], "meant": meant, "places": []})
+            f["places"].append((page, note["bbox"]))
     return list(found.values())
 
 
@@ -173,7 +270,7 @@ def _order(n: str):
 
 
 def findings(pages, chunks, open_page, every=None, progress=None) -> tuple[list, list[str]]:
-    """missing_detail findings for the symbols on `pages`; `every` is where
+    """missing_detail findings for the symbols and notes on `pages`; `every` is where
     their target sheets are looked up (a review's symbols may point at a sheet
     it did not pick). (findings, notes)."""
     from rfi_checks import MAX_EVIDENCE, Finding, fingerprint, page_label
@@ -183,11 +280,13 @@ def findings(pages, chunks, open_page, every=None, progress=None) -> tuple[list,
     # of 40 sheets in a 351-sheet set read all 351 on its first run (~1-3 s a sheet, ~22 minutes on one
     # PC, silent) to answer a question about the 40 and the handful their symbols name.
     entries = ensure({p.id: p for p in pages}.values(), open_page, progress)
-    pointed = {link["sheet"].upper() for p in pages
-               for link in (entries.get((p.document_id, p.page_number)) or {}).get("links") or []}
+    pointed = {at["sheet"].upper() for p in pages for kind in ("links", "notes")
+               for at in (entries.get((p.document_id, p.page_number)) or {}).get(kind) or []}
     targets = [p for p in every if p.sheet_number and p.sheet_number.upper() in pointed]
     entries.update(ensure({p.id: p for p in targets if (p.document_id, p.page_number) not in entries}.values(),
                           open_page, progress))
+    # The detail a note MEANT can be on any sheet: looked up only on sheets already in the map.
+    entries = ensure({p.id: p for p in every}.values(), open_page, read=False) | entries
     every = [p for p in every if (p.document_id, p.page_number) in entries]
     entry = lambda p: entries.get((p.document_id, p.page_number), {})
     out = []
@@ -222,5 +321,28 @@ def findings(pages, chunks, open_page, every=None, progress=None) -> tuple[list,
                       f"has details {listed} and no detail {m['detail']}. Which detail is intended?"),
             evidence=evidence,
             facts={"sheet": m["sheet"], "detail": m["detail"], "details": m["details"][:12], "from": from_sheets},
+        ))
+    for w in wrong_details([(p, entry(p)) for p in pages], [(p, entry(p)) for p in every]):
+        ref = f"{w['detail']}/{w['sheet']}"
+        from_sheets = sorted({page_label(p) for p, _ in w["places"]})
+        likely = [(f"{k}/{sheet}", title) for (sheet, k), title in w["meant"][:3]]
+        meant = " or ".join(f"{r} ({title})" for r, title in likely)
+        spot = lambda p, box, quote, role: {
+            "documentId": p.document_id, "pageNumber": p.page_number, "combinedPageNumber": p.combined_page_number,
+            "sheetNumber": p.sheet_number, "chunkId": None, "quote": quote, "role": role,
+            "bbox": box and {"x": box[0], "y": box[1], "width": round(box[2] - box[0], 2), "height": round(box[3] - box[1], 2)}}
+        out.append(Finding(
+            check_type="missing_detail",
+            fingerprint=fingerprint("missing_detail", w["sheet"], w["detail"], w["about"]),
+            confidence="medium",
+            subject=f"\"{w['about']}\" points to {ref}, which is {w['title']}"[:120],
+            question=(f"The note \"{w['about']}\" on {', '.join(from_sheets)} refers to detail {ref}, but {ref} is "
+                      f"\"{w['title']}\". Is {meant} the detail intended? Please confirm and correct the reference."),
+            # `_term`: the block may be a whole keynote list; the box is cut to the reference itself.
+            evidence=[{**spot(p, box, f"{w['about']}: {ref}", "finding"), "_term": ref}
+                      for p, box in w["places"][:MAX_EVIDENCE - 1]]
+            + [spot(w["target"], None, f"{ref}: {w['title']}", "context")],
+            facts={"sheet": w["sheet"], "detail": w["detail"], "note": w["about"], "title": w["title"],
+                   "likely": [r for r, _ in likely], "from": from_sheets},
         ))
     return out, []

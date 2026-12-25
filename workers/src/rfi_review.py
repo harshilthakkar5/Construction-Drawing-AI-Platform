@@ -894,7 +894,7 @@ CODE_CHECK_WORDS = {
     "unsized_column": "a column in the schedule with no size",
     "twin_column_cap": "a pier cap carrying two columns with no detail called out",
     "untagged_pile_cap": "a pile cap drawn with no tag or size",
-    "missing_detail": "a detail referred to that its sheet does not have",
+    "missing_detail": "a detail referred to that its sheet does not have, or that is a detail of something else",
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
@@ -996,6 +996,7 @@ MARK_ELEMENTS = (
     # Masonry wall: block, or the bearing walls it is scheduled with; never a frost, basement or shear wall.
     ("MW", re.compile(r"masonry|\bCMU\b|\bbearing\b.*\bwalls?\b(?!\s*footings?)", re.I)),
     ("B", re.compile(r"\bbeams?\b|girder", re.I)),
+    ("TS", re.compile(r"thicken", re.I)),
     ("RW", re.compile(r"(?<!water-)\bretaining\b", re.I)),
     ("EP", re.compile(r"\bembeds?\b", re.I)),
     ("BP", re.compile(r"base plate|anchor (?:rod|bolt)", re.I)),

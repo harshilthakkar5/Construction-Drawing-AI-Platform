@@ -245,7 +245,7 @@ RFI_CHECK_LABELS = {
     "unsized_column": "Column in the schedule with no size",
     "twin_column_cap": "Pier cap carrying two columns with no detail called out",
     "untagged_pile_cap": "Pile cap drawn with no tag or size",
-    "missing_detail": "Detail referenced but not on its sheet",
+    "missing_detail": "Detail reference that leads to no detail, or to the wrong one",
     "tag_missing_length": "Tag printed without its length",
     "undefined_tag": "Tag used but never named on the drawings",
     "door_not_on_plan": "Door in the schedule but not tagged on any plan",
