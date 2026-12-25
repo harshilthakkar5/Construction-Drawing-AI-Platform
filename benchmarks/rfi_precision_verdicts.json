@@ -967,6 +967,8 @@
   {"set": "9502", "check": "existing_wall_new_footing", "subject": "Wall labeled existing with new footing mark W24 on S200", "verdict": "real", "why": "EXISTING points at the wall that carries W24 of the new footing schedule (bidder Q33)"},
   {"set": "9782-ops", "check": "trench_drain_missing", "subject": "Trench drains TD-1 on plumbing plans only", "verdict": "real", "why": "nine garage runs on P101B1/B2, only a slope line on S101B/A101B (bidder Add. 5 Q11)"},
   {"set": "9782-ops", "check": "floor_finish_conflict", "subject": "Concrete floor finish differs between AI101 and AI601", "verdict": "real", "why": "rooms 153 and 159 at the door symbols (bidder Add. 2 Q21-22)"},
-  {"set": "9782-ops", "check": "tag_value_conflict", "subject": "EWC-1 flow differs between drawings", "verdict": "false", "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"}
+  {"set": "9782-ops", "check": "tag_value_conflict", "subject": "EWC-1 flow differs between drawings", "verdict": "false", "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"},
+  {"set": "9502", "check": "CE-10-02-U-07", "subject": "Which curb details apply to the 18\" standard and mountable curb and gutter on C301?", "verdict": "real", "why": "C301 names three curb types; C601 titles one 18\" reject mountable detail and city types D/E/G/H/X, none of which C301 names"},
+  {"set": "9502", "check": "CE-10-02-Q01", "subject": "Limits and transition lengths for curb types and flush/thickened edge sidewalk on C301", "verdict": "unclear", "why": "C301 draws the limits to scale; no transition length is printed, which may be left to the standard details"}
  ]
 }
