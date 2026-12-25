@@ -1082,6 +1082,69 @@
    "subject": "Curb return radii not given on C301",
    "verdict": "real",
    "why": "no radius on C301 or C300 at the two curb returns of the accessible row; the 9.0' islands are round-ended, so only their radius can be worked out"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-08",
+   "subject": "Locations and elevations of stair landing embed plates, detail A4/A-541",
+   "verdict": "false",
+   "why": "section A4/A-403 calls out A4/A-541 where the mid landing meets the CMU wall, 8'-0\" above the 100'-0\" floor, and A-403's stair plans locate the landing; the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-07-11-Q03",
+   "subject": "Typical bond beam levels",
+   "verdict": "false",
+   "why": "S-512's bond beam notes 3-5 place them by rule (top of grade beams, below joist bearing, parapets, 4'-0\" max between); a level is not located from the grids"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Stair riser counts on A1/A-424 conflict with 7\" typical riser on A-541",
+   "verdict": "real-other-trade",
+   "why": "A1/A-424 prints 2 EQ. R = 1'-9\" and 3 EQ. R = 2'-4\" where it draws 3 and 4 risers of 7\"; a steel stair question"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-Q01",
+   "subject": "Scope of concrete fill at metal pan stair treads and landings (A-541)",
+   "verdict": "false",
+   "why": "asks which trade does the work, a contract matter; A-541 itself prints the fill, 2\" min at treads and 3\" at landings"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size and location of R10 framed floor opening near 7/G on S-113",
+   "verdict": "false",
+   "why": "note R10 sends size and location to the mechanical drawings, which are in the bid set but were not uploaded"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Location of 3'-0\" x 3'-0\" roof access hatch opening not dimensioned",
+   "verdict": "false",
+   "why": "A-102 draws the hatch in the corner of UPS 154, its centre line 1'-6\" off one wall and its side against the other"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Fire-rated hatch floor opening size not given (S-132 key note F2)",
+   "verdict": "false",
+   "why": "A-123's floor 11 plan dimensions the 2 HR rated access hatch 5'-1\" x 3'-9\" and locates it; the review never read A-123"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-08",
+   "subject": "Locations and elevations of stair landing wall embed plates (A4/A-541)",
+   "verdict": "false",
+   "why": "same as the other embed plate finding: A4/A-403 shows the wall and the landing height; the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Concrete fill thickness at galvanized steel stair pans on A-543",
+   "verdict": "unclear",
+   "why": "A-543 and A-544 print no fill thickness for the tower stair, and A-541's 2\" is the operations building's; the metal stairs specification (05 51 00) may give it and is not in the set"
   }
  ]
 }
