@@ -1024,7 +1024,12 @@
    "attributes": "Panel size, thickness, reveals, openings, connections, footing interface",
    "triggers": "Reveal pattern conflicts with panel joints; ledger embeds missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "wall_layout_conflict",
+    "wall_thickness_conflict"
+   ]
   },
   {
    "id": "CE-07-08",

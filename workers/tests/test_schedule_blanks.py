@@ -59,6 +59,20 @@ def test_a_full_an_optional_and_a_merged_row_say_nothing():
     assert _found({(0, 2): "STIRRUPS", (4, 2): ""}) == ([], [])    # reinforcing is out of scope
 
 
+def test_a_mark_missing_from_a_panel_schedule_is_a_panels_not_a_piles():
+    # No test set has tilt-up panels, so this drawing stands in: P-4 on the panel plan, P-1..P-3 scheduled.
+    from dataclasses import replace
+    from test_rfi_checks import chunk, page
+
+    pages = [replace(page("p1", "S4.1"), discipline="structural"), replace(page("p2", "S1.1"), discipline="structural")]
+    chunks = [chunk("t", "p1", "TILT-UP PANEL SCHEDULE\nMARK\nTHICKNESS\nP-1 7 1/4\"\nP-2 7 1/4\"\nP-3 9 1/4\"", ["P1", "P2", "P3"]),
+              chunk("a", "p2", "P-1 P-2 P-3", ["P1", "P2", "P3"]), chunk("b", "p2", "P-4", ["P4"])]
+    [f] = rfi_checks.unscheduled_marks(pages, chunks)[0]
+    assert f.facts["mark"] == "P-4"
+    assert rfi_review.mark_is_element(f, {"name": "Tilt-up panels"})
+    assert not rfi_review.mark_is_element(f, {"name": "Drilled piers"})
+
+
 def test_an_embed_schedule_is_the_schedule_of_ep_marks():
     assert rfi_checks.title_names_family("EMBED SCHEDULE", "EP")
     assert not rfi_checks.title_names_family("DOOR SCHEDULE", "EP")

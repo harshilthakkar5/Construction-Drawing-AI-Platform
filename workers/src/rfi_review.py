@@ -1001,6 +1001,7 @@ MARK_ELEMENTS = (
     ("EP", re.compile(r"\bembeds?\b", re.I)),
     ("BP", re.compile(r"base plate|anchor (?:rod|bolt)", re.I)),
 )
+_PANEL = re.compile(r"tilt-?up", re.I)
 MARK_CHECKS = ("unmarked_element", "unscheduled_mark")
 
 
@@ -1012,6 +1013,9 @@ def mark_is_element(finding, element: dict) -> bool:
     mark = facts.get("mark") or next(iter(facts.get("examples") or []), "")
     letters = re.match(r"[A-Z]+", mark or "")
     words = dict(MARK_ELEMENTS).get(letters.group(0)) if letters else None
+    # A panel is marked P-1 like a pile: the schedule it is missing from says which.
+    if re.search(r"\bPANEL", (facts.get("schedule") or "").upper()):
+        words = _PANEL
     return bool(words and words.search(element.get("name") or ""))  # variants ("4-pile caps") over-match
 
 
