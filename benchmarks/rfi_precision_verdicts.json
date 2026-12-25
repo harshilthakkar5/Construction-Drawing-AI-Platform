@@ -1208,6 +1208,13 @@
    "subject": "Roof access hatch on A-546 has no locating dimensions",
    "verdict": "false",
    "why": "A-102 draws the hatch in the corner of UPS 154, its centre line 1'-6\" off one wall and its side against the other"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size of prefabricated floor hatch opening at S-110 key note N6",
+   "verdict": "false",
+   "why": "A-102 note PN26 calls it a 3'-0\" x 3'-0\" floor access hatch to the base node vault, and A-545 and S-311 draw it 3'-0\"; the review never read them"
   }
  ]
 }
