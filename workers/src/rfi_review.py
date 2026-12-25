@@ -4664,11 +4664,14 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
         ).fetchall()
     held = collections.Counter(w for r in rows for w in (r[8] or {}))
     rarity = {w: math.log(1 + len(rows) / n) for w, n in held.items()}
+    # A mark ("N6", "P-36") is one more rare word, never a pass to the front: a key note's tag is printed on
+    # its own plan and on others for another note, and took the places of the sheet that answers (A-102).
+    marked = math.log(1 + len(rows) / max(1, sum(r[7] for r in rows)))
     named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(subject)}
     # "A-603 window schedule" is answered on A-603, not by the notes on three plans that say SEE A-603.
     keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact")
-    rows = [(*r[:7], 2 if (r[7] or r[8]) and r[6] and rfi_checks.normalize(r[6]) in asked else r[7], *r[8:]) for r in rows]
-    hits = [dict(zip(keys, r), rank=search_score(words, r[8] or {}, rarity), named=r[9] in named,
+    hits = [dict(zip(keys, r), exact=bool(r[6] and rfi_checks.normalize(r[6]) in asked),
+                 rank=search_score(words, r[8] or {}, rarity) + marked * r[7], named=r[9] in named,
                  times=sum(len(at) for at in (r[8] or {}).values()),
                  phrase=sorted({w for pair in near_words(words, r[8] or {}) for w in pair}))
             for r in rows if r[0] not in exclude and (r[7] or r[8])]
@@ -4680,9 +4683,9 @@ def resolving_search(project_id: str, query: str, exclude: set[str], limit: int 
     for h in hits:
         h["nth"] = taken[h["sheetNumber"]]
         taken[h["sheetNumber"]] += 1
-    hits.sort(key=lambda h: (h["nth"] >= (2 if h["exact"] == 2 else 1), -h["exact"], h["nth"]))
-    guessed = [h for h in hits if h["exact"] == 2]
-    return (guessed[:2] + [h for h in hits if h["exact"] != 2] + guessed[2:])[: limit + bool(guessed)]
+    hits.sort(key=lambda h: (h["nth"] >= (2 if h["exact"] else 1), -h["exact"], h["nth"]))
+    guessed = [h for h in hits if h["exact"]]
+    return (guessed[:2] + [h for h in hits if not h["exact"]] + guessed[2:])[: limit + bool(guessed)]
 
 
 # A dimension is DRAWN beside what it measures, and the text layer keeps the two apart: A-123's "2 HR
@@ -4775,6 +4778,55 @@ def project_sheets(project_id: str) -> dict[str, str]:
             (project_id,),
         ).fetchall()
     return {rfi_checks.normalize(r[0]): r[0] for r in rows if rfi_checks.normalize(r[0])}
+
+
+# A value the drawings leave to a discipline nobody uploaded: S-113's opening R10, "COORDINATE SIZE AND
+# LOCATION OF OPENING WITH MECHANICAL", raised twice in a project with no mechanical sheet. Not uploaded
+# is not the same as not given (rfi_checks' rule for a missing sheet), so it is a drawing to add.
+_DISCIPLINE_WORDS = {
+    "architect": ("architectural",), "arch": ("architectural",), "structural": ("structural",), "struct": ("structural",),
+    "civil": ("civil",), "mechanical": ("mechanical", "hvac"), "mech": ("mechanical", "hvac"), "hvac": ("mechanical", "hvac"),
+    "electrical": ("electrical",), "elec": ("electrical",), "plumbing": ("plumbing",), "landscape": ("landscape",),
+    "mep": ("mechanical", "hvac", "electrical", "plumbing"),
+}
+_DISCIPLINE_WORD = r"(?:architect(?:ural)?|arch|structural|struct|civil|mechanical|mech|hvac|electrical|elec|plumbing|landscape|mep)\b\.?"
+_LEFT_TO_DISCIPLINE = re.compile(
+    r"\b(?:see|per|refer\w*|coordinat\w*|defer\w*|direct(?:s|ed|ing)?|sends?|sent|leaves?|left)\b"
+    r"(?:(?!\b(?:see|plans?|details?|sections?|schedules?)\b)[^.;]){0,80}?\b" + _DISCIPLINE_WORD
+    # The drawings themselves, or nothing more: never "see electrical vault detail".
+    + r"(?:\s+(?:drawings?|dwgs?\b\.?|plans?|sheets?)|(?=\s*(?:$|[.,;:'\"”)])))", re.I)
+
+
+def left_to_missing_discipline(candidate: dict, evidence: dict, disciplines: set[str]) -> str | None:
+    """The discipline ("mechanical") a missing value is left to when this project has none of its sheets to
+    read, or None. Pure. Only when the cited notes print it too, every discipline the pointer names is
+    absent, and nothing else is deferred ("T.O.C. SEE PLAN, weir SEE CIVIL" is still a question)."""
+    issue = candidate.get("issue") or ""
+    spans = [m.group() for m in _LEFT_TO_DISCIPLINE.finditer(issue)]
+    if candidate.get("kind") not in ("missing", "ambiguity") or not spans or not disciplines:
+        return None
+    words = [w.lower().rstrip(".").removesuffix("ural") if w.lower().startswith("architect") else w.lower().rstrip(".")
+             for span in spans for w in re.findall(r"\b" + _DISCIPLINE_WORD, span, re.I)]
+    if any(disciplines & set(_DISCIPLINE_WORDS[w]) for w in words) or _DEFERS.search(_LEFT_TO_DISCIPLINE.sub(" ", issue)):
+        return None
+    printed = " ".join(evidence[e].text or "" for e in candidate["evidenceIds"] if e in evidence and evidence[e].kind == "text")
+    if not all(re.search(rf"\b{w[:4]}", printed, re.I) for w in words):
+        return None
+    return " and ".join(sorted({_DISCIPLINE_WORDS[w][0] if w != "mep" else "MEP" for w in words}))
+
+
+def readable_disciplines(project_id: str) -> set[str]:
+    """The disciplines this project has sheets of that a review can read. Empty when the read fails, which
+    turns the rule above off."""
+    try:
+        with db.connect() as conn:
+            return {r[0] for r in conn.execute(
+                """SELECT DISTINCT p.discipline::text FROM pages p JOIN documents d ON d.id = p."documentId"
+                    WHERE d."projectId" = %s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
+                      AND p."fullyProcessed" AND p.discipline IS NOT NULL""", (project_id,)).fetchall()}
+    except Exception as exc:  # noqa: BLE001 — a rule that only sets aside must never fail a review
+        log.warning("rfi review: could not read the project's disciplines (%s)", exc)
+        return set()
 
 
 def sheet_chunks(project_id: str, sheet: str, exclude: set[str], limit: int = NAMED_SHEET_CHUNKS) -> list[dict]:
@@ -5936,9 +5988,12 @@ def _finish(p, discover) -> dict:
             own = {evidence[e].chunk_id for e in candidate["evidenceIds"] + candidate["searched"] if e in evidence}
             return resolving_search(project_id, query, own)
 
+        disciplines = readable_disciplines(project_id)
         for candidate in candidates:
             if candidate["disposition"] != "needs_evidence" or searches >= MAX_RESOLVING_SEARCHES:
                 continue
+            if left_to_missing_discipline(candidate, evidence, disciplines):
+                continue  # set aside below: no search finds a drawing nobody uploaded
             searches += 1
             hits = search(candidate, candidate["searchFor"])
             search_log.append({"query": f"{candidate['checkId']}: {candidate['searchFor']}", "found": len(hits), "stage": "verification"})
@@ -5967,6 +6022,18 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, f"About {topic.lower()}, which this project holds out of its scope (Settings, Project scope).",
                           "out of scope")
                 diagnostics.event("rejected_before_verification", candidate=candidate, reason=topic, rule="out_of_scope_topic")
+                continue
+            absent_set = left_to_missing_discipline(candidate, evidence, disciplines)
+            if absent_set:
+                reason = (f"The drawings leave this to the {absent_set} drawings, and this project has none to read. "
+                          "Upload or process them first: the answer may be there.")
+                set_aside(candidate, reason, "drawings not uploaded")
+                unsettled.append({"checkId": candidate["checkId"], "field": f"{absent_set} drawings",
+                                  "reason": f"{candidate['element'] or 'a value'} is left to them and none can be read"})
+                notes.append(f"Drawings to add: {candidate['element'] or 'a value'} is left to the {absent_set} drawings, "
+                             "and this project has none to read.")
+                diagnostics.event("rejected_before_verification", candidate=candidate, reason=reason,
+                                  rule="left_to_missing_discipline")
                 continue
             answered = answered_by_column_schedule(candidate, schedule_sheets)
             if answered:
@@ -6321,8 +6388,8 @@ def _finish(p, discover) -> dict:
     # is clean either — "no issue" would be a claim about dimensions nobody
     # looked for.
     unsettled += uncovered_occurrences(measured, covered)
-    if unsettled:
-        notes.append(f"C03: {len(unsettled)} column occurrence(s) need a person to confirm their location (see the C03 gaps).")
+    if columns := sum(g["checkId"] == "C03" and "location" in g["field"] for g in unsettled):
+        notes.append(f"C03: {columns} column occurrence(s) need a person to confirm their location (see the C03 gaps).")
     results = check_results(
         list(CHECKS) + list(library), asked, run.get("checkPlan") or {}, observations, gaps + unsettled, not_applicable, found_by_check,
         omitted=bool(unread), stopped=stopped, known=known,

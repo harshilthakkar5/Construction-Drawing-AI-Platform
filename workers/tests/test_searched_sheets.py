@@ -36,6 +36,9 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
         ("A-101", "architectural", "WINDOW SILL HEIGHT WINDOW HEAD HEIGHT SEE A-603 WINDOW SCHEDULE"),
         ("A-603", "architectural", "WINDOW SCHEDULE W1 SILL 3'-0\""),
         ("A-111", "architectural", "ATC TOWER FLOOR PLAN"),
+        ("S-133", "structural", "N6 6\" CONCRETE SLAB"),
+        ("S-134", "structural", "N6 4\" TOPPING"),
+        ("S-135", "structural", "N6 CURB"),
         ("A-622", "architectural", "FIRE RATED GLAZING"),
         ("A-622", "architectural", "FIRE RATED DOORS OF THE ATC TOWER FLOOR"),
     ]
@@ -61,6 +64,9 @@ def test_the_search_reads_the_named_sheet_and_the_sheet_that_answers(database): 
     # The sheets it guesses never fill every place, and where it would look is not what it looks for.
     guess = rfi_review.resolving_search(project, "fire-rated hatch size (architectural ATC tower floor plans, A-111, A-622)", set())
     assert {"A-622", "A-123"} <= {h["sheetNumber"] for h in guess} and len(guess) == 4
+    # A key note's tag is on other plans too, for other notes: it is one rare word, not the first place.
+    tagged = rfi_review.resolving_search(project, "fire-rated hatch size, architectural plan A-111, N6", set())
+    assert [h["sheetNumber"] for h in tagged].index("A-123") < 2
     # "SEE A-603" is no reason to read a sheet: only A-603's own pieces come first for its number.
     sill = rfi_review.resolving_search(project, "A-603 rated access hatch", set())
     assert [h["sheetNumber"] for h in sill][:1] == ["A-123"] and "A-101" not in [h["sheetNumber"] for h in sill]
@@ -100,3 +106,31 @@ def test_one_close_up_a_sheet_and_none_where_the_review_already_looked(monkeypat
     # The best match is looked at first, not the sheet the search guessed.
     ranked = [dict(hit(5, ["hatch", "rate"]), rank=1.0), dict(hit(6, ["hatch", "rate"]), rank=9.0)]
     assert [h["pageNumber"] for h in rfi_review.searched_closeups("p", ranked, 1)] == [6]
+
+
+def test_a_value_left_to_drawings_nobody_uploaded_is_a_drawing_to_add_not_a_question():
+    """Navy tower S-113's opening R10 was raised twice in a project with no mechanical sheet."""
+    text = "R10 FLOOR OPENING. COORDINATE SIZE AND LOCATION OF OPENING WITH MECHANICAL"
+    ev = {"ev1": rfi_review.Evidence(id="ev1", kind="text", document_id="d", page_number=1, combined_page_number=1,
+                                     sheet_number="S-113", side=None, bbox=None, chunk_id="c", text=text + " SEE CIVIL")}
+    both = {"structural", "architectural"}
+
+    def left(issue, disciplines=both, kind="missing"):
+        return rfi_review.left_to_missing_discipline({"kind": kind, "issue": issue, "evidenceIds": ["ev1"]}, ev, disciplines)
+
+    # The three wordings real runs gave it.
+    assert left("R10 requires a framed floor opening with size and location to be coordinated with mechanical drawings. "
+                "No size or locating dimension is shown.") == "mechanical"
+    assert left("S-113 key note R10 calls for a framed floor opening and defers its size and location to the mechanical "
+                "drawings. The note prints no size.") == "mechanical"
+    assert left("Opening R10 has no size. Its note says to coordinate size and location with the mechanical drawings.") == "mechanical"
+    # Uploaded, or the disciplines unknown: an ordinary question.
+    issue = "R10 defers its size to the mechanical drawings."
+    assert left(issue, both | {"mechanical"}) is None and left(issue, both | {"hvac"}) is None and left(issue, set()) is None
+    assert left(issue, kind="conflict") is None
+    # One of the two sets IS here; another value is deferred inside this set; the note never says it.
+    assert left("The size is coordinated with the architectural or mechanical drawings.") is None
+    assert left("The wall T.O.C. reads SEE PLAN and the weir reads SEE CIVIL.") is None
+    assert left("The size is deferred to the plumbing drawings.") is None
+    # An "electrical vault" is a thing, not a set of drawings.
+    assert left("Electrical vault roof slab thickness is deferred to plan in sections 3/S3010-1, but not given.") is None
