@@ -883,3 +883,23 @@ def test_drawing_slots_become_drawing_close_ups_and_text_pieces_stay():
     knot = fitz.Point(800, 550)
     assert any(fitz.Rect(c.bbox["x"], c.bbox["y"], c.bbox["x"] + c.bbox["width"], c.bbox["y"] + c.bbox["height"]).contains(knot)
                for c in crops[1:])
+
+
+def test_a_callout_on_another_sheet_does_not_settle_which_detail_applies_here():
+    """The paid navy-tower stairs run, bidder Q25: the missing callout was proposed, and set aside on this reason."""
+    problem = {"element": "metal pan stair details A2, A4, C3 on A-541", "location": "A-424", "why": "Seen once.",
+               "issue": "No callout to A2, A4 or C3 of A-541 was found on A-424. The server index reports they are called out on A-403."}
+    said = lambda reason: {"decision": "reject", "basis": "other", "answeredBy": [], "reason": reason, "subject": "", "question": ""}
+    reason = ("The cited server index states that A2, A4 and C3 of A-541 are called out on A-403, so the details are not orphaned. "
+              "Not repeating those callouts on A-424 is not by itself a gap.")
+    assert rr.called_elsewhere(said(reason), problem)
+    kept = rr.kept_for_callout(problem, said(reason))
+    assert (kept["decision"], kept["confidence"]) == ("keep", "low")
+    assert kept["question"] == "No callout to A2, A4 or C3 of A-541 was found on A-424. Please confirm which details apply there."
+
+    # An answer about the sheet itself, a duplicate, or another kind of problem stands.
+    for stands in ("A-424 calls out A1/A-543 for this stair; A2 is called out on A-403.", "They are called out on A-424 at the landing.",
+                   "Duplicate of problem 2; called out on A-403.", "The specifications govern; called out on A-403.", "The stair is typical."):
+        assert not rr.called_elsewhere(said(stands), problem), stands
+    assert not rr.called_elsewhere(said(reason), dict(problem, issue="The pan stair fill thickness is not given."))
+    assert not rr.called_elsewhere(dict(said(reason), decision="keep"), problem)

@@ -2937,6 +2937,47 @@ def kept_for_placement(candidate: dict, decision: dict) -> dict:
                 question=question, why=why, confidence="low", priority="normal")
 
 
+# "Called out on A-403", "referenced from A-403": the sheets a rejection says call the detail out.
+_CALLED_ON = re.compile(r"\b(?:called\s+out|referenced|cited|used)\s+(?:on|from|at)\s+([\w.\-]+(?:(?:,\s*|\s+and\s+|\s*&\s*)[\w.\-]+)*)", re.I)
+# A sheet that does point somewhere: "A-424 calls out A1/A-543 for this stair".
+_POINTS = re.compile(r"\b(?:calls?\s+out|points?\s+to|refers?\s+to|references|directs?)\b", re.I)
+
+
+def _callout_claim(candidate: dict) -> str:
+    """The sentences of a problem saying no callout to a detail was found, or "". Pure."""
+    return " ".join(s for s in _sentences(candidate.get("issue")) if _NO_CALLOUT.search(s))
+
+
+def called_elsewhere(decision: dict | None, candidate: dict) -> bool:
+    """A rejection of "no callout on THIS sheet to that detail" that only says ANOTHER sheet
+    has one. Pure. A callout on A-403 does not say which detail applies on A-424: navy-tower
+    bidder Q25 was set aside on "called out on A-403, so the details are not orphaned", and the
+    designer had to answer that the A-541 details apply. A reason saying where the sheet itself
+    points, or resting on a duplicate, the specs or the field, stands."""
+    claim = _callout_claim(candidate)
+    if not claim or not decision or decision.get("decision") != "reject":
+        return False
+    reason = decision.get("reason") or ""
+    if _SPEC_GOVERNED.search(reason) or _FIELD_DUTY.search(reason) or re.search(r"\bduplicat|\bcovered\s+by\s+problem\b", reason, re.I):
+        return False
+    named = lambda text: {s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text)}
+    about = named(claim)
+    if any(_POINTS.search(s) and named(s) & about for s in _sentences(reason)):
+        return False
+    callers = {s for m in _CALLED_ON.findall(reason) for s in named(m)}
+    return bool(callers) and not callers & about
+
+
+def kept_for_callout(candidate: dict, decision: dict) -> dict:
+    """The decision a `called_elsewhere` rejection becomes: LOW, asking which detail applies. Pure."""
+    claim = _callout_claim(candidate)
+    why = f"{decision.get('why') or candidate.get('why') or ''} Verification said another sheet calls the detail out, " \
+          "which does not say whether it applies here."
+    return dict(decision, decision="keep", subject=_text(f"Which detail applies: {candidate.get('element') or claim}", 120),
+                question=f"{claim.rstrip('.')}. Please confirm which details apply there.",
+                why=why.strip(), confidence="low", priority="normal")
+
+
 def _implied_decision(item: dict) -> str:
     """The verdict of a reply that left out `decision`. Sonnet 5.5 did, for
     every item of a batch: a kept problem is the one with a written question
@@ -5803,6 +5844,12 @@ def _finish(p, discover) -> dict:
                                           rule="two details a plan cuts at one place show one element")
                         accept(moved, kept_decision)
                         continue
+                    if called_elsewhere(decision, candidate):
+                        notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
+                        diagnostics.event("rejection_overruled", candidate=candidate, first=decision,
+                                          rule="a callout on another sheet does not say which detail applies here")
+                        accept(candidate, kept_for_callout(candidate, decision))
+                        continue
                     if len(recheck) < MAX_ELSEWHERE_CHECKS and contested(decision, shown, candidate, sheet_of):
                         recheck.append((candidate, decision))
                         diagnostics.event("rejection_contested", candidate=candidate, decision=decision,
@@ -5887,6 +5934,11 @@ def _finish(p, discover) -> dict:
                         # Kept only because the system pushed back on the first
                         # rejection: never more than medium.
                         accept(candidate, dict(decision, confidence="low" if decision["confidence"] == "low" else "medium"))
+                    elif called_elsewhere(decision, candidate):
+                        notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
+                        diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
+                                          rule="a callout on another sheet does not say which detail applies here")
+                        accept(candidate, kept_for_callout(candidate, decision))
                     elif decision is not None and place_unanswered(decision, candidate):
                         notes.append(f"Kept {label} low: verification answered something other than where it is.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,

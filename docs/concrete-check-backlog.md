@@ -91,5 +91,6 @@ bidder questions (q25, 9358 Q5, 9502 Q13) and nothing else. Re-run of the stairs
 mention the missing callout this time, so the rule never ran and q25 is still missed; it raised A-543's stair pans with no fill thickness (real) instead. The code
 hint now built (`detail_use_aids`) tells every stairs review that A2, A4 and C3/A-541 are called out on A-403 and never on A-424; in the paid run with it ($0.17)
 the missing callout was recorded and sent to verification, which rejected it: "called out on A-403, so the details are not orphaned". So q25 is
-still missed, one step later: a callout on ANOTHER sheet does not say which detail applies on the picked one. 0 findings of 3 proposed. Wall W3 had been hidden twice in the block
+still missed, one step later: a callout on ANOTHER sheet does not say which detail applies on the picked one. 0 findings of 3 proposed. Fixed
+(`called_elsewhere`): replaying that run's saved replies now files q25 as a LOW finding; the other two rejections stand. Wall W3 had been hidden twice in the block
 wall review: as rebar (the schedule is named "Masonry Wall Reinforcing Schedule") and as another element's mark. Both fixed.

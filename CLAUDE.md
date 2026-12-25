@@ -3289,6 +3289,8 @@ Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_
 element with the sheets that call each out, read from every page's STORED text (`detail_map.called_from`), and names the picked sheets of the same
 discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4", Navy sets) are read by `zone_titles`, for this hint only. A hint, never a
 finding; quiet unless some sheet does call one out. Over 14 stored element reviews it speaks on 2 (navy-tower Q25 and one harmless).
+The verifier then set it aside as "called out on A-403, so not orphaned": a callout on ANOTHER sheet does not say which detail applies on this one, so
+`called_elsewhere` keeps such a rejection LOW, asking which details apply (`kept_for_callout`), unless the reason says where the sheet itself points.
 `review_aids._display_lines` reads text only: "dict" also decoded every picture (same lines on 54 pages, 2.7x faster).
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,
