@@ -5875,8 +5875,8 @@ def _finish(p, discover) -> dict:
             c for c in value_conflicts(inventory)
             if not any(set(c["evidenceIds"]) <= s or s <= set(c["evidenceIds"]) for s in reasoned)
         ][: max(0, MAX_CANDIDATES - len(candidates))]
-        element = ((scope.get("library") or {}).get("element") or {}).get("name") or ""
-        absent = unclaimed_absences(observations, candidates, uncalled, element.lower())[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
+        element_name = ((scope.get("library") or {}).get("element") or {}).get("name") or ""
+        absent = unclaimed_absences(observations, candidates, uncalled, element_name.lower())[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
         if absent:
             candidates += absent
             notes.append(f"Absences recorded by discovery and proposed by no one: {len(absent)} question(s) "
