@@ -865,6 +865,20 @@
    "subject": "Open item on L1.1: \"6\" CONCRETE, SEE X/CXXX\"",
    "verdict": "real-other-trade",
    "why": "landscape plan points to a civil detail never filled in"
+  },
+  {
+   "set": "9361-garage",
+   "check": "topping_conflict",
+   "subject": "Concrete topping 4\" on A0000-1; structural gives 3 1/2\" and 8\"",
+   "verdict": "real",
+   "why": "assemblies B1010-01/-02 dimension the topping 4 in. and refer to structural; the framing plans call it 3 1/2 in."
+  },
+  {
+   "set": "9782-ops",
+   "check": "topping_conflict",
+   "subject": "Gypsum topping on A308; structural calls for a concrete topping",
+   "verdict": "real",
+   "why": "A308 notes 3 in. gypcrete topping, see structural; S002 schedules a 3 in. bonded concrete topping on the same plank"
   }
  ]
 }

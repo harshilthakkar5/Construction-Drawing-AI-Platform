@@ -1401,7 +1401,10 @@
    "attributes": "Thickness, reinforcement, drainage slope",
    "triggers": "Topping thickness at camber not addressed",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "topping_conflict"
+   ]
   },
   {
    "id": "CE-09-01",
@@ -1960,6 +1963,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "topping_conflict"
    ]
   },
   {

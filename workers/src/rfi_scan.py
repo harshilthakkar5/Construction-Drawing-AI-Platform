@@ -1269,6 +1269,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import footing_removal
         import slab_recess
         import schedule_blanks
+        import toppings
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1293,6 +1294,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("footing_removal_narrow", footing_removal, "slab removal narrower than new footings"),
             ("slab_recess_not_structural", slab_recess, "recessed slabs missing from the foundation plan"),
             ("schedule_blank_cell", schedule_blanks, "blank cells in schedules"),
+            ("topping_conflict", toppings, "toppings that differ between architect and structure"),
         ):
             if check_type not in ran:
                 continue

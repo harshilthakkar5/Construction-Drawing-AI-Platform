@@ -2921,6 +2921,12 @@ false one is a question someone has to answer:
     schedule with its marks along the top (`across`, gated on a "… MARK" label: 9361 S3002-1), and `_MARK_COLUMN` accepts up to three words
     before MARK. All silent on the six bid sets. Do not compare T/W minus T/FTG with a "max retained height": RW-1 has 7'-0" of wall and
     about 3'-0" of fill.
+  * `topping_conflict` (`workers/src/toppings.py`, text + PDF) — a concrete topping the architect refers to structural, with another
+    thickness than every one structure prints, or called gypsum where structure has only concrete. 9361 A0000-1 dimensions its split slab
+    topping 4", the framing plans say 3 1/2"; 9782 Ops A308 says 3" GYPCRETE, S002 3" bonded concrete. Without "SEE / REFER TO STRUCTURAL"
+    in the architect's note nothing counts: it may be another topping. A thickness that is only a dimension is read by following the note's
+    leader to its layer, and must be true at a standard scale. Medium. Those two are its only findings over the six bid sets. Linked to
+    CE-08-17 and CE-11-07; `every=` in a review, which keeps a finding when either side's sheet is read. CE-07-09's ledges are `deferral_loop`'s.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
