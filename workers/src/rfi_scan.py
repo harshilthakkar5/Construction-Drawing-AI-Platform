@@ -1275,6 +1275,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import floor_finishes
         import parapets
         import section_extents
+        import wall_tops
         import wide_openings
 
         for check_type, module, what in (
@@ -1306,6 +1307,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("floor_finish_conflict", floor_finishes, "concrete floor finishes that differ between plan and schedule"),
             ("parapet_not_structural", parapets, "CMU parapets missing from the structural drawings"),
             ("section_extent_unclear", section_extents, "walls cut by two sections with no extent shown"),
+            ("wall_top_missing", wall_tops, "site walls with no top elevation"),
             ("opening_wider_than_lintels", wide_openings, "brick over glazing wider than any scheduled lintel"),
         ):
             if check_type not in ran:

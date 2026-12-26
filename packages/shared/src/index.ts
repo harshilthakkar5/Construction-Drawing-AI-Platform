@@ -1408,6 +1408,8 @@ export const RFI_CHECK_LABELS = {
   parapet_not_structural: "CMU parapet missing from the structural drawings",
   // workers/src/section_extents.py
   section_extent_unclear: "Two sections cut one wall, with no extent shown",
+  // workers/src/wall_tops.py
+  wall_top_missing: "Site walls with no top elevation on the grading plan",
   // workers/src/wide_openings.py
   opening_wider_than_lintels: "Brick over glazing wider than any scheduled lintel",
   // workers/src/roof_plans.py
@@ -3270,6 +3272,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "floor_finish_conflict",
   "parapet_not_structural",
   "section_extent_unclear",
+  "wall_top_missing",
   "opening_wider_than_lintels",
   "roof_plan_missing",
   "schedule_missing",

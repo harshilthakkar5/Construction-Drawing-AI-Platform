@@ -2973,6 +2973,10 @@ false one is a question someone has to answer:
   * `roof_plan_missing` (`workers/src/roof_plans.py`, text, `SET_CODE_CHECKS`) — roof deck (RD-1) in the deck schedule and marked on a plan, a sheet
     index in the set, and no line anywhere saying ROOF PLAN. 9361 bidder Q8. Medium. CE-08-08, CE-08-14. These four raise one finding each over
     the eight bid sets, all on the bidders' own questions, so their precision on other sets is unmeasured.
+  * `wall_top_missing` (`workers/src/wall_tops.py`, PDF) — a detail sheet sends the top of wall to the grading plan, a civil / landscape plan calls out
+    more such walls than all of those plans print TW elevations. Madison 8595 (Add. 4: L500, L100 four walls, L200 two tops). A count, never a match of wall to
+    top. Medium. CE-04-12, CE-10-07, CE-10-08; `every=`. Its only finding over 13 sets. Foundation walls with no T/W beside them are NOT checked: tried,
+    and a general note, a top round the corner or tops at doors answered them.
   * `topping_conflict` (`workers/src/toppings.py`, text + PDF) — a concrete topping the architect refers to structural, with another
     thickness than every one structure prints, or called gypsum where structure has only concrete. 9361 A0000-1 dimensions its split slab
     topping 4", the framing plans say 3 1/2"; 9782 Ops A308 says 3" GYPCRETE, S002 3" bonded concrete. Without "SEE / REFER TO STRUCTURAL"

@@ -1509,6 +1509,13 @@
    "subject": "S4 with no length on E112S",
    "verdict": "real-other-trade",
    "why": "light fixtures"
+  },
+  {
+   "set": "8595",
+   "check": "wall_top_missing",
+   "subject": "Top of wall elevations missing for site walls on L200",
+   "verdict": "real",
+   "why": "bidder question; Addendum 4 added Top of Wall Elevations to all remaining seatwalls"
   }
  ]
 }

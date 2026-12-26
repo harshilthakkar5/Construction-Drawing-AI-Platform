@@ -650,7 +650,8 @@
    "codeChecks": [
     "unscheduled_mark",
     "footing_size_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "wall_top_missing"
    ]
   },
   {
@@ -1749,7 +1750,8 @@
    "codeChecks": [
     "unscheduled_mark",
     "footing_size_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "wall_top_missing"
    ]
   },
   {
@@ -1768,6 +1770,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "wall_top_missing"
    ]
   },
   {
@@ -5313,7 +5318,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "wall_top_missing"
+   ],
    "tier": "primary"
   },
   {
@@ -9747,7 +9754,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "wall_top_missing"
+   ],
    "tier": "primary"
   },
   {

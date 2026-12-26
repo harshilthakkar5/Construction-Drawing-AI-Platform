@@ -176,4 +176,8 @@ After them: 9289 gives 6 findings, all real; 8595 gives 13, one false and one un
 
 Still missed on 9289: stepped footing elevations, the wrong detail for matching the existing footing (4/DS502 is a wall joint; the right one is titled only "SECTION"), `MATCH TFE` on DS502 against `MATCH BOT FTG ELEV` on S101. Both of its facilities number their sheets S101, S301, E301, and the reader does not tell 01 S101 from 02 S101.
 
+**New check from this set: `wall_top_missing`** (`workers/src/wall_tops.py`), for 8595's missed bidder question. L500 sends the top of wall to the grading plan, L100 calls out four such walls, and L200 prints two TW elevations; Addendum 4 added the rest. It counts, it does not match wall to elevation, so one wall with two tops can hide a wall with none. It raises that one finding over all 13 local sets, and only 8595 has the wording it needs, so its precision elsewhere is unmeasured. Run by CE-04-12, CE-10-07 and CE-10-08.
+
+Foundation walls were tried and dropped (do not rebuild): "a wall run on a foundation plan with no T/W beside it" marked 3 of 15 long walls on 9502 S200 and half or more of them on 9610 S100, 9361 S1000-A/B, 9358 S1.1A/B and 9782 S101A/B. Those looked at were answered: the top holds round the corner, is printed at doors only with ledges elsewhere, or comes from a general note. So was "a structural detail says T/WALL SEE PLAN and the plan prints none": every plan here prints tops or a general note.
+
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9289` (and 8595). Title-block boxes: 9289 `.92,.953,.07,.042`; 8595 `.9,.925,.095,.06`.

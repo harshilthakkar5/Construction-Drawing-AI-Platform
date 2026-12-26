@@ -135,6 +135,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "parapet_not_structural",
                # section_extents.py: two sections of one name cut far apart through one wall
                "section_extent_unclear",
+               # wall_tops.py: a site wall whose detail leaves its top to a grading plan that gives fewer tops than walls
+               "wall_top_missing",
                # wide_openings.py: brick over glazing wider than any scheduled lintel
                "opening_wider_than_lintels",
                # roof_plans.py: roof deck called out in a set with no roof plan
@@ -158,7 +160,7 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_blank_cell",
                    "topping_conflict",
                    "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
-                   "parapet_not_structural", "section_extent_unclear", "opening_wider_than_lintels")
+                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()

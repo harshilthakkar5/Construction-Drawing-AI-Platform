@@ -926,7 +926,7 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_blank_cell",
                    "topping_conflict",
                    "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
-                   "parapet_not_structural", "section_extent_unclear", "opening_wider_than_lintels")
+                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -955,6 +955,7 @@ CODE_CHECK_WORDS = {
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
     "parapet_not_structural": "a CMU parapet the architect details on metal deck that no structural drawing mentions",
+    "wall_top_missing": "site walls whose detail leaves the top elevation to a grading plan that gives fewer tops than walls",
     "section_extent_unclear": "one foundation wall cut far apart by two different sections of the same name, with no extent shown",
     "opening_wider_than_lintels": "brick over a glazed opening wider than any lintel structure schedules",
     "roof_plan_missing": "roof deck called out in a set with no roof plan",
@@ -1181,6 +1182,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import floor_finishes
     import parapets
     import section_extents
+    import wall_tops
     import wide_openings
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
@@ -1201,6 +1203,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("existing_wall_new_footing", existing_walls),
                                ("floor_finish_conflict", floor_finishes), ("parapet_not_structural", parapets),
                                ("section_extent_unclear", section_extents),
+                               ("wall_top_missing", wall_tops),
                                ("opening_wider_than_lintels", wide_openings)):
         if check_type in wanted:
             try:
@@ -1208,7 +1211,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
                                                            wall_materials, slab_openings, wall_layout, section_thickness, footing_removal, slab_recess,
-                                                           toppings, trench_drains, existing_walls, floor_finishes, parapets, section_extents,
+                                                           toppings, trench_drains, existing_walls, floor_finishes, parapets, section_extents, wall_tops,
                                                            wide_openings) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
