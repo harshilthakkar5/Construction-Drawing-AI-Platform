@@ -1810,6 +1810,27 @@
    "subject": "Empty wall tag on A-104 near 1003 and 1007",
    "verdict": "real",
    "why": "bidder question, Add. 3 Q8"
+  },
+  {
+   "set": "9740",
+   "check": "dangling_reference",
+   "subject": "Notes refer to sheets by numbers the set does not use (A5, DA4, DS1, DS2, DS3, GS1, P5, S1, S2, S3, S5)",
+   "verdict": "real",
+   "why": "S101, S102, S103, S502, A501 and others point to DS1, S3, DA4 ...; the set is S101 to S503 and A101 to A601"
+  },
+  {
+   "set": "9740",
+   "check": "element_value_conflict",
+   "subject": "Exposed block walls finish: GLAZED on S503, BURNISHED on A601",
+   "verdict": "real",
+   "why": "S102 note 11 \"all CMU surfaces exposed to view are glazed face\", A101 note 2 \"shall be burnished faced units\""
+  },
+  {
+   "set": "9740",
+   "check": "open_item_note",
+   "subject": "Open item on S502: \"JOINT EACH SIDE - SEE DETAIL #/DS#\"",
+   "verdict": "real",
+   "why": "the reference was never filled in"
   }
  ]
 }

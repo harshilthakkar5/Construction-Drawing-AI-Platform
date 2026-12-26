@@ -1061,7 +1061,8 @@
     "unscheduled_mark",
     "wall_layout_conflict",
     "wall_thickness_conflict",
-    "empty_tag"
+    "empty_tag",
+    "element_value_conflict"
    ]
   },
   {
@@ -1158,7 +1159,8 @@
     "unscheduled_mark",
     "wall_layout_conflict",
     "wall_thickness_conflict",
-    "empty_tag"
+    "empty_tag",
+    "element_value_conflict"
    ]
   },
   {

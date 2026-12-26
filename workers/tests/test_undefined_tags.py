@@ -60,3 +60,14 @@ def test_ocr_text_can_name_a_tag_but_never_raise_one():
 def test_a_schedule_named_for_the_family_defines_it():
     # 7528 M-601: the fans are scheduled as DF-A1, and circuited as DF-10.
     assert run(NAMED + "TOILET ACCESSORY (TA) SCHEDULE", "TA-01") == []
+
+
+def test_a_row_with_the_tag_and_its_name_names_it():
+    """9740 E502's device list: "DC-5 DOOR CONTACT"."""
+    assert run(NAMED + "TA-01 SOAP DISPENSER", "TA-01 TA-02") == []
+    assert run(NAMED + "TA-01 SEE ARCH DRAWINGS", "TA-01 TA-02") != []
+
+
+def test_rows_never_make_a_family_count():
+    # 7952's curtain wall list: rows alone must not turn its other CCW tags into findings.
+    assert run("CCW-1 CURTAIN WALL\nCCW-2 CURTAIN WALL\nCCW-3 CURTAIN WALL", "CCW-550") == []

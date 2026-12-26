@@ -581,6 +581,31 @@ def test_look_alikes_are_not_open_items(text):
     assert open_items(text) == []
 
 
+def test_a_detail_reference_left_as_number_signs_is_open():
+    assert len(open_items("JOINT EACH SIDE - SEE DETAIL #/DS#")) == 1
+
+
+OLD_NOTES = (
+    "FOOTINGS - SEE H/DS1, J/DS1\nSEE LINTEL SCHEDULE ON SHEET S3.\nREINFORCEMENT PER DETAIL D/DS3 AT CORNERS\n"
+    "SEE SHEET S-102 FOR SLABS"
+)
+
+
+def test_notes_naming_an_earlier_sheet_numbering_are_one_finding():
+    """Madison 9740: S101 .. S503 send the reader to DS1, DS3, S1, S3 ..."""
+    found = rfi_checks.dangling_references(SET, [chunk("c1", "p1", OLD_NOTES)])[0]
+    assert [f.facts["missingSheet"] for f in found] == ["DS1, DS3, S3"]
+    assert found[0].confidence == "high" and found[0].evidence
+
+
+@pytest.mark.parametrize("text", [
+    "SEE H/DS1\nSEE SHEET S3",  # two can be a series name or another project's sheet
+    "COLUMN C3 AT 5/C3, PIER P4, FOOTING F9",  # marks: no pointer word
+])
+def test_a_few_short_numbers_are_not_an_earlier_numbering(text):
+    assert rfi_checks.old_numbering(SET, [chunk("c1", "p1", text)]) == []
+
+
 def test_the_same_note_on_many_sheets_is_one_open_item():
     pages = [page(f"p{i}", f"S-10{i}") for i in range(1, 9)]
     chunks = [chunk(f"c{i}", f"p{i}", "GENERAL NOTES\nTOP OF PILE ELEV TBD") for i in range(1, 9)]

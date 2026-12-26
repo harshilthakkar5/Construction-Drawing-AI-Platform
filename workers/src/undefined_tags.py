@@ -34,6 +34,8 @@ TAG = re.compile(r"(?<![\w./-])([A-Z]{1,3})-(\d{1,3}[A-Z]?)(?![\w/.-]|\.\d)")
 _NAMED_BEFORE = re.compile(r"([A-Z][A-Z/&.' -]{2,}[A-Z.]),[ \t]*(?:\n[ \t]*)?([A-Z]{1,3}-\d{1,3}[A-Z]?)(?![\w/.-])")
 # "TA-02: GRAB BAR", "TA-02 = GRAB BAR", "TA-02 - GRAB BAR".
 _NAMED_AFTER = re.compile(r"(?<![\w./-])([A-Z]{1,3}-\d{1,3}[A-Z]?)[ \t]*(?:[:=]|\s-\s)[ \t]*[A-Z]{3,}")
+# A row of its own, "DC-5 DOOR CONTACT" (9740 E502): the tag opens the line and its name, two words or more, is all that follows.
+_NAMED_ROW = re.compile(r"(?m)^[ \t|]*([A-Z]{1,3}-\d{1,3}[A-Z]?)[ \t|]+(?!(?:SEE|REFER|PER|TYP|SIM|AND|AT|ON|IN|TO)\b)[A-Z]{3,}(?:[ \t]+[A-Z]{3,}){1,3}[ \t|]*$")
 _LEGEND = re.compile(r"\b(LEGEND|KEY ?NOTES?|SYMBOLS?|ABBREVIATIONS?)\b")
 _SCHEDULE = re.compile(r"\bSCHEDULES?\b")
 # "DESTRATIFICATION FAN (DF) SCHEDULE" says what a DF is, whatever numbers it lists (7528 M-601).
@@ -52,6 +54,7 @@ def undefined_tags(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding
     sheets = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     named: dict[str, dict[str, tuple[Page, Chunk, int, int]]] = defaultdict(dict)
     scheduled: set[str] = set()
+    in_rows: set[str] = set()
     bare: dict[tuple[str, str], list[tuple[Page, Chunk, int, int]]] = defaultdict(list)
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
@@ -69,12 +72,15 @@ def undefined_tags(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding
             for m in rx.finditer(upper):
                 family, number = m[group].split("-", 1)
                 named[family].setdefault(number, (page, chunk, m.start(), m.end()))
+        in_rows.update(m[1] for m in _NAMED_ROW.finditer(upper))
         if chunk.ocr:
             continue
         for m in TAG.finditer(upper):
             if not referenced(upper, m.start()) and not _insulation(upper, m.start(), m.end()):
                 bare[(m[1], m[2])].append((page, chunk, m.start(), m.end()))
 
+    # A row settles its own tag and never makes the family count: 7952's curtain wall list would raise CCW-550.
+    bare = {key: v for key, v in bare.items() if "-".join(key) not in in_rows}
     findings: list[Finding] = []
     for family, members in sorted(named.items()):
         if len(members) < MIN_NAMED or family in scheduled:

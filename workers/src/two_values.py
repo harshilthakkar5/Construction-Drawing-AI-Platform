@@ -5,7 +5,8 @@ Port Authority PAT-784.219's bidders asked: trench drain concrete 4000 psi on S1
 and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" on
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
 such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
-under or at the edge of a slab, the layers under it, what a site retaining wall is built of — and asks when one element gets two.
+under or at the edge of a slab, the layers under it, what a site retaining wall is built of, the
+finish of exposed block walls — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
   * a value counts only printed right beside the element's own name
@@ -164,12 +165,21 @@ _CONCRETE_WALL = re.compile(
 _BLOCK_WALL = re.compile(r"\b(MODULAR|SEGMENTAL|BLOCK)\s+(?:(?:BLOCK|CONC(?:RETE|\.)?|UNIT)\s+)*RETAINING\s+WALLS?\b")
 _NOT_NEW_WALL = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|REMOVE|DEMO\w*|MODULAR|SEGMENTAL|BLOCK)\b[^\n]*$")
 
+# The face of block walls left exposed (CE-07-06, CE-07-11): 9740's structural sheets call for glazed block and the
+# architect's for burnished. Only the word on the block itself; a glazed door in a masonry wall is not one.
+_BLOCK_FINISHES = ("GLAZED", "BURNISHED", "GROUND FACE", "SPLIT FACE")
+_FINISH = r"(GLAZED|BURNISHED|GROUND[\s-]+FACE|SPLIT[\s-]+FACE)D?"
+_BLOCK_FINISH = re.compile(
+    rf"\b{_FINISH}\s+(?:CMU|CONC(?:RETE|\.)?\s+BLOCK|BLOCK)\b"
+    rf"|\bCMU(?:\s+(?:WALLS?|SURFACES?|EXPOSED|TO|VIEW|ARE|SHALL|BE|UNITS?))*\s*-?\s*{_FINISH}\b"
+)
+
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0, "finish": 1.0}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall"}
+CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall", "finish"}
 WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "vapor": "thickness", "base": "thickness",
-        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material"}
+        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material", "finish": "finish"}
 
 
 def inches(text: str) -> float:
@@ -217,6 +227,9 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
         for m in rx.finditer(upper):
             if not _NOT_NEW_WALL.search(upper, max(0, m.start() - 40), m.start()):
                 out.append(("wall", "retaining walls", value, m[1], m.start(), m.end()))
+    for m in _BLOCK_FINISH.finditer(upper):
+        name = " ".join(re.split(r"[\s-]+", m[1] or m[2]))
+        out.append(("finish", "exposed block walls", float(_BLOCK_FINISHES.index(name)), name, m.start(), m.end()))
     for m in _MAT.finditer(upper):
         value = int(m[1] or 0) * 12 + int(m[2])
         if 12 <= value <= 180:
@@ -237,6 +250,8 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
         if page is None or not page.sheet_number or chunk.ocr:
             continue
         for kind, element, value, printed, start, end in readings(chunk.text):
+            if kind == "finish" and page.discipline not in ("structural", "architectural"):
+                continue  # a cover sheet's legend lists finishes, it calls for none
             quote = _quote(chunk.text, start, end)
             seen.setdefault((kind, element), []).append((page, chunk, value, printed, quote))
 
@@ -286,9 +301,11 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
                 groups.append([row])
         if len(groups) != 2:
             continue
-        pair = next(((x, y) for x in groups[0] for y in groups[1]
-                     if kind not in CROSS_DISCIPLINE or (x[0].discipline and y[0].discipline
-                                                         and x[0].discipline != y[0].discipline)), None)
+        # The shortest quotes: a wide text piece quotes half the sheet around the value.
+        pair = min(((x, y) for x in groups[0] for y in groups[1]
+                    if kind not in CROSS_DISCIPLINE or (x[0].discipline and y[0].discipline
+                                                        and x[0].discipline != y[0].discipline)),
+                   key=lambda p: len(p[0][4]) + len(p[1][4]), default=None)
         if pair is None:
             continue
         (p1, c1, _, v1, q1), (p2, c2, _, v2, q2) = pair

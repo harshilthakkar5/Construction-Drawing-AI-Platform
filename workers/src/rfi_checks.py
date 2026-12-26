@@ -56,7 +56,7 @@ import doc_errors
 import re
 from dataclasses import dataclass, field
 
-from classify import PREFIX_TO_DISCIPLINE
+from classify import PREFIX_TO_DISCIPLINE, prefix_discipline
 
 # Keys written into rfi_candidates.checkType. Mirrored as RFI_CHECK_LABELS in
 # @cdip/shared, and test_rfi_checks reads that file to fail on a drift — a
@@ -571,6 +571,65 @@ _PACKAGE_SUFFIX = re.compile(r"-(\d{1,2})$")
 _PACKAGE_AFTER = re.compile(r"-(\d{1,2})(?![\d.])")
 
 
+# "SEE H/DS1", "SHEET S1 FOR FOOTING SCHEDULE", "PER DETAIL D/DS3": a pointer word leads the reference, so a
+# short token is a sheet and not a mark. "SEE DETAILS A/DS1 AND B/DS1" lists on.
+_SHORT_SHEET = r"([A-Z]{1,2}-?\d{1,2})(?![\w/-]|\.\d)"
+_SHORT_REF = re.compile(
+    r"\b(?:SEE|REFER(?:ENCE)?(?:\s+TO)?|REF\.?|PER|DETAILS?|DET\.?)\s+(?:[A-Z]+\s+){0,2}(?:\d{1,2}|[A-Z])\s*/\s*"
+    + _SHORT_SHEET + r"|\bSHEETS?\s+" + _SHORT_SHEET
+)
+_SHORT_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:\d{1,2}|[A-Z])\s*/\s*" + _SHORT_SHEET)
+# Different short sheet numbers a set must point at before they are a leftover numbering. Over 18 sets
+# no other has more than two (a series name and another project's sheet).
+MIN_OLD_NUMBERS = 3
+
+
+def old_numbering(pages: list[Page], chunks: list[Chunk]) -> list[Finding]:
+    """Notes that still name the set's sheets by an earlier, shorter numbering: Madison 9740 (S101, S501 ...)
+    says "SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE", "REFER TO 8/DA4". One finding for the whole set. Pure."""
+    by_page = {p.id: p for p in pages}
+    known = {normalize(p.sheet_number) for p in pages if p.sheet_number}
+    fewest: dict[str, int] = {}  # discipline -> digits of its shortest sheet number
+    for sig in filter(None, map(signature, known)):
+        d = prefix_discipline(sig[0])
+        fewest[d] = min(sig[1], fewest.get(d, 99))
+    hits: dict[str, list[dict]] = {}
+    for chunk in chunks:
+        page = by_page.get(chunk.page_id)
+        if page is None or chunk.ocr:
+            continue
+        upper = _upper(chunk.text)
+        for m in _SHORT_REF.finditer(upper):
+            found = [(m[1] or m[2], m.start(), m.end())]
+            while n := _SHORT_NEXT.match(upper, found[-1][2]):
+                found.append((n[1], n.start(1), n.end()))
+            for token, start, end in found:
+                ref = normalize(token)
+                sig = signature(ref)
+                if ref in known or not sig or sig[1] >= fewest.get(prefix_discipline(sig[0]), 0):
+                    continue
+                hits.setdefault(ref, []).append(_evidence(page, chunk, _quote(chunk.text, start, end), term=token))
+    if len(hits) < MIN_OLD_NUMBERS:
+        return []
+    names = ", ".join(sorted(hits))
+    # One place per old number first, so the evidence shows as many of them as it can.
+    evidence = _one_per_page_first([e for _, es in sorted(hits.items()) for e in es[:1]]
+                                   + [e for _, es in sorted(hits.items()) for e in es[1:]])
+    where = _where(evidence)
+    return [Finding(
+        check_type="dangling_reference",
+        fingerprint=fingerprint("dangling_reference", "old-numbering"),
+        confidence="high",
+        subject=f"Notes refer to sheets by numbers the set does not use ({names})",
+        question=(
+            f"Notes on {where} send the reader to sheets {names}, but no sheet in the set has these numbers; its sheets "
+            f"are numbered like {evidence[0]['sheetNumber']}. They look like an earlier sheet numbering. Please correct these references to the sheets and details issued."
+        ),
+        evidence=evidence,
+        facts={"missingSheet": names, "referencedFrom": where},
+    )]
+
+
 def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     """A sheet the drawings point at that is not in the ISSUED set.
 
@@ -755,7 +814,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     for ref in not_uploaded:
         hits.pop(ref)
 
-    findings: list[Finding] = []
+    findings = old_numbering(pages, chunks)
     for ref, seen in sorted(hits.items()):
         evidence = _one_per_page_first(seen)
         token = raw_form[ref]
@@ -1555,7 +1614,7 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     # sample symbol prints X/SXXX alone. A pointer that names the sheet ("REFER TO X/S3000-1", 9361
     # S2000-1, whose seven details have one on column footings) is answered by looking there.
     (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAILS?\s+|SHEETS?\s+)?"
-                r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#{2,})|_{3,})"),
+                r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#+)|_{3,})"),
      "medium", _NO_REFERENCE),
     # Revit prints this where the tagged elements hold different values: "TSE = <varies>" on a
     # slab, a footing schedule's size (Madison 9289 02 S101, 01 S101). Structural sheets only:

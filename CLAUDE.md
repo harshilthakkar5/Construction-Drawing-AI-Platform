@@ -2658,6 +2658,8 @@ false one is a question someone has to answer:
     a project with no index uploaded, goes to the notes ("upload the cover sheet") and never
     becomes a candidate. A full scan of eleven client sheets proposed A5.14 and A3.31 — ramp
     sections and an enlarged plan that are part of the set and were simply not in the upload.
+    Notes that still use an earlier, shorter numbering ("SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE" in a set of S101s: Madison
+    9740) are ONE finding (`old_numbering`): three or more different numbers led by a pointer word. No other of 18 sets has more than two.
   * `unscheduled_mark` — PC4 on a plan, and a PILE CAP SCHEDULE listing PC1..PC3. Marks come from
     `chunk_identifiers` (the one identifier definition), never a re-derived regex. A family needs
     two scheduled marks before it counts as a schedule; the SCHEDULE PAGE counts, not just the
@@ -2741,7 +2743,7 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten. Quote 49%, the ten
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven. Quote 48%, the eleven
     unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2840,6 +2842,7 @@ false one is a question someone has to answer:
     MIN/MAX never), housekeeping/equipment PAD thickness, and INSULATION under or at the edge of a slab. A sheet
     printing two values for one element, or three values in all, says nothing; a pad or insulation needs two
     DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
+    The FINISH of exposed block walls too: 9740 S102 glazed, A101 burnished (structural and architectural sheets only; CE-07-06, CE-07-11).
     A site retaining wall's MATERIAL too: CONCRETE RETAINING WALL sent to civil against civil's MODULAR / BLOCK one (9086 A101 / C500, bidder
     question 14; its only one over 15 sets), answering only retaining wall elements (CE-04-12, CE-10-07).
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,

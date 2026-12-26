@@ -285,3 +285,24 @@ Linked to CE-07-03, -06, -11 (tags), CE-05-05 (pit) and CE-01-06 (joint).
 Not built: Add. 4 Q3, the thickened slab edge at the precast walls. No sheet says it in words. A-310 to A-313 draw it as an outline in wall sections at 1/2" and 5/S-511 is NO SCALE, so the code would have to tell a thickened edge from the footing, curb and insulation lines round it. The answer was "not required".
 
 Left out while building: navy-pier AS501 leaves a pile build-up's reinforcing to the contractor and draws spirals. The nearest bars in words belonged to another detail, so the check asks for a thickness beside the bars.
+
+## Unseen sets, sixth run (26 Dec 2026)
+
+Same rules: the code as committed with the four checks above, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| 9740, Unit Well 12 (block pump house, hollow core roof, 8 structural drawing sheets) | 84 | 2 | 0 | 0 | 0 | 2 |
+| **All eleven unseen sets** | 1,611 | 118 | 24 | 31 | 3 | 60 |
+
+**48% over the eleven unseen sets** (unclear left out). A small, plain building: no concrete check raised anything false, and the four checks of 26 December raised nothing. Both false findings were door contacts (DC-5, DC-6) "not identified" although E502 names them. Reading the sheets by eye found three real problems the code had missed. All three are read now:
+
+- **An earlier sheet numbering left in the notes** (`rfi_checks.old_numbering`, part of `dangling_reference`): S101 and S102 send the reader to A/DS1, F/DS2, D/DS3, "SHEET S1 FOR FOOTING SCHEDULE" and "LINTEL SCHEDULE ON SHEET S3" in a set numbered S101 to S503; the architect's say DA4. One finding for the set, when a pointer word leads to three or more different numbers shorter than that discipline's sheets. Fires once over 18 sets; no other set has more than two such numbers (a series name, another project's sheet).
+- **Block wall finish** (`element_value_conflict`): S102 note 11 calls for glazed block, A101 note 2 for burnished. Structural and architectural sheets only, and silent when one of them prints two finishes. Fires once over 18 sets. Linked to CE-07-06 and CE-07-11.
+- **"SEE DETAIL #/DS#"** (S502) is a reference never filled in (`open_item_note`).
+
+Also: a row "DC-5 DOOR CONTACT" names its tag, and a sample callout ("S101" over "SIM") beside a sheet index is no longer read as that sheet's title. The text checks' findings on the 17 earlier sets are identical before and after.
+
+The two addenda hold no bidder questions, so the bidder question score does not change. Eleven sheets have no text (nine of the water tank, P002, P503) and were not read with OCR off. Looked at and not used: 9342 (scanned, half size), 9318 and 9174 (site work), 8213 (interior remodel, structural sheets are pictures), 9329 (no buildings).
+
+Source: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9740`. Title-block box `.918,.87,.08,.125`.

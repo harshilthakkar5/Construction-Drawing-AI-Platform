@@ -160,3 +160,15 @@ def test_a_concrete_retaining_wall_the_civil_drawings_build_of_block():
     for other in ("CONCRETE RETAINING WALL", "REMOVE CONCRETE RETAINING WALL, SEE CIVIL",
                   "CONCRETE BLOCK RETAINING WALL, SEE CIVIL", "RETAINING WALL - SEE CIVIL"):
         assert _run(("A101", "architectural", other), ("C500", "civil", "MODULAR RETAINING WALL")) == []
+
+
+def test_the_finish_of_exposed_block_walls():
+    """Madison 9740: S102 calls for glazed block, A101 for burnished."""
+    s = ("S102", "structural", "ALL CMU SURFACES EXPOSED TO VIEW ARE GLAZED FACE.\n8\" CMU WALL - GLAZED")
+    a = ("A101", "architectural", "ALL CMU SURFACES EXPOSED TO VIEW SHALL BE BURNISHED FACED UNITS.")
+    found = _run(s, a)
+    assert [f.facts["values"] for f in found] == [["GLAZED", "BURNISHED"]]
+    # The architect uses both, a glazed door in block is no finish, and a cover sheet's legend calls for none.
+    assert _run(s, a, ("A102", "architectural", "GLAZED CMU")) == []
+    assert _run(a, ("S1", "structural", "GLAZED HOLLOW METAL JAMB @ MASONRY")) == []
+    assert _run(a, ("G001", "general", "GLAZED CMU")) == []
