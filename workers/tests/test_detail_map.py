@@ -285,3 +285,14 @@ def test_the_hint_names_the_picked_sheet_that_calls_out_none_of_the_elements_det
     assert dm.use_hint("A-541", details, STAIR, texts, ["A-403"]) is None
     assert dm.use_hint("A-541", details, STAIR, texts[1:], ["A-424"]) is None
     assert dm.use_hint("A-541", {"C1": "DOOR HEAD"}, STAIR, texts, ["A-424"]) is None
+
+
+def test_a_note_stored_bottom_up_is_read_top_down():
+    """Madison 8595 S102S: read upwards, note 3's "PER 9/S301" followed note 4's ELEVATOR MASONRY WALLS."""
+    said = ["3.", "PROVIDE ANGLE FRAMING", "PER 9/S301.", "4.", "ELEVATOR MASONRY WALLS:"]
+    spots = [(0, 0), (20, 0), (20, 12), (0, 24), (20, 24)]
+    lines = [{"dir": (1.0, 0.0), "bbox": (x, y, x + 50, y + 10), "text": t} for t, (x, y) in zip(said, spots)]
+    assert [ln["text"] for ln in dm.reading_order(lines[::-1])] == said
+    assert dm.reading_order(lines) == lines
+    mixed = [lines[2], lines[0], lines[4]]  # not simply upside down
+    assert dm.reading_order(mixed) == mixed

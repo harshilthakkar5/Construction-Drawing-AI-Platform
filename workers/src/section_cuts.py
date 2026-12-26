@@ -250,6 +250,19 @@ def existing(run: Seg, words: list[tuple], ppf: float, leaders: list[Seg] = ()) 
     return False
 
 
+def table_row(run: Seg, words: list[tuple]) -> bool:
+    """A schedule's ruled row, two long lines with its words centred between them
+    (Madison 9289 S101's FOOTING SCHEDULE). Pure."""
+    length = math.dist(*run)
+    centred = near = 0
+    for w in words:
+        t, off = _along(((w[0] + w[2]) / 2, (w[1] + w[3]) / 2), run)
+        if 0 <= t <= length:
+            centred += off <= (w[3] - w[1]) / 4
+            near += off <= 8 * (w[3] - w[1]) and w[4].strip(".,;:").upper() == "SCHEDULE"
+    return bool(near) and centred >= 2
+
+
 def leader_lines(page) -> list[Seg]:
     """Every vector line and curve as (start, end) in DISPLAY space."""
     m = page.rotation_matrix
@@ -281,7 +294,7 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     if len(symbols) < MIN_SYMBOLS:
         return [], 0, None
     leaders = leader_lines(page)
-    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders)]
+    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders) and not table_row(r, words)]
     missing, total = uncut(runs, symbols, ppf)
     return [(r, mark_on(r, words, ppf)) for r in missing], total, None
 

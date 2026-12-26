@@ -353,3 +353,31 @@ def test_image_infos_match_each_picture_to_its_own_xref_like_the_exact_way(monke
     # The private helper failing (or a future PyMuPDF dropping it) falls back to the exact way.
     monkeypatch.setattr(fitz, "JM_image_reporter", lambda pdf_page: [])
     assert [i["xref"] for i in page_ocr.image_infos(doc.load_page(0))] == [i["xref"] for i in exact]
+    # One picture MuPDF cannot decode (Madison 8595) must not fail the page: the pictures come without xrefs.
+    real = fitz.Page.get_image_info
+
+    def undecodable(self, hashes=False, xrefs=False):
+        if xrefs:
+            raise RuntimeError("could not parse color space")
+        return real(self)
+
+    monkeypatch.setattr(fitz.Page, "get_image_info", undecodable)
+    assert len(page_ocr.image_infos(doc.load_page(0))) == 3
+
+
+def test_a_text_layer_with_no_letters_is_no_text_layer(monkeypatch):
+    """Madison 8595's cover sheet: a coded font, so its sheet index read as nothing."""
+    monkeypatch.setattr(page_ocr, "pictures", lambda page: [])
+
+    class Sheet:
+        def __init__(self, words):
+            self.words = [(0, 0, 1, 1, t, 0, 0, i) for i, t in enumerate(words)]
+
+        def get_text(self, _kind):
+            return self.words
+
+        def get_cdrawings(self):
+            return []
+
+    assert page_ocr.plan(Sheet(["%#$---05:9%.(+", "!&\'\'#$+%+$%&"] * 20)) == "no text layer"
+    assert page_ocr.plan(Sheet(["20'-0\"", "FOOTING"] * 20)) is None

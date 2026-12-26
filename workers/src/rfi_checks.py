@@ -394,8 +394,9 @@ _KEYWORD_REF = re.compile(
 )
 
 
-# "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981)
-_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+SERIES\b|['\u2019]S\b")
+# "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981),
+# "REFER TO M200 SHEETS" is M201N, M202N ... (8595)
+_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+(?:SERIES|SHEETS)\b|['\u2019]S\b")
 # "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
@@ -1066,6 +1067,7 @@ def title_names_family(title: str, family: str) -> bool:
 # "W6 STAIR COLUMN" is a steel section, not wall mark W6 (Navy tower S-435).
 _STEEL_AFTER = re.compile(r"\s+(?:[A-Z]+\s+){0,2}(?:COLUMNS?|BEAMS?|POSTS?|GIRDERS?)\b")
 _EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
+_EXISTING_BEFORE = re.compile(r"(?:\((?:E|EX|EXIST(?:ING)?)\)|\bEXISTING)[ \t]*\Z")
 
 
 _MARK_RANGE = re.compile(r"\b([A-Z]{1,4})(-?)(\d{1,3})\s*(?:THRU|THROUGH|TO)\s*([A-Z]{1,4})-?(\d{1,3})\b")
@@ -1346,8 +1348,8 @@ def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_n
             if family == "C" and mark[-1] in "ES" and mark[:-1] in in_schedule:
                 continue
             pattern = _mark_pattern(mark, dotted.get(family, False))
-            # "P-8 (E)": existing equipment, which a schedule of new work never lists.
-            if any(_EXISTING_AFTER.match(u, h.end()) for u in (c.text.upper() for _, c in places)
+            # "P-8 (E)", "(E) SF4.3": existing work, which a schedule of new work never lists.
+            if any(_EXISTING_AFTER.match(u, h.end()) or _EXISTING_BEFORE.search(u[max(0, h.start() - 12) : h.start()]) for u in (c.text.upper() for _, c in places)
                    for h in pattern.finditer(u)):
                 continue
             evidence: list[dict] = []
@@ -1367,6 +1369,8 @@ def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_n
                      and not part_of_other_label(upper, h.start(), h.end())
                      and not referenced(upper, h.start())
                      and not legend_sample(upper, h.start(), h.end())
+                     # "P26-48L-500-WW-G2-AR-T3-UNV-DD": one field of a catalogue number (8595 EL002).
+                     and not (upper[: h.start()].endswith("-") and upper.startswith("-", h.end()))
                      and not (family == "W" and _STEEL_AFTER.match(upper, h.end()))
                      # "WIND LOADS ON S0.0": the start of sheet S0.01, cut off.
                      and not ("." in h.group(0) and any(s.startswith(h.group(0)) for s in sheet_numbers))
@@ -1445,8 +1449,9 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     def speaks_for(family: str, chunk: Chunk) -> bool:
         # A schedule speaks for its own discipline's sheets: "BP 1" on a landscape plan is not a base plate.
         own = by_page[schedule_chunk[family].page_id].discipline
+        # A general sheet's speaks for the whole set (Madison 9289 GM2's heaters, tagged on M101).
         other = by_page[chunk.page_id].discipline if chunk.page_id in by_page else None
-        return not (own and other and other != own)
+        return not (own and other and other != own and own != "general")
 
     used = {f for f in schedule_pages
             if any(c.id not in schedule_body[f] and c.page_id not in indexes and speaks_for(f, c)
@@ -1486,6 +1491,7 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
 # genuine gap, often boilerplate telling the contractor to check dimensions,
 # so it is proposed but not pre-selected.
 _NO_REFERENCE = "reference never filled in"
+_VARIES = "different values, none printed"
 _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?D\.?(?![A-Z0-9]|\.[A-Z0-9])"), "high", "to be determined"),
     (re.compile(r"\bTO BE DETERMINED\b"), "high", "to be determined"),
@@ -1507,6 +1513,10 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAILS?\s+|SHEETS?\s+)?"
                 r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#{2,})|_{3,})"),
      "medium", _NO_REFERENCE),
+    # Revit prints this where the tagged elements hold different values: "TSE = <varies>" on a
+    # slab, a footing schedule's size (Madison 9289 02 S101, 01 S101). Structural sheets only:
+    # an electrical schedule groups its circuits this way on purpose (9610 E602).
+    (re.compile(r"<\s*VARIES\s*>"), "medium", _VARIES),
 ]
 # "VERIFY IN FIELD" is not on this list on purpose. It is an instruction to the
 # contractor — take the measurement on site — and the contract makes that the
@@ -1540,8 +1550,9 @@ _RULE_GIVEN = re.compile(
 # next line. Still open when the BY names whoever designs it ("BY ARCHITECT", "BY STRUCTURAL");
 # another party (contractor, owner…) is `_OTHER_PARTY`'s.
 _DECIDED_BY = re.compile(r"^[ \t]*BY(?:[ \t]+([^.\n]+)|[ \t]*\n[ \t]*([^.\n]+))")
+# the geotechnical engineer decides from the soil found on site (Madison 9289 S301).
 _DESIGNER = re.compile(
-    r"\b(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"
+    r"\b(?<!GEOTECH )(?<!GEOTECHNICAL )(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"
     r"MECHANICAL|ELECTRICAL|PLUMBING|CIVIL|DESIGN)\b"
 )
 
@@ -1563,6 +1574,10 @@ _RANK = {"high": 0, "medium": 1, "low": 2}
 # An abbreviation list prints the letters and their meaning on two lines
 # (Parks A001: "TBD" over "TO BE DETERMINED"); both halves are the definition.
 _ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*(?:=[ \t]*)?TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
+
+
+_TBD_LINE = re.compile(r"(?mi)^[ \t]*T\.?B\.?[DC]\.?[ \t]*$")
+_TBD_MEANT = re.compile(r"(?mi)^[ \t]*TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
 
 
 def defined_acronyms(texts) -> set[str]:
@@ -1623,6 +1638,9 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     handed_off = 0
     ruled = 0
     acronyms = defined_acronyms(c.text for c in chunks)
+    # Letters in one column, meanings in another (8595 G001): both lines alone on one sheet are its glossary.
+    glossaries = {c.page_id for c in chunks if _TBD_LINE.search(c.text)} & {
+        c.page_id for c in chunks if _TBD_MEANT.search(c.text)}
     legends = {c.page_id for c in chunks if _LEGEND_HEADING.search(_upper(c.text))}
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
@@ -1632,6 +1650,8 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
         defined = [m.span() for m in _ABBREV_PAIR.finditer(upper)]
         for start, end, confidence, meaning in open_items(chunk.text):
             if upper[start:end].replace(".", "") in acronyms:
+                continue
+            if meaning == _VARIES and page.discipline != "structural":
                 continue
             if any(a <= start and end <= b for a, b in defined) or legend_symbol(upper, start, end):
                 continue
@@ -1655,6 +1675,8 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             # and every bare "TBD" in the project would group as one finding,
             # so it is named — and grouped — by the table it sits in.
             bare = key == normalize(chunk.text[start:end])
+            if bare and chunk.page_id in glossaries:
+                continue
             # Inches alone on a sheet with a legend are its sample (8981's life
             # safety plans: XX" over XX", required and provided egress width).
             if bare and re.fullmatch(r'X+"', upper[start:end]) and chunk.page_id in legends:
@@ -1664,6 +1686,11 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
                 above = chunk.text[:start].rstrip().rpartition("\n")[2].strip()
                 quote = f"{above} {quote}".strip()
                 key, bare = normalize(quote), False
+            if bare and meaning == _VARIES:  # a schedule's cell: name the schedule it is under
+                heads = [ln.strip() for ln in chunk.text[:start].split("\n") if _TABLE_WORD.search(ln.upper())]
+                if heads:
+                    quote = f"{heads[-1]}: {quote}"
+                    key, bare = normalize(quote), False
             table = _table_title(chunk.text) if bare else None
             if table:
                 key = f"{key}|{normalize(table)}"
@@ -1689,6 +1716,8 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
         ask = "Please provide the missing information, or confirm when it will be issued."
         if entry["meaning"] == _NO_REFERENCE:
             ask = "The detail or sheet it points to was never filled in. Please give the reference, or provide the detail."
+        if entry["meaning"] == _VARIES:
+            ask = "It prints in place of a value, so none is given. Please give the value for each element it covers."
         facts = {"note": quote, "meaning": entry["meaning"], "shownOn": where}
         if entry["table"]:
             table, cells = entry["table"], entry["cells"]

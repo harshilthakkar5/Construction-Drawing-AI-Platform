@@ -1376,6 +1376,139 @@
    "subject": "Open item on E602: \"TBD\" in LOCATION (11 entries)",
    "verdict": "real-other-trade",
    "why": "electrical"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet S302 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "DS531 details 5/S302 and 7/S302; the engineer re-pointed them to DS511 by Addendum 3"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet S512 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "DS512 says SEE DETAIL 2/S512; no such sheet, DS512 meant"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet L201 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "landscape; not in the set or its index"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet L202 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "landscape; not in the set or its index"
+  },
+  {
+   "set": "9289",
+   "check": "open_item_note",
+   "subject": "Open item on S101: \"FOOTING SCHEDULE: <varies>\"",
+   "verdict": "real",
+   "why": "a footing schedule row with no mark, size or reinforcing; replaced by RF-1 in Addendum 3"
+  },
+  {
+   "set": "9289",
+   "check": "open_item_note",
+   "subject": "Open item on S101: \"TSE = <varies>\"",
+   "verdict": "real",
+   "why": "02 S101 gives no top elevation for the tank's base slab label"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A100 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A551 STEEL FRAMING - SEE A100; the set has A110"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A110N referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A553 sends the canopy's embed connection to it three times; the set has A110 only"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A411 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A201 sends the pavilion elevations to it; they are on A404"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet M103N referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "mechanical; the set has M303N"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet M103S referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "mechanical; the set has M303S"
+  },
+  {
+   "set": "8595",
+   "check": "element_value_conflict",
+   "subject": "Housekeeping pads thickness: 4\" on P501, 6\" on S101S",
+   "verdict": "unclear",
+   "why": "P501's pad is under water heater WH-1, S101S's is another pad at G-H/7-8"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on G006: \"To Be Determined\" in Will a post occupancy evaluation be conducted?",
+   "verdict": "false",
+   "why": "the architect's sustainability form, nothing to build"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on P001: \"INFORMATION IS TO BE DETERMINED.\"",
+   "verdict": "real-other-trade",
+   "why": "kitchen gas load"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL002: \"SURFACE MOUNTED CUSTOM TBD LED FLEX LIGHTING SYSTEM AT EX…\"",
+   "verdict": "real-other-trade",
+   "why": "lighting"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL003: \"TBD\" in CRESTRON OR (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "lighting controls"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL003: \"TBD\" in Control Type: Programmable Breakers with Astronomical Time-C (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "lighting controls"
+  },
+  {
+   "set": "8595",
+   "check": "tag_missing_length",
+   "subject": "S4 with no length on E111S",
+   "verdict": "real-other-trade",
+   "why": "light fixture under the stair"
+  },
+  {
+   "set": "8595",
+   "check": "tag_missing_length",
+   "subject": "S4 with no length on E112S",
+   "verdict": "real-other-trade",
+   "why": "light fixtures"
   }
  ]
 }

@@ -40,6 +40,7 @@ def test_pads_each_trade_leaves_to_the_other():
     {"A101": "CONCRETE FILLED BOLLARD", "A201": '1" = 1\'-0"\nA1 BOLLARD DETAIL'},             # titled
     {"A101": 'PIPE BOLLARD 3\'-6" HIGH, SURFACE ANCHORED'},
     {"A101": "EXISTING CONCRETE FILLED BOLLARD TO REMAIN"},
+    {"C400": "EX GENERATOR PAD"},                                                            # 9289 C 102
     {"M301": "HOUSEKEEPING PAD (TYP)", "A201": '4" CONCRETE PAD BY GC'},
     {"M301": "HOUSEKEEPING PAD, SEE 17/S501"},
     {"M301": "COORDINATE WITH LAYOUT OF EQUIPMENT PADS, PIPING, DUCTWORK"},

@@ -144,6 +144,16 @@ class TestPageProcesses:
         with pytest.raises(RuntimeError, match="corrupt"):
             procs._extract_pages("p", "d", pdf_path, list(range(4)), 0, 4, "test", procs.DocumentSpend())
 
+    def test_an_error_that_cannot_leave_the_process_still_says_what_happened(self, procs, pdf_path, monkeypatch):
+        def explode(project_id, document_id, pdf, index, *rest):
+            exc = RuntimeError("could not parse color space")
+            exc.handle = threading.Lock()  # like a MuPDF error: cannot be pickled
+            raise exc
+
+        monkeypatch.setattr(procs, "_process_page", explode)
+        with pytest.raises(RuntimeError, match="color space"):
+            procs._extract_pages("p", "d", pdf_path, [0], 0, 1, "test", procs.DocumentSpend())
+
     def test_a_vision_tally_from_a_process_adds_up(self, processing):
         spend = processing.DocumentSpend()
         spend.merge({"crop_pages": 1, "sheet_pages": 0, "images": 27, "calls": 5, "refusals": {"no grid": 2}})

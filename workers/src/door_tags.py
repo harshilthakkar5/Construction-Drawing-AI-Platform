@@ -52,6 +52,7 @@ def doors_not_on_plans(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fin
     listed: dict[str, list[tuple[Page, Chunk, int, int]]] = defaultdict(list)
     shown: dict[str, tuple[Page, Chunk, int, int]] = {}
     elsewhere: dict[str, set[str]] = defaultdict(set)
+    unsorted: set[str] = set()  # tagged on a sheet of no known kind, which may well draw a plan
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
@@ -69,6 +70,8 @@ def doors_not_on_plans(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fin
                 shown.setdefault(door, (page, chunk, m.start(), m.end()))
             else:
                 elsewhere[door].add(page_label(page))
+                if page.sheet_kind in (None, "other"):
+                    unsorted.add(door)
 
     notes: list[str] = []
     on_plans = [d for d in listed if d in shown]
@@ -81,7 +84,8 @@ def doors_not_on_plans(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fin
     findings: list[Finding] = []
     for door in sorted(listed):
         siblings = sorted(rooms.get(_ROOM.match(door)[0], ()))
-        if door in shown or not siblings:
+        # 8595 A404 ANCILLARY BUILDING: elevations and an enlarged plan that tags P100B and P100C.
+        if door in shown or door in unsorted or not siblings:
             continue
         page, chunk, start, end = listed[door][0]
         schedule_sheet = page_label(page)

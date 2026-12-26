@@ -181,14 +181,21 @@ def image_infos(page) -> list[dict]:
                 raise ValueError("pixel sizes differ")
             out.append(dict(info, xref=item[0]))
         return out
-    except Exception:  # noqa: BLE001 - a private MuPDF helper; the exact way always works
-        return page.get_image_info(xrefs=True)
+    except Exception:  # noqa: BLE001 - a private MuPDF helper; the exact way takes over
+        try:
+            return page.get_image_info(xrefs=True)
+        except Exception:  # noqa: BLE001 - one undecodable picture (Madison 8595's colour space): no xrefs, so all are read
+            return page.get_image_info()
 
 
 def plan(page) -> str | None:
     """Why this page should be OCR'd, or None. Cheap: counts only."""
-    words = len(page.get_text("words"))
-    if words == 0:
+    said = [w[4] for w in page.get_text("words")]
+    words = len(said)
+    printed = "".join(said)
+    # Hardly a letter in it: a font whose text layer is codes (Madison 8595's cover
+    # sheet, with the sheet index) says no more than none at all.
+    if words == 0 or (len(printed) > 200 and sum(map(str.isalpha, printed)) < len(printed) / 20):
         return "no text layer"
     if not config.OCR_SHAPE_TEXT:
         return None

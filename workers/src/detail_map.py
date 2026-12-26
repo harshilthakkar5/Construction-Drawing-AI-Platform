@@ -97,6 +97,19 @@ def subject(text: str) -> set[str]:
     return {w.rstrip("S") for w in re.findall(r"[A-Z]{3,}", text)} - _NOT_A_SUBJECT
 
 
+def reading_order(lines: list[dict]) -> list[dict]:
+    """A text block's lines from the top down. Some CAD exports store them bottom up (Madison 8595
+    S102S), where "PER 9/S301", the end of note 3, followed note 4's words. Pure."""
+    if not lines:
+        return []
+    c, s = lines[0]["dir"]
+    spot = [(-s * (x0 + x1) / 2 + c * (y0 + y1) / 2, c * x0 + s * y0) for x0, y0, x1, y1 in (ln["bbox"] for ln in lines)]
+    down = [d for d, _ in spot]
+    if any(ln["dir"] != lines[0]["dir"] for ln in lines) or down != sorted(down, reverse=True):
+        return lines  # not simply upside down: the stored order stands
+    return [ln for _, ln in sorted(zip(spot, lines), key=lambda p: (round(p[0][0], 1), p[0][1]))]
+
+
 def read_page(page, sheet: str | None = None) -> dict:
     """The map entry of one fitz page: titled details, symbols, the largest
     size each detail-number-shaped token is printed at, and the notes that say
@@ -109,7 +122,7 @@ def read_page(page, sheet: str | None = None) -> dict:
     printed: dict[str, float] = {}
     notes = []
     for block in page.get_text("dict")["blocks"]:
-        said = "\n".join("".join(s["text"] for s in line["spans"]) for line in block.get("lines", []))
+        said = "\n".join("".join(s["text"] for s in line["spans"]) for line in reading_order(block.get("lines", [])))
         notes += [{"detail": d, "sheet": s, "about": about, "bbox": [round(v, 2) for v in block["bbox"]]}
                   for d, s, about in notes_of(said) if len(subject(about)) >= 2]
         for line in block.get("lines", []):

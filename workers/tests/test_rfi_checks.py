@@ -1160,6 +1160,12 @@ def test_an_existing_mark_is_not_missing_from_a_schedule_of_new_work():
     # Warner Park: P-8 (E) on four plans, a pump schedule of new pumps.
     pages, chunks = mark_project([("p1", "PC4 (E) AT 7/D", ["PC4"]), ("p2", "PC-4 AT 9/D", ["PC4"])])
     assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "(E) PC4\n(4'-6\"x3'-0\")", ["PC4"])])  # 8595 S101N
+    assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "(E)\nPC4", ["PC4"])])  # the line above is another symbol's
+    assert len(unscheduled_marks(pages, chunks)[0]) == 1
+    pages, chunks = mark_project([("p1", "P26-48L-G2-PC4-UNV-DD", ["PC4"])])  # a catalogue number's field
+    assert unscheduled_marks(pages, chunks)[0] == []
     pages, chunks = mark_project([("p1", "PC4 EXTENDS TO 7/D", ["PC4"])])
     assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["PC4"]
 
@@ -1264,8 +1270,9 @@ def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_
 
 def test_a_series_of_sheets_is_not_a_missing_sheet():
     """9361: "REFER TO S0000 SERIES SHEETS FOR GENERAL NOTES" names a run of sheets."""
-    findings, _ = dangling_references(SET, [chunk("c1", "p1", "REFER TO S-501 SERIES SHEETS FOR NOTES"), index()])
-    assert findings == []
+    for said in ("REFER TO S-501 SERIES SHEETS FOR NOTES", "REFER TO S-501 SHEETS FOR SENSOR LOCATIONS"):  # 8595 M200
+        assert dangling_references(SET, [chunk("c1", "p1", said), index()])[0] == []
+    assert dangling_references(SET, [chunk("c1", "p1", "REFER TO SHEET S-501 FOR NOTES"), index()])[0]
 
 
 def test_a_sheet_of_another_numbered_package_is_low():
@@ -1419,3 +1426,40 @@ def test_a_formula_a_tag_row_and_a_sheet_family_are_not_missing_sheets():
     assert missing("5\nFS-110\n110\" FLAT SCREEN DISPLAY") == []
     assert missing("REFERENCE SHEET I-100'S FOR FURNITURE LAYOUTS") == []
     assert missing("SEE DETAIL 4/S521.00, DETAIL 5/S-521") == ["S-521"]
+
+
+def test_a_general_sheets_schedule_is_used_by_any_trades_plan():
+    """Madison 9289 schedules its heaters on a general sheet (GM2) and tags them on M101."""
+    from dataclasses import replace
+
+    pages, chunks = _bp_project("P1 P2 P1")
+    pages[0] = replace(pages[0], discipline="general")
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
+def test_a_revit_varies_tag_on_a_structural_sheet_gives_no_value():
+    """Madison 9289 02 S101 prints the tank's base slab "TSE = <varies>"; the engineer had to re-issue
+    01 S101's footing schedule, whose first row read <varies>. An electrical schedule means it (9610 E602)."""
+    from dataclasses import replace
+
+    slab = chunk("c1", "p1", '18" CONCRETE BASE SLAB\nTSE = <varies>')
+    [f], _ = open_item_notes([replace(page("p1", "S101"), discipline="structural")], [slab])
+    assert f.facts["note"] == "TSE = <varies>" and f.confidence == "medium" and "in place of a value" in f.question
+    row = chunk("c1", "p1", "FOUNDATION PLAN\nFOOTING SCHEDULE\nMARK\nSIZE\n<varies>\nF3-0\n3'-0\"")
+    [f], _ = open_item_notes([replace(page("p1", "S101"), discipline="structural")], [row])
+    assert f.facts["note"] == "FOOTING SCHEDULE: <varies>"
+    assert open_item_notes([replace(page("p1", "E602"), discipline="electrical")], [slab])[0] == []
+
+
+def test_a_geotechnical_engineer_is_not_the_designer():
+    said = "SUBGRADE TO BE DETERMINED BY\n%s ENGINEER - SEE\nREPORT FOR REQUIREMENTS"
+    for who, count in (("GEOTECH", 0), ("STRUCTURAL", 1)):
+        assert len(open_item_notes([page("p1", "S301")], [chunk("c1", "p1", said % who)])[0]) == count
+
+
+def test_an_abbreviation_list_in_two_columns_defines_tbd():
+    """Madison 8595 G001: the letters in one column, the meanings in another."""
+    letters, meanings = chunk("c1", "p1", "TAN\nTBD\nTD"), chunk("c2", "p1", "Tangent\nTo Be Determined\nTrench Drain")
+    assert open_item_notes([page("p1", "G001")], [letters, meanings])[0] == []
+    assert len(open_item_notes([page("p1", "G001")], [letters])[0]) == 1
+    assert len(open_item_notes([page("p1", "G001")], [letters, meanings, chunk("c3", "p1", "BEAM SIZE TBD")])[0]) == 1

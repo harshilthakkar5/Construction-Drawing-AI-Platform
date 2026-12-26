@@ -60,7 +60,7 @@ ITEMS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern, str]] = {
 NAMED_IS_ANSWERED = {"light pole bases"}  # the plan calls for the pole; only its detail says "pole base"
 _SITE_PAD = re.compile(r"\b(?:DUMPSTER|TRASH|REFUSE)\b")
 _LAYOUT = re.compile(r"\b(?:COORDINATE\s+WITH|LAYOUT\s+OF|MOUNTED|ON)\b[^.]*$")
-_NOT_NEW = re.compile(r"\b(?:EXIST(?:ING|\.)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
+_NOT_NEW = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
 _OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|MANUFACTURER)\b|\bUTILITY\s+COMPANY\b|\bAIMED\s+AT\b")
 # A thickness, depth or height beside the item; the 6" a pad runs past its equipment is not one.
 _SIZE = re.compile(r"""\d\s*["”]\s*(?:THICK|THK|DEEP|HIGH|H\b|TALL|DEPTH)|(?:DEPTH|THICKNESS|HEIGHT|EMBED\w*)\s*(?:OF\s*|=\s*|:\s*)?\d""")

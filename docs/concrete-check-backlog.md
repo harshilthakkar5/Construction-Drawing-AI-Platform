@@ -147,3 +147,33 @@ Changed afterwards, each a general rule that alters no finding of the eight olde
 After them: 19 findings, none false. That number is not an unseen result any more; the next honest one needs another new set.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=8981` (and 9610). Title-block boxes: 8981 `.925,.945,.065,.033`; 9610 `.905,.947,.08,.037`; River Bend `.895,.925,.065,.05`. 8981's Vol. 2 (mechanical, electrical, plumbing) was not read.
+
+## Unseen sets, second run (26 Dec 2026)
+
+Two more public Madison sets, same rules: the code as committed after the first run, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| 9289, Unit Well 19 treatment addition (new CIP tank and addition) | 95 | 9 | 2 | 2 | 0 | 5 |
+| 8595, Madison Public Market (renovation) | 237 | 22 | 3 | 8 | 1 | 10 |
+| **Both** | 332 | 31 | 5 | 10 | 1 | 15 |
+| **All five unseen sets** | 630 | 60 | 14 | 19 | 1 | 26 |
+
+**50% real on these two, 56% over the five unseen sets** (unclear left out). 8595's one site-concrete question the drawings could answer (seat wall top elevations on L200) was missed. 9289 published no questions, but its engineer re-issued the structural sheets by Addendum 3; of the eight corrections listed before the scan, the first run found one (details 5/S302 and 7/S302, a sheet that does not exist).
+
+8595 could not be uploaded at all: one picture on EL102 with a colour space MuPDF cannot read stopped the whole document, on every retry, with "cannot pickle 'SwigPyObject' object" as the only message. Such a picture no longer stops its page, and an error in a page process now reaches the log in its own words.
+
+Changed afterwards, each a general rule; the text checks' findings on the 11 earlier sets are identical before and after:
+
+- Sheet numbers: a trade's own detail and general sheets (`DS501` FOUNDATION DETAILS, `GS002` GENERAL STRUCTURAL NOTES) are that trade's, `D101` is demolition, any other unknown pair takes its first letter (`AR000`, `EL121N`). 40 of 9289's 95 sheets had no number and its five foundation, framing and steel detail sheets were filed as electrical; 7 of 8595's demolition sheets were filed as structural.
+- `(E) SF4.3` is an existing footing, `EX GENERATOR PAD` an existing pad, `TO BE DETERMINED BY GEOTECH ENGINEER` not the designer's question.
+- `REFER TO M200 SHEETS` is a run of sheets; `-AR-T3-UNV-` one field of a catalogue number; TBD in one column with "To Be Determined" in another is an abbreviation list.
+- A schedule on a general sheet is used by any trade's plans; a door tagged on a sheet of no known kind (elevations beside an enlarged plan) is not missing; a schedule's ruled row is not a foundation wall; a note stored bottom up is read top down.
+- New marker: `<varies>` on a structural sheet, which Revit prints in place of a value (two on 9289, both real, one of them corrected by Addendum 3). Now 2 of the 8 corrections.
+- A text layer with hardly a letter in it (8595's cover sheet, a coded font) counts as no text layer, so OCR reads its sheet index. 1 such page in 1,736.
+
+After them: 9289 gives 6 findings, all real; 8595 gives 13, one false and one unclear. Not an unseen result any more.
+
+Still missed on 9289: stepped footing elevations, the wrong detail for matching the existing footing (4/DS502 is a wall joint; the right one is titled only "SECTION"), `MATCH TFE` on DS502 against `MATCH BOT FTG ELEV` on S101. Both of its facilities number their sheets S101, S301, E301, and the reader does not tell 01 S101 from 02 S101.
+
+Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9289` (and 8595). Title-block boxes: 9289 `.92,.953,.07,.042`; 8595 `.9,.925,.095,.06`.

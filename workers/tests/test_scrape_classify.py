@@ -48,3 +48,20 @@ def test_demolition_and_equipment_sheets_have_numbers():
     assert confident_sheet_from_region("MD101")[1] == "mechanical"
     assert confident_sheet_from_region("QD101C")[1] == "other"
     assert confident_sheet_from_region("Q-101") == ("Q-101", "other")
+
+
+def test_a_trades_own_general_and_detail_sheets_are_that_trades():
+    """Madison 9289's DS501 FOUNDATION DETAILS read as nothing and was filed under the electrical sheets before it."""
+    from classify import _sheet_from_payload, confident_sheet_from_region
+
+    for number, discipline in (("DS501", "structural"), ("GS002", "structural"), ("GM1", "mechanical"), ("DC 001", "civil"),
+                               ("AR000", "architectural"), ("EL121N", "electrical"), ("D101S", "architectural"),
+                               ("G001", "general"), ("GC 001", "general")):
+        assert confident_sheet_from_region(number) == (number, discipline)
+        assert _sheet_from_payload({"sheet_number": number, "prefix": None, "confidence": 0.9}) == (number, discipline)
+    assert _sheet_from_payload({"sheet_number": "01 S101", "prefix": None, "confidence": 0.9}) == ("01 S101", "structural")
+    assert confident_sheet_from_region("EL101 PLAN") == ("EL101", "electrical")
+    assert confident_sheet_from_region("D101N NORTH") == ("D101N", "architectural")
+    # Letters the table lacks are trusted only when the number leads the box and nothing else is numbered.
+    assert confident_sheet_from_region("EL101 LEVEL 2") is None
+    assert confident_sheet_from_region("EL 100 SLAB") is None

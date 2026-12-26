@@ -475,7 +475,9 @@ Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), 
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
 still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
 it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
-stored as plumbing sheet P2. There is NO content-based
+stored as plumbing sheet P2. Letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
+(or a model reported it): DS501 / GS002 are structural (a trade's own detail and general sheets), D101 is demolition, AR000 / EL121N take their
+first letter. Madison 9289's foundation details had been filed as electrical, after the sheet before them. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
 no region defined; the document pipeline no longer calls it. Editing the region bumps
 `sheet_regions.version`, and the pages to re-scrape are exactly those whose `pages.regionVersion`
@@ -2720,7 +2722,7 @@ false one is a question someone has to answer:
     under 72 DPI, full of text, mostly unreadable). One finding per sheet asking for a legible copy;
     no value is ever read off it. E0.05 is that case, which is why CF-2 is still not compared.
   * `open_item_note` — TBD / TO BE DETERMINED / TO BE CONFIRMED (high), TBC / ??? / PENDING …
-    (medium), and a length left as X's (`XX"`, `X'-XX"`; two X's in the inches at least, since a legend's
+    (medium), `<varies>` on a STRUCTURAL sheet (Revit prints it in place of a value: 9289's tank slab `TSE = <varies>`), and a length left as X's (`XX"`, `X'-XX"`; two X's in the inches at least, since a legend's
     sample symbol is `X'-X"`): over every local set exactly 9361 EP9-1, 9361 S2010-1 dowels and 9502 S800's
     control joints, all real. A POINTER whose sheet was never typed in ("SEE X/SXXX FOR JOINT INFORMATION", "SEE ______"; only after
     SEE/REFER TO/PER, and never one naming the sheet, "X/S3000-1", since looking there answers it) asks for the reference: 9358 S1.1A, S0.02
@@ -2739,7 +2741,8 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Quote 62% for new drawings until another unseen set is run.
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%). Quote 56%, the five unseen sets
+    together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -4144,7 +4147,8 @@ large PDF. Each page thread opens its OWN `fitz.Document` (a shared one is not t
 PyMuPDF does NOT release the GIL: measured, page THREADS took turns on the CPU work and a document
 took the sum of its pages' CPU time. So each page now runs in its own spawned process
 (`PAGE_PROCESSES`, default on; `_page_in_process`, which opens the PDF once per process and sends
-its timings and vision tally back to the parent, which keeps progress and counting). Measured on 36-60
+its timings and vision tally back to the parent, which keeps progress and counting). An error MuPDF raises cannot be pickled, so the page process
+re-raises it as text; one picture it cannot decode (Madison 8595) no longer fails the page (`page_ocr.image_infos`). Measured on 36-60
 UT Law S sheets, 4 at once, Google faked: quick pass 59 s → 21 s, full pass with a 7 s Google answer
 116 s → 101 s (75 s at 8). A page process kept ~400 MB after six sheets until it hands memory back
 after each page (`store_shrink` + `malloc_trim`): ~140 MB more per page in flight than a thread.

@@ -122,6 +122,26 @@ FILENAME_SHEET = re.compile(
 )
 
 
+def prefix_discipline(letters: str) -> str | None:
+    """The discipline of a title block's sheet-number letters. A pair the table does
+    not list takes its first letter's (AR000, EL121N: the National CAD Standard's order),
+    except that a trade's own general and detail sheets are that trade's (Madison 9289
+    GS002 GENERAL STRUCTURAL NOTES, DS501 FOUNDATION DETAILS). A plain D (D101) is demolition."""
+    pair, first, second = letters[:2], letters[:1], letters[1:2]
+    if pair not in PREFIX_TO_DISCIPLINE and first in "GD" and second and second in "SMEPAL":
+        return PREFIX_TO_DISCIPLINE[second]
+    return PREFIX_TO_DISCIPLINE.get(pair) or PREFIX_TO_DISCIPLINE.get(first) or (
+        "architectural" if letters == "D" else "civil" if pair == "DC" else None)
+
+
+# A box holding ONE sheet number, alone or with words of the title after it ("EL101 PLAN",
+# Madison 8595). Never used on a page's or a note's text, where "D4" and "EL 100" are not sheets.
+_WHOLE_BOX = re.compile(
+    r"(([A-Z]{1,2})[-. ]?(\d{1,4})(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)"
+    r"|(([A-Z]{1,2})(\d{2,4})[A-Z]{0,2})\s[^\d]*"
+)
+
+
 def _is_strong(match: re.Match) -> bool:
     """A formal sheet number (A17-11, S201, E1.1) versus a weak content token
     (equipment/detail callouts like 'TYPE E2', 'C1'). Strong tokens have a
@@ -272,17 +292,10 @@ def _sheet_from_payload(data) -> tuple[str, str] | None:
 
     prefix = data.get("prefix")
     prefix = prefix.strip().upper() if isinstance(prefix, str) and prefix.strip() else ""
-    if prefix not in PREFIX_TO_DISCIPLINE:
-        # Derive the prefix from the reported sheet number: two letters first
-        # (FP/FA/IT/AV), then one.
-        letters = "".join(c for c in sheet_number if c.isalpha())
-        prefix = next(
-            (p for p in (letters[:2], letters[:1]) if p in PREFIX_TO_DISCIPLINE),
-            "",
-        )
-    if prefix not in PREFIX_TO_DISCIPLINE:
-        return None
-    return sheet_number, PREFIX_TO_DISCIPLINE[prefix]
+    # The prefix the model reported, else the reported sheet number's own letters.
+    letters = re.search(r"[A-Z]+|$", sheet_number).group(0)
+    discipline = PREFIX_TO_DISCIPLINE.get(prefix) or prefix_discipline(letters)
+    return (sheet_number, discipline) if discipline else None
 
 
 def parse_sheet_response(raw: str) -> tuple[str, str] | None:
@@ -439,6 +452,11 @@ def confident_sheet_from_region(region_text: str | None) -> tuple[str, str] | No
         return None
 
     tokens = {m.group(0) for m in SHEET_TOKEN.finditer(text) if _is_strong(m)}
+    if not tokens:
+        whole = _WHOLE_BOX.fullmatch(text)
+        number, letters, digits = (whole[1] and whole.group(1, 2, 3) or whole.group(4, 5, 6)) if whole else ("", "", "")
+        if len(letters + digits) >= 3 and prefix_discipline(letters):
+            return number, prefix_discipline(letters)
     if len(tokens) != 1:
         return None
 

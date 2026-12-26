@@ -82,3 +82,13 @@ def test_typical_sections_existing_walls_and_other_sheets_say_nothing():
     pages, chunks, open_page = _plan()
     detail = [Page("p1", "d1", 1, 1, "S200", sheet_kind="detail")]
     assert section_cuts.findings(detail, chunks, open_page)[0] == []
+
+
+def test_a_schedules_ruled_row_is_not_a_wall():
+    """Madison 9289 S101: the FOOTING SCHEDULE's rows are lines a wall's thickness apart at 3/16"."""
+    row = ((100.0, 200.0), (600.0, 200.0))
+    title = (300.0, 172.0, 380.0, 184.0, "SCHEDULE")
+    cells = [(120.0, 194.0, 180.0, 206.0, "WF3-0"), (300.0, 194.0, 360.0, 206.0, "WIDE")]
+    assert section_cuts.table_row(row, [title, *cells])
+    assert not section_cuts.table_row(row, cells)  # a wall with words on it
+    assert not section_cuts.table_row(row, [title])  # a wall under a schedule
