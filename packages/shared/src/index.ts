@@ -1415,6 +1415,13 @@ export const RFI_CHECK_LABELS = {
   // workers/src/roof_plans.py
   roof_plan_missing: "Roof deck called out with no roof plan",
   schedule_missing: "Schedule referred to that the set does not have",
+  // workers/src/pits.py: 7528 AS-003's fire test pit.
+  design_delegated_drawn: "Design left to the contractor on a detail that gives it",
+  pit_base_missing: "Concrete pit with nothing shown under its slab",
+  // workers/src/expansion_joints.py
+  expansion_joint_no_floor: "Expansion joint in the walls, not shown in the floor",
+  // workers/src/empty_tags.py
+  empty_tag: "Tag on a plan with nothing written in it",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3276,6 +3283,10 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "opening_wider_than_lintels",
   "roof_plan_missing",
   "schedule_missing",
+  "design_delegated_drawn",
+  "pit_base_missing",
+  "expansion_joint_no_floor",
+  "empty_tag",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

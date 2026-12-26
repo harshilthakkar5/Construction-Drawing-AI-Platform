@@ -1,5 +1,5 @@
 {
- "source": "Concrete_Scope_Element_Library_1.xlsx",
+ "source": "8fef48ce-Concrete_Scope_Element_Library_1.xlsx",
  "packages": [
   {
    "id": "01",
@@ -170,6 +170,9 @@
    "active": true,
    "catalogue": [
     "FL01"
+   ],
+   "codeChecks": [
+    "expansion_joint_no_floor"
    ]
   },
   {
@@ -750,7 +753,11 @@
    "attributes": "Dimensions, embeds, slopes",
    "triggers": "Equipment model unconfirmed → pit size unknown",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "design_delegated_drawn",
+    "pit_base_missing"
+   ]
   },
   {
    "id": "CE-05-06",
@@ -994,7 +1001,8 @@
    ],
    "codeChecks": [
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "empty_tag"
    ]
   },
   {
@@ -1052,7 +1060,8 @@
    "codeChecks": [
     "unscheduled_mark",
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "empty_tag"
    ]
   },
   {
@@ -1148,7 +1157,8 @@
    "codeChecks": [
     "unscheduled_mark",
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "empty_tag"
    ]
   },
   {
@@ -3024,7 +3034,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "expansion_joint_no_floor"
+   ],
    "tier": "secondary"
   },
   {

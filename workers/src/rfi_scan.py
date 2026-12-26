@@ -1277,6 +1277,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import section_extents
         import wall_tops
         import wide_openings
+        import empty_tags
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1309,6 +1310,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("section_extent_unclear", section_extents, "walls cut by two sections with no extent shown"),
             ("wall_top_missing", wall_tops, "site walls with no top elevation"),
             ("opening_wider_than_lintels", wide_openings, "brick over glazing wider than any scheduled lintel"),
+            ("empty_tag", empty_tags, "tags on a plan with nothing in them"),
         ):
             if check_type not in ran:
                 continue

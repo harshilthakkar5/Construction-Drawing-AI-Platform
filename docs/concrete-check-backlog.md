@@ -265,6 +265,23 @@ After them: 7952 has 1 finding, real; 7528 has 19, 18 real (10 for other trades)
 
 New: `concrete_item_no_detail` also reads a "THICKENED … SLAB, SEE STRUCTURAL" that no structural sheet draws (7528 A-521, under a steel stair). It fires once over the 18 sets.
 
-7528's bidder questions: eight about concrete or masonry, five of them findable from the drawings, none found. A thickened slab edge the architect draws and 5/S-511 does not (Add. 4 Q3), an empty wall tag on A-104 (Add. 3 Q8), and three about notes on the fire test pit and the floor joint along grid 17.
+7528's bidder questions: eight about concrete or masonry, five of them findable from the drawings, none found on the first try (four since, below). A thickened slab edge the architect draws and 5/S-511 does not (Add. 4 Q3), an empty wall tag on A-104 (Add. 3 Q8), and three about notes on the fire test pit and the floor joint along grid 17.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=8290` (7952's set, "FOR REFERENCE ONLY") and `...ContractNumber=7528`. Title-block boxes `.925,.945,.07,.04` and `.895,.93,.1,.052`.
+
+## The questions missed on 7528 (26 Dec 2026)
+
+Four of the five, each by a new check. Each fires once over the 17 sets, on the bidders' own question, so its precision on new drawings is unmeasured.
+
+| Question | Check | What it reads |
+|---|---|---|
+| Add. 3 Q8, empty wall tag on A-104 | `empty_tag` | Learns the shapes a plan uses for tags (the white mask a CAD export draws, 8+ with a label inside), and raises one with its outline drawn and nothing in it. It learns a tag shape on about 420 of 610 plans in 16 of the 17 sets and raises only this one |
+| Add. 3 Q38, must the contractor design the fire test pit | `design_delegated_drawn` | A note leaving a concrete item's design to the contractor, with a thickness and bars in the same detail |
+| Add. 3 Q34, fill under that pit | `pit_base_missing` | A pit, tank or vault detailed on an architect's or civil sheet with thickness and bars, no word about what is under it, and no mention on a structural sheet |
+| Add. 3 Q44, the expansion joint at grid 17 in the floor | `expansion_joint_no_floor` | A wall joint detail titled at a grid line, with no floor or slab joint detail and no structural mention. Not item 17's rejected comparison of joint widths |
+
+Linked to CE-07-03, -06, -11 (tags), CE-05-05 (pit) and CE-01-06 (joint).
+
+Not built: Add. 4 Q3, the thickened slab edge at the precast walls. No sheet says it in words. A-310 to A-313 draw it as an outline in wall sections at 1/2" and 5/S-511 is NO SCALE, so the code would have to tell a thickened edge from the footing, curb and insulation lines round it. The answer was "not required".
+
+Left out while building: navy-pier AS501 leaves a pile build-up's reinforcing to the contractor and draws spirals. The nearest bars in words belonged to another detail, so the check asks for a thickness beside the bars.

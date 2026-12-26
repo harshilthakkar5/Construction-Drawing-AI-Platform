@@ -75,7 +75,7 @@ export const LINKS: Record<string, Link> = {
   "CE-07-02": { catalogue: ["C01"] },
   // A masonry wall mark (MW-2) with no schedule row, 9361 garage bidder Q27: on the element, since the
   // questions these two start with ask about elevations and connections.
-  "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-07-06": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict", "empty_tag"] },
   "CE-08-04": { catalogue: ["B01", "B02", "B03"] },
   "CE-08-05": { catalogue: ["B01", "B02", "B03"] },
   "CE-12-01": { codeChecks: ["unscheduled_mark"] },
@@ -110,7 +110,7 @@ export const LINKS: Record<string, Link> = {
   "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element", "unsized_column"] },
   "CE-07-01-Q02": { codeChecks: ["column_mismatch"] },
   "CE-07-01-Q03": { catalogue: ["C03"], codeChecks: ["column_mismatch"] },
-  "CE-07-03": { catalogue: ["C02"], codeChecks: ["wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-07-03": { catalogue: ["C02"], codeChecks: ["wall_layout_conflict", "wall_thickness_conflict", "empty_tag"] },
   "CE-07-05": { catalogue: ["O01"], codeChecks: ["opening_wider_than_lintels"] },
   // parapets.py: navy-tower bidder Q30, Q31.
   "CE-07-08": { codeChecks: ["parapet_not_structural"] },
@@ -132,7 +132,8 @@ export const LINKS: Record<string, Link> = {
   // details, 02-05 flowable fill, 06-08 flatness, 10-02 curb & gutter, 10-12..10-15 storm,
   // thrust blocks, duct banks, culverts, 11-05 finishes, 12-08 waterstops,
   // 12-10 grounding, 12-11 waterproofing.
-  "CE-01-06": { catalogue: ["FL01"] },
+  "CE-01-06": { catalogue: ["FL01"], codeChecks: ["expansion_joint_no_floor"] },
+  "CE-01-06-Q03": { codeChecks: ["expansion_joint_no_floor"] },
   "CE-02-01": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-02-02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
   "CE-02-03": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },
@@ -143,7 +144,7 @@ export const LINKS: Record<string, Link> = {
   "CE-06-09": { catalogue: ["FL01", "FL03"] },
   "CE-07-10": { catalogue: ["C02", "O01"] },
   "CE-07-07": { codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
-  "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-07-11": { catalogue: ["C02"], codeChecks: ["unscheduled_mark", "wall_layout_conflict", "wall_thickness_conflict", "empty_tag"] },
   // stairs.py: concrete steps no sheet details, a flight whose risers do not add up.
   "CE-09-01": { catalogue: ["G02", "FL02"], codeChecks: ["stair_gap"] },
   "CE-09-02": { catalogue: ["FL02"], codeChecks: ["stair_gap"] },
@@ -178,6 +179,8 @@ export const LINKS: Record<string, Link> = {
   "CE-08-17": { codeChecks: ["topping_conflict"] },
   // trench_drains.py: 9782 Ops bidder question, drains in the garage slab on the plumbing plans alone.
   "CE-05-03": { codeChecks: ["trench_drain_missing"] },
+  // pits.py: 7528 bidder Q34 and Q38, a fire test pit on the architect's site sheet alone.
+  "CE-05-05": { codeChecks: ["design_delegated_drawn", "pit_base_missing"] },
   // floor_finishes.py: 9782 Ops bidder Q21-Q24, a coating that differs between finish plan and schedule.
   "CE-11-06": { codeChecks: ["floor_finish_conflict"] },
   "CE-11-07": { catalogue: ["FL02"], codeChecks: ["topping_conflict"] },

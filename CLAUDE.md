@@ -2975,6 +2975,15 @@ false one is a question someone has to answer:
   * `roof_plan_missing` (`workers/src/roof_plans.py`, text, `SET_CODE_CHECKS`) — roof deck (RD-1) in the deck schedule and marked on a plan, a sheet
     index in the set, and no line anywhere saying ROOF PLAN. 9361 bidder Q8. Medium. CE-08-08, CE-08-14. These four raise one finding each over
     the eight bid sets, all on the bidders' own questions, so their precision on other sets is unmeasured.
+  * `empty_tag` (`workers/src/empty_tags.py`, PDF) — a tag symbol on an architectural or structural plan with nothing written in it. The sheet's own tag
+    shapes are learned from the white masks a CAD export draws (8+ of one shape, one label with a digit in each); an empty one must have every edge drawn
+    and a blank picture inside, since bare masks also hide lines. Madison 7528 bidder Q8 (A-104, rooms 1003/1007). High. It learns a shape on ~420 of 610
+    plans over 17 sets and raises that one only. CE-07-03/06/11.
+  * `design_delegated_drawn` and `pit_base_missing` (`workers/src/pits.py`, text) — a note leaving a concrete item's design to the contractor beside a detail
+    giving its thickness and bars; a pit, tank or vault detailed off the structural sheets with nothing said about what is under its slab. 7528 AS-003's
+    fire test pit, bidder Q38 and Q34. CE-05-05. `expansion_joint_no_floor` (`workers/src/expansion_joints.py`, text) — a wall expansion joint detail titled
+    at a grid line that no floor detail or structural sheet mentions (7528 A-551, bidder Q44). CE-01-06. All three medium and `SET_CODE_CHECKS`; each fires
+    once over 17 sets, on the bidders' own question.
   * `wall_top_missing` (`workers/src/wall_tops.py`, PDF) — a detail sheet sends the top of wall to the grading plan, a civil / landscape plan calls out
     more such walls than all of those plans print TW elevations. Madison 8595 (Add. 4: L500, L100 four walls, L200 two tops). A count, never a match of wall to
     top. Medium. CE-04-12, CE-10-07, CE-10-08; `every=`. Its only finding over 13 sets. Foundation walls with no T/W beside them are NOT checked: tried,

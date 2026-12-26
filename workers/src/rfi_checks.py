@@ -143,6 +143,12 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "roof_plan_missing",
                # missing_schedules.py: a structural detail sending a size to a schedule the set does not have
                "schedule_missing",
+               # pits.py: a pit whose design is left to the contractor and drawn, or with nothing under its slab
+               "design_delegated_drawn", "pit_base_missing",
+               # expansion_joints.py: a joint detailed in the walls that no drawing carries into the floor
+               "expansion_joint_no_floor",
+               # empty_tags.py: a tag symbol on a plan with nothing in it
+               "empty_tag",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -160,7 +166,8 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_blank_cell",
                    "topping_conflict",
                    "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
-                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels")
+                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels",
+                   "empty_tag")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()
@@ -2148,6 +2155,24 @@ def run_all(
         import missing_schedules
 
         found, said = missing_schedules.missing_schedules(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("design_delegated_drawn"):
+        import pits
+
+        found, said = pits.delegated_and_drawn(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("pit_base_missing"):
+        import pits
+
+        found, said = pits.pits_with_no_base(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("expansion_joint_no_floor"):
+        import expansion_joints
+
+        found, said = expansion_joints.joints_with_no_floor(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("pit_depth_conflict"):

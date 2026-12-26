@@ -713,6 +713,11 @@ def test_run_all_runs_every_check():
     # A base plate sized by a column schedule, every structural sheet of the index uploaded and none holding one.
     pages += [page("p13", "S-502"), page("p14", "S-503")]
     chunks.append(chunk("cs", "p12", "BASE PLATE\n(SEE COLUMN SCHEDULE)"))
+    # A fire test pit the architect draws, delegates and leaves with nothing under it; a wall joint at grid 17.
+    pages.append(dataclasses_replace(page("p15", "A-003"), discipline="architectural"))
+    chunks.append(chunk("pit", "p15", "FIRE TEST PIT\nDESIGN OF CONCRETE FIRE TEST PIT DELEGATED TO CONTRACTOR\n12\" THICK SLAB #6@12\""))
+    chunks.append(chunk("pit2", "p15", filler))
+    chunks.append(chunk("ej", "p10", "WALL EXP. JOINT DETAIL @ GRID 17"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

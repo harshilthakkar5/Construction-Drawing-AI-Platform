@@ -1782,6 +1782,34 @@
    "subject": "Grid spacing C-F, F-G differs between A-104 and QG-101A",
    "verdict": "real-other-trade",
    "why": "the same older grid on the consultant's other equipment plans (lines 4 and F)"
+  },
+  {
+   "set": "7528",
+   "check": "design_delegated_drawn",
+   "subject": "Design left to the contractor but drawn: concrete fire test pit structure (AS-003)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q38: the note was removed"
+  },
+  {
+   "set": "7528",
+   "check": "pit_base_missing",
+   "subject": "Nothing shown under the slab of the fire test pit (AS-003)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q34: 6\" base course added"
+  },
+  {
+   "set": "7528",
+   "check": "expansion_joint_no_floor",
+   "subject": "Expansion joint at grid 17 not shown in the floor (A-551)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q44: the location was added to the structural drawings"
+  },
+  {
+   "set": "7528",
+   "check": "empty_tag",
+   "subject": "Empty wall tag on A-104 near 1003 and 1007",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q8"
   }
  ]
 }
