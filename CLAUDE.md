@@ -2950,6 +2950,19 @@ false one is a question someone has to answer:
     schedule with its marks along the top (`across`, gated on a "… MARK" label: 9361 S3002-1), and `_MARK_COLUMN` accepts up to three words
     before MARK. All silent on the six bid sets. Do not compare T/W minus T/FTG with a "max retained height": RW-1 has 7'-0" of wall and
     about 3'-0" of fill.
+  * `parapet_not_structural` (`workers/src/parapets.py`, PDF) — an architectural detail titled a parapet draws CMU standing on metal deck and
+    no structural sheet mentions a parapet beyond typical notes and load tables. Navy tower bidder Q30/Q31 (A-522 A1, C2, C4). One finding per
+    detail sheet, citing the framing plans of the floors the details are called out on. Medium. CE-07-08; `every=`.
+  * `section_extent_unclear` (`workers/src/section_extents.py`, PDF) — one straight foundation wall cut ≥ 40 ft apart by two different sections
+    of one sheet with the SAME title. 9361 bidder Q30 (4 and 5/S3002-1 on S1000-B). The wall must be drawn unbroken from cut to cut with no other
+    wall ending against it (`drawn_solid`, read off the picture): `section_cuts.read_runs` breaks a wall into other pieces when one symbol's fill
+    renders differently, so its pieces only say where a wall lies. Medium. F02, CE-04-08, CE-04-09, CE-05-06; `every=`.
+  * `opening_wider_than_lintels` (`workers/src/wide_openings.py`, PDF) — curtain wall / storefront types wider than the largest range in a
+    structural lintel schedule, brick on the exterior elevations, and no structural sheet mentioning glazing. Navy tower bidder Q53 (43'-8 1/2"
+    against 12'-0"). LOW. O01, CE-07-05; `every=`.
+  * `roof_plan_missing` (`workers/src/roof_plans.py`, text, `SET_CODE_CHECKS`) — roof deck (RD-1) in the deck schedule and marked on a plan, a sheet
+    index in the set, and no line anywhere saying ROOF PLAN. 9361 bidder Q8. Medium. CE-08-08, CE-08-14. These four raise one finding each over
+    the eight bid sets, all on the bidders' own questions, so their precision on other sets is unmeasured.
   * `topping_conflict` (`workers/src/toppings.py`, text + PDF) — a concrete topping the architect refers to structural, with another
     thickness than every one structure prints, or called gypsum where structure has only concrete. 9361 A0000-1 dimensions its split slab
     topping 4", the framing plans say 3 1/2"; 9782 Ops A308 says 3" GYPCRETE, S002 3" bonded concrete. Without "SEE / REFER TO STRUCTURAL"

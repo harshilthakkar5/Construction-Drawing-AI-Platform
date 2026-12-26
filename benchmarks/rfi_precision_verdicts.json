@@ -1215,6 +1215,34 @@
    "subject": "Size of prefabricated floor hatch opening at S-110 key note N6",
    "verdict": "false",
    "why": "A-102 note PN26 calls it a 3'-0\" x 3'-0\" floor access hatch to the base node vault, and A-545 and S-311 draw it 3'-0\"; the review never read them"
+  },
+  {
+   "set": "9361-garage",
+   "check": "roof_plan_missing",
+   "subject": "No roof plan for the roof deck RD-1 (elevator roof) on S1007-1",
+   "verdict": "real",
+   "why": "bidder question 01.08; the architectural roof plan was added by addendum"
+  },
+  {
+   "set": "9361-garage",
+   "check": "section_extent_unclear",
+   "subject": "Extent of sections 5/S3002-1 and 4/S3002-1 along one wall on S1000-B is not shown",
+   "verdict": "real",
+   "why": "bidder question 02.30; the answer added extent arrows"
+  },
+  {
+   "set": "navy-tower",
+   "check": "parapet_not_structural",
+   "subject": "CMU parapets on A-522 are not on the structural drawings",
+   "verdict": "real",
+   "why": "bidder questions 30 and 31; the answer is metal framing, with A-522 and A-106 to be revised"
+  },
+  {
+   "set": "navy-tower",
+   "check": "opening_wider_than_lintels",
+   "subject": "Brick support over glazed openings wider than the lintel schedule (CW1, CW6, CW2, CW7)",
+   "verdict": "real",
+   "why": "bidder question 53; the answer adds lintels by amendment"
   }
  ]
 }

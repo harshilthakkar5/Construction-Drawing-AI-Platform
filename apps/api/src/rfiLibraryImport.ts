@@ -67,8 +67,8 @@ export const LINKS: Record<string, Link> = {
   "CE-04-07": { catalogue: ["B01", "B02", "B03"] },
   // On the element, not a question: these are about the wall itself, and its default ticks are the
   // universal questions only. Warner Park bidder Q26, Q27, Q35, Q36, Q38.
-  "CE-04-08": { codeChecks: ["existing_wall_new_footing", "wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
-  "CE-04-09": { catalogue: ["C02"], codeChecks: ["wall_without_section", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-04-08": { codeChecks: ["existing_wall_new_footing", "wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict", "section_extent_unclear"] },
+  "CE-04-09": { catalogue: ["C02"], codeChecks: ["wall_without_section", "footing_size_conflict", "wall_layout_conflict", "wall_thickness_conflict", "section_extent_unclear"] },
   "CE-04-10": { catalogue: ["C01"] },
   "CE-04-12": { codeChecks: ["unscheduled_mark", "footing_size_conflict", "wall_thickness_conflict"] },
   "CE-06-02": { catalogue: ["FL03"], codeChecks: ["slab_recess_not_structural"] },
@@ -111,7 +111,11 @@ export const LINKS: Record<string, Link> = {
   "CE-07-01-Q02": { codeChecks: ["column_mismatch"] },
   "CE-07-01-Q03": { catalogue: ["C03"], codeChecks: ["column_mismatch"] },
   "CE-07-03": { catalogue: ["C02"], codeChecks: ["wall_layout_conflict", "wall_thickness_conflict"] },
-  "CE-07-05": { catalogue: ["O01"] },
+  "CE-07-05": { catalogue: ["O01"], codeChecks: ["opening_wider_than_lintels"] },
+  // parapets.py: navy-tower bidder Q30, Q31.
+  "CE-07-08": { codeChecks: ["parapet_not_structural"] },
+  // roof_plans.py: 9361 garage bidder Q8.
+  "CE-08-08": { codeChecks: ["roof_plan_missing"] },
   "CE-08-01": { catalogue: ["FL02"] },
   "CE-08-03-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-08-03-Q02": { catalogue: ["B02"] },
@@ -121,7 +125,7 @@ export const LINKS: Record<string, Link> = {
   "CE-08-10": { catalogue: ["O01"] },
   "CE-08-11": { catalogue: ["FL03"] },
   "CE-08-13": { catalogue: ["FL04"] },
-  "CE-08-14": { catalogue: ["FL04"] },
+  "CE-08-14": { catalogue: ["FL04"], codeChecks: ["roof_plan_missing"] },
   "CE-12-05": { catalogue: ["O01"] },
   // The client's red rows, enabled 21 Oct: linked where one of the 17 asks about the element.
   // Not linked (none of the 17 covers them): CE-01-04 mix, 01-05 rebar general, 01-07 typical
@@ -195,7 +199,7 @@ export const LINKS: Record<string, Link> = {
   "CE-01-04": { codeChecks: ["element_value_conflict"] },
   "CE-01-07-Q01": { codeChecks: ["missing_detail"] },
   // A below-grade room's walls are basement walls.
-  "CE-05-06": { codeChecks: ["wall_without_section", "wall_layout_conflict", "wall_thickness_conflict"] },
+  "CE-05-06": { codeChecks: ["wall_without_section", "wall_layout_conflict", "wall_thickness_conflict", "section_extent_unclear"] },
   // two_values.py: one element's strength, pad thickness or insulation given two values.
   "CE-01-04-Q01": { codeChecks: ["element_value_conflict"] },
   "CE-02-03-Q02": { catalogue: ["FL02"], codeChecks: ["element_value_conflict"] },

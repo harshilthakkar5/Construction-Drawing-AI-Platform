@@ -105,7 +105,12 @@ What they showed, all fixed with general rules (since then they are no longer un
 - S-110 draws masonry wall W3 seven times and its schedule lists only W1 and W2 (hidden by the architect's window marks W3).
 - Bidder question 23: S-120 prints a footing top of 100'-0", the same as its slab (`footing_tops.py`).
 
-Still missed: navy-tower q25 (stair details not referenced), q30 and q31 (CMU drawn on A sheets, not on S), q53 (no brick lintel).
+26 Dec 2026: q30, q31 and q53 are now found, and 9361 a1-q8 and a2-q30 (`parapets.py`, `wide_openings.py`, `roof_plans.py`,
+`section_extents.py`): 30 of 32 findable bidder questions. Two are left to the AI review, no general rule was found: 9358-a2-q6
+(steel posts, answered by a keynote on A1.2A; 32 similar notes are nearly all right) and 9361-a2-q33 (a later phase's wall on slab
+that no sheet draws). Every hit was built from these same questions, so the score says nothing about a new set.
+
+Missed before those checks: navy-tower q25 (stair details not referenced), q30 and q31 (CMU drawn on A sheets, not on S), q53 (no brick lintel).
 
 Paid test on those four (25 Dec, Sonnet 5.6 batch, 3 By element reviews, $0.62): 0 of 4 found, 6 findings, 1 real (A-424 riser
 counts against the 7" typical on A-541). Discovery DID write q25 ("No callout on A-424 to the A-541 pan stair details") and the

@@ -1273,6 +1273,9 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import trench_drains
         import existing_walls
         import floor_finishes
+        import parapets
+        import section_extents
+        import wide_openings
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1301,6 +1304,9 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("trench_drain_missing", trench_drains, "trench drains only the plumbing plans draw"),
             ("existing_wall_new_footing", existing_walls, "walls labeled existing with a new footing mark"),
             ("floor_finish_conflict", floor_finishes, "concrete floor finishes that differ between plan and schedule"),
+            ("parapet_not_structural", parapets, "CMU parapets missing from the structural drawings"),
+            ("section_extent_unclear", section_extents, "walls cut by two sections with no extent shown"),
+            ("opening_wider_than_lintels", wide_openings, "brick over glazing wider than any scheduled lintel"),
         ):
             if check_type not in ran:
                 continue

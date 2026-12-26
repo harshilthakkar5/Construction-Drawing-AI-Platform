@@ -1404,6 +1404,14 @@ export const RFI_CHECK_LABELS = {
   existing_wall_new_footing: "Wall labeled existing with a new footing mark",
   // workers/src/floor_finishes.py
   floor_finish_conflict: "Concrete floor finish differs between plan and schedule",
+  // workers/src/parapets.py
+  parapet_not_structural: "CMU parapet missing from the structural drawings",
+  // workers/src/section_extents.py
+  section_extent_unclear: "Two sections cut one wall, with no extent shown",
+  // workers/src/wide_openings.py
+  opening_wider_than_lintels: "Brick over glazing wider than any scheduled lintel",
+  // workers/src/roof_plans.py
+  roof_plan_missing: "Roof deck called out with no roof plan",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3205,7 +3213,7 @@ export function libraryCatalogueIds(
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
   F01: ["schedule_plan_loop", "footing_without_piles"],
-  F02: ["schedule_plan_loop", "footing_size_conflict", "footing_top_at_slab", "wall_without_section", "wall_material_conflict", "footing_removal_narrow"],
+  F02: ["schedule_plan_loop", "footing_size_conflict", "footing_top_at_slab", "wall_without_section", "wall_material_conflict", "footing_removal_narrow", "section_extent_unclear"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
     "pier_off_grid", "pier_above_grade_beam", "footing_without_piles"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
@@ -3215,7 +3223,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   C03: ["column_mismatch", "pier_off_grid"],
   FL03: ["slab_recess_not_structural"],
   FL04: ["trench_drain_missing"],
-  O01: ["slab_opening_conflict"],
+  O01: ["slab_opening_conflict", "opening_wider_than_lintels"],
 };
 
 /** The whole-project text checks — run when `projectChecks` is ticked. */
@@ -3259,6 +3267,10 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "trench_drain_missing",
   "existing_wall_new_footing",
   "floor_finish_conflict",
+  "parapet_not_structural",
+  "section_extent_unclear",
+  "opening_wider_than_lintels",
+  "roof_plan_missing",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

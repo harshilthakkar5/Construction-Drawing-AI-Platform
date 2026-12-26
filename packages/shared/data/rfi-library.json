@@ -565,7 +565,8 @@
     "wall_material_conflict",
     "footing_size_conflict",
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "section_extent_unclear"
    ]
   },
   {
@@ -590,7 +591,8 @@
     "wall_without_section",
     "footing_size_conflict",
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "section_extent_unclear"
    ]
   },
   {
@@ -765,7 +767,8 @@
    "codeChecks": [
     "wall_without_section",
     "wall_layout_conflict",
-    "wall_thickness_conflict"
+    "wall_thickness_conflict",
+    "section_extent_unclear"
    ]
   },
   {
@@ -1020,6 +1023,9 @@
    "active": true,
    "catalogue": [
     "O01"
+   ],
+   "codeChecks": [
+    "opening_wider_than_lintels"
    ]
   },
   {
@@ -1080,7 +1086,10 @@
    "attributes": "Height, thickness, rebar, coping, scuppers",
    "triggers": "Parapet height Arch ≠ Struct; scupper openings not shown",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "parapet_not_structural"
+   ]
   },
   {
    "id": "CE-07-09",
@@ -1267,7 +1276,10 @@
    "attributes": "Total thickness, deck type, WWF/rebar, studs, pour stops, ponding",
    "triggers": "Total slab thickness vs fire rating; pour stop/edge form detail missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "roof_plan_missing"
+   ]
   },
   {
    "id": "CE-08-09",
@@ -1368,6 +1380,9 @@
    "active": true,
    "catalogue": [
     "FL04"
+   ],
+   "codeChecks": [
+    "roof_plan_missing"
    ]
   },
   {

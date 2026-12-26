@@ -271,6 +271,10 @@ RFI_CHECK_LABELS = {
     "trench_drain_missing": "Trench drain on the plumbing plan only",
     "existing_wall_new_footing": "Wall labeled existing with a new footing mark",
     "floor_finish_conflict": "Concrete floor finish differs between plan and schedule",
+    "parapet_not_structural": "CMU parapet missing from the structural drawings",
+    "section_extent_unclear": "Two sections cut one wall, with no extent shown",
+    "opening_wider_than_lintels": "Brick over glazing wider than any scheduled lintel",
+    "roof_plan_missing": "Roof deck called out with no roof plan",
     "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
@@ -905,6 +909,7 @@ RFI_QUESTION_CODE_CHECKS = {
         "wall_without_section",
         "wall_material_conflict",
         "footing_removal_narrow",
+        "section_extent_unclear",
     ],
     "F04": [
         "unmarked_element",
@@ -946,6 +951,7 @@ RFI_QUESTION_CODE_CHECKS = {
     ],
     "O01": [
         "slab_opening_conflict",
+        "opening_wider_than_lintels",
     ],
 }
 RFI_QUESTION_DISCIPLINES = {
@@ -1046,6 +1052,10 @@ RFI_PROJECT_CHECK_TYPES = [
     "trench_drain_missing",
     "existing_wall_new_footing",
     "floor_finish_conflict",
+    "parapet_not_structural",
+    "section_extent_unclear",
+    "opening_wider_than_lintels",
+    "roof_plan_missing",
     "pier_off_grid",
     "pier_above_grade_beam",
     "pilaster_width",

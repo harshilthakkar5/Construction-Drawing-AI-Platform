@@ -131,6 +131,14 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "existing_wall_new_footing",
                # floor_finishes.py: a concrete floor finish that differs between the finish plan and the room finish schedule
                "floor_finish_conflict",
+               # parapets.py: CMU parapets the architect details on metal deck, on no structural drawing
+               "parapet_not_structural",
+               # section_extents.py: two sections of one name cut far apart through one wall
+               "section_extent_unclear",
+               # wide_openings.py: brick over glazing wider than any scheduled lintel
+               "opening_wider_than_lintels",
+               # roof_plans.py: roof deck called out in a set with no roof plan
+               "roof_plan_missing",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -147,7 +155,8 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "slab_recess_not_structural",
                    "schedule_blank_cell",
                    "topping_conflict",
-                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict")
+                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
+                   "parapet_not_structural", "section_extent_unclear", "opening_wider_than_lintels")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()
@@ -2012,6 +2021,12 @@ def run_all(
         import datums
 
         found, said = datums.datum_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("roof_plan_missing"):
+        import roof_plans
+
+        found, said = roof_plans.missing_roof_plans(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("pit_depth_conflict"):

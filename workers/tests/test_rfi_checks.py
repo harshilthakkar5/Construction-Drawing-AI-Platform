@@ -691,6 +691,11 @@ def test_run_all_runs_every_check():
     chunks.append(chunk("lv2", "p11", "SECOND FLOOR\n114'-8\""))
     # A footing top as high as the slab: footing_top_at_slab.
     chunks.append(chunk("ft1", "p9", "TOP OF SLAB = 100'-0\"\nTOF 98'-8\"\nTOF 97'-4\"\nTOF 100'-0\""))
+    # Roof deck RD-1 scheduled on one structural sheet, marked on another, in a set with no roof plan.
+    pages.append(dataclasses_replace(page("p12", "S-401"), discipline="structural"))
+    chunks.append(chunk("rd1", "p12", "TYPICAL WALL SECTION SHOWN HERE. " * 20))
+    chunks.append(chunk("rd2", "p12", "METAL DECK SCHEDULE\nRD-1/ELEVATOR ROOF"))
+    chunks.append(chunk("rd3", "p9", "RD-1"))
     # A concrete bollard no sheet details (both disciplines' sheets read), and the floor tied to 862.00' two ways.
     filler = "TYPICAL WALL SECTION SHOWN HERE. " * 20
     chunks.append(chunk("nd1", "p9", filler + "101'-0\" = 862.00'"))

@@ -901,13 +901,13 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
                     "level_elevation_conflict", "footing_top_at_slab",
-                    "concrete_item_no_detail", "datum_conflict")
+                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
 # the one to four sheets a review picked. So with an item NO sheet details, and
-# the note tying the project's zero to civil's.
-SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_conflict")
+# the note tying the project's zero to civil's, and a roof with no plan.
+SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_conflict", "roof_plan_missing")
 # Checks about a reviewed SHEET rather than any one question, so every "By element" review runs them
 # (SHEET_CREDIT stands where a question id would: no question's outcome claims them). Concrete work only:
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
@@ -925,7 +925,8 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "slab_recess_not_structural",
                    "schedule_blank_cell",
                    "topping_conflict",
-                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict")
+                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
+                   "parapet_not_structural", "section_extent_unclear", "opening_wider_than_lintels")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -953,6 +954,10 @@ CODE_CHECK_WORDS = {
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
+    "parapet_not_structural": "a CMU parapet the architect details on metal deck that no structural drawing mentions",
+    "section_extent_unclear": "one foundation wall cut far apart by two different sections of the same name, with no extent shown",
+    "opening_wider_than_lintels": "brick over a glazed opening wider than any lintel structure schedules",
+    "roof_plan_missing": "roof deck called out in a set with no roof plan",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
     "trench_drain_missing": "a trench drain on the plumbing plan that neither the structural nor the architectural plan draws",
     "existing_wall_new_footing": "a wall labelled existing that carries a new wall footing's mark",
@@ -1173,6 +1178,9 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import trench_drains
     import existing_walls
     import floor_finishes
+    import parapets
+    import section_extents
+    import wide_openings
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
@@ -1190,14 +1198,17 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("schedule_blank_cell", schedule_blanks), ("topping_conflict", toppings),
                                ("trench_drain_missing", trench_drains),
                                ("existing_wall_new_footing", existing_walls),
-                               ("floor_finish_conflict", floor_finishes)):
+                               ("floor_finish_conflict", floor_finishes), ("parapet_not_structural", parapets),
+                               ("section_extent_unclear", section_extents),
+                               ("opening_wider_than_lintels", wide_openings)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
                                                            wall_materials, slab_openings, wall_layout, section_thickness, footing_removal, slab_recess,
-                                                           toppings, trench_drains, existing_walls, floor_finishes) else {}
+                                                           toppings, trench_drains, existing_walls, floor_finishes, parapets, section_extents,
+                                                           wide_openings) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
                 findings += filter(concrete, found)
