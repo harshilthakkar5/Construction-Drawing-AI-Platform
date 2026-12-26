@@ -202,6 +202,8 @@ Changed afterwards; the text checks' findings on the 13 earlier sets are identic
 
 After them 9086 gives 4 findings, all real. Not an unseen result any more.
 
-Not read there: the 42 electrical sheets are pictures and the civil notes are drawn as lines (OCR was off); the grid bubbles on the S sheets are diamonds, which the grid reader does not know, so no grid check compared them. One survey sheet held table detection for 169 s before its 5 s budget could stop it.
+Not read there: the 42 electrical sheets are pictures and the civil notes are drawn as lines (OCR was off); the grid bubbles on the S sheets are diamonds, which the grid reader did not know then. One survey sheet held table detection for 169 s before its 5 s budget could stop it.
+
+**Diamond grids, read since (same day).** `grid._diamond_bubbles` reads S100, S101, S102 and S801 (four 45-degree strokes round one label), and `STYLED_LABEL` takes a star (`1*`, `B.5*`: one building's lines, never the other's `1`), which also gives 9086's architectural and MEP plans of the starred building a grid. Diamonds are also wall, window and note tags on about 30 other sheets of the 15 sets, so a row counts only when its names run in order and most of its diamonds have a line running 3 widths or more across the row (grids run 7 to 45, a wall tag's leader 0.8 to 1.6): no other sheet of the 15 sets gains a grid. It gave 9086 one new finding, real: line 13 to 11 is 84'-0" on A101 / A111 and 83'-8" on S101 / S102 (S101 prints 58'-8" to line 11.5). `grid_spacing` now files such a pair of pairs as ONE finding.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9086` (and 8587). Title-block boxes: 9086 `.86,.89,.125,.1`; 8587 `.9,.885,.085,.072`.

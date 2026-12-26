@@ -786,3 +786,58 @@ def test_a_sheet_drawn_at_another_size_than_its_title_block_says_is_not_renamed(
     assert not rfi_grid.another_size(plan, shifted(plan, 90))
     assert not rfi_grid.another_size(STRUCT_ROWS, shifted(ARCH_ROWS, -30))
     assert not rfi_grid.another_size(plan, {k: roof[k] for k in ("6", "7", "8")})
+
+
+# --- diamond bubbles ---
+
+
+def _diamond_sheet(rotate=0, closed=False, lines=True, second="", same=""):
+    """9086 S100: starred names in diamonds of four separate strokes. `closed` draws
+    each as one path, `lines=False` leaves the grid lines out (a row of keynotes),
+    `second` prints another word under the label (a detail tag)."""
+    doc = fitz.open()
+    pg = doc.new_page(width=1728, height=1296)
+
+    def diamond(x, y, label, line_to):
+        h = 22.2
+        corners = [fitz.Point(x, y - h), fitz.Point(x + h, y), fitz.Point(x, y + h), fitz.Point(x - h, y)]
+        if closed:
+            pg.draw_polyline([*corners, corners[0]], closePath=True)
+        else:
+            for a, b in zip(corners, corners[1:] + corners[:1]):
+                pg.draw_line(a, b)
+        label = same or label
+        pg.insert_text((x - len(label) * 3, y + 3), label, fontsize=11)
+        if second:
+            pg.insert_text((x - 6, y + 13), second, fontsize=6)
+        if lines:
+            start, end = map(fitz.Point, line_to)
+            pg.draw_line(start, start + (end - start).unit * 50 if lines == "leader" else end)
+
+    for label, x in {"1*": 300, "1.5*": 420, "2*": 560, "12": 900}.items():
+        diamond(x, 100, label, ((x, 122.2), (x, 1100)))
+    for label, y in {"A*": 250, "B*": 400, "C.5*": 620}.items():
+        diamond(120, y, label, ((142.2, y), (1000, y)))
+    pg.set_rotation(rotate)
+    return doc
+
+
+@pytest.mark.parametrize("closed", [False, True])
+def test_a_grid_named_in_diamonds_is_read(closed):
+    (system,) = grid.styled_systems(_diamond_sheet(closed=closed)[0])
+    assert system["style"] == "black diamond 44pt"
+    assert system["along_x"] == pytest.approx({"1*": 300, "1.5*": 420, "2*": 560, "12": 900}, abs=0.5)
+    assert system["along_y"] == pytest.approx({"A*": 250, "B*": 400, "C.5*": 620}, abs=0.5)
+
+
+def test_a_rotated_diamond_grid_is_read_in_display_space():
+    (system,) = grid.styled_systems(_diamond_sheet(rotate=90)[0])
+    assert set(system["along_x"]) == {"A*", "B*", "C.5*"}
+    assert set(system["along_y"]) == {"1*", "1.5*", "2*", "12"}
+
+
+def test_a_row_of_diamond_tags_is_not_a_grid():
+    assert grid.styled_systems(_diamond_sheet(lines=False)[0]) == []
+    assert grid.styled_systems(_diamond_sheet(lines="leader")[0]) == []  # wall tags
+    assert grid.styled_systems(_diamond_sheet(second="A5")[0]) == []
+    assert grid.styled_systems(_diamond_sheet(same="2")[0]) == []  # one note tag, repeated

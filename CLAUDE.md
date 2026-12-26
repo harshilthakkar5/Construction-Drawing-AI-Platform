@@ -3088,6 +3088,12 @@ false one is a question someone has to answer:
     sheet of several views keeps an axis whose every line is bubbled more than once at one position
     (`GridSystem.usable_axes`: A101's first-floor and mezzanine plans share the numbered lines). Five local sets: only
     the new A101/S200 finding (bidder Q51's likely cause); Parks' mechanical sheets join the plumbing dispute.
+    DIAMOND bubbles (`grid._diamond_bubbles`, `GRID_CACHE_VERSION` / `STYLED_VERSION` 11, `FACTS_VERSION` 9): Madison
+    9086's S sheets draw each as four 45-degree strokes. Wall and note tags are diamonds too, so a row counts only when
+    its names run in order and most have a line running ≥ 3 widths ACROSS it (`_line_runs`; grids 7-45, tag leaders
+    0.8-1.6). `1*` / `B.5*` are names (a second building's grid), never `1`. Over 15 sets only 9086 gains grids; its one
+    new finding is real (line 13 sits 4" apart on A101 and S101), and `grid_spacing` files the same distances on a
+    second pair of the same two disciplines as ONE finding.
 
 **The whole UT Law set (351 sheets, Oct 2025 issue) against the client's 17 RFIs.** Seven of the
 17 cite sheets this issue does not contain (A3.27–A3.35, issued later) and RFI 010 quotes a later

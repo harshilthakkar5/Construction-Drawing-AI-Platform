@@ -1572,6 +1572,13 @@
    "subject": "Element with no type mark on S101",
    "verdict": "false",
    "why": "learned from the sheet numbers in section symbols"
+  },
+  {
+   "set": "9086",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 13-11 differs between A101 and S101",
+   "verdict": "real",
+   "why": "S101 prints 58'-8\" from 13 to 11.5 and draws it; A101 (and A111 against S102) draws 59'-0\", so line 13, which carries the new HSS10 columns and F1 footings, sits 4\" apart on the two sets"
   }
  ]
 }

@@ -169,10 +169,12 @@ def _evidence(page_row: Page, page: fitz.Page | None, rect: fitz.Rect | None, qu
 
 def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[list[Finding], list[str]]:
     """One finding per pair and axis whose shared grid lines are drawn a
-    different distance apart. Only pairs lined up by their GRIDS take part — a
+    different distance apart; a second pair of the same two disciplines showing
+    the same distances (the floor's plans, then the roof's) joins it. Only pairs lined up by their GRIDS take part — a
     pair lined up by its walls has no grid to measure."""
     findings: list[Finding] = []
     notes: list[str] = []
+    same: dict[tuple, Finding] = {}
     compared = 0
     for pair in pairs:
         if pair.transform is None or pair.wall_shift is not None:
@@ -207,6 +209,16 @@ def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[lis
                                           f"{pair.a.label}: grid {d['from']}-{d['to']} drawn {_feet(d['a'] / t.scale, ptft_a)} apart"))
                 evidence.append(_evidence(row_b, page_b, box_b,
                                           f"{pair.b.label}: grid {d['from']}-{d['to']} drawn {_feet(d['b'], ptft)} apart"))
+            key = (axis, frozenset(
+                (side, frozenset((d["from"], d["to"])), _feet(drawn, ft))
+                for d in diffs
+                for side, drawn, ft in ((pair.a.discipline, d["a"] / t.scale, ptft_a), (pair.b.discipline, d["b"], ptft))
+            ))
+            if pair.a.discipline != pair.b.discipline and (earlier := same.get(key)):
+                earlier.question += f" {pair.a.label} and {pair.b.label} differ the same way."
+                earlier.evidence = (earlier.evidence + evidence)[:6]
+                earlier.facts["sheets"] += [s for s in (pair.a.label, pair.b.label) if s not in earlier.facts["sheets"]]
+                continue
             names = ", ".join(f"{d['from']}-{d['to']}" for d in diffs)
             findings.append(Finding(
                 check_type=GRID_SPACING,
@@ -225,6 +237,7 @@ def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[lis
                 facts={"sheets": [pair.a.label, pair.b.label], "axis": axis,
                        "bays": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in d.items()} for d in diffs]},
             ))
+            same[key] = findings[-1]
     if compared:
         notes.append(f"Grid spacing: compared the grid lines of {compared} sheet pair(s) at their printed scale.")
     return findings, notes

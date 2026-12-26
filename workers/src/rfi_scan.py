@@ -78,7 +78,7 @@ GRID_CHECK = os.environ.get("RFI_GRID_CHECK", "true").lower() != "false"
 # scales (an enlarged detail and an overall plan) are never compared.
 # 5: a bubble on a kinked leader is placed on the line its leader runs to,
 # not where it is printed (grid.leader_target).
-GRID_CACHE_VERSION = 10  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR; 9: square-jog leaders; 10: building lines (BL-1) in rounded boxes
+GRID_CACHE_VERSION = 11  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR; 9: square-jog leaders; 10: building lines (BL-1) in rounded boxes; 11: diamond bubbles, starred labels (1*)
 _redis = None
 
 # The values the WORKER writes into Postgres enums. Mirrored from

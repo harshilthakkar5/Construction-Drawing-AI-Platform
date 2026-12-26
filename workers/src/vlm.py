@@ -190,7 +190,7 @@ _GRID_ROWS = re.compile(r"^[^\S\n]*row lines[^:\n]*:(.+)$", re.I | re.M)
 # scores. A label is short and has no spaces; anything else on those lines is
 # prose ("could not be read") and is not a grid line.
 _COORDINATE = re.compile(r"\bAt\s+([^\s/]{1,6})/([^\s:,]{1,6})\s*:", re.I)
-_GRID_LABEL = re.compile(r"^[A-Za-z0-9.]{1,5}$")
+_GRID_LABEL = re.compile(r"^[A-Za-z0-9.]{1,5}\*?$")
 
 # Below this fraction of its own grid, say so. Not every intersection carries a
 # column — a sparse grid is a real thing and the message says so — but a
@@ -761,7 +761,8 @@ def parse_crop_batch(
         index = int(found.group(1))
         if not 1 <= index <= len(labels):
             continue
-        if f"{found.group(2)}/{found.group(3)}" != labels[index - 1]:
+        # Markup is stripped above, so a line named "1*" is compared without its star too.
+        if f"{found.group(2)}/{found.group(3)}" != _CROP_MARKUP.sub("", labels[index - 1]):
             continue
         if index in seen:
             duplicated.add(index)
