@@ -700,6 +700,9 @@ def test_run_all_runs_every_check():
     filler = "TYPICAL WALL SECTION SHOWN HERE. " * 20
     chunks.append(chunk("nd1", "p9", filler + "101'-0\" = 862.00'"))
     chunks.append(chunk("nd2", "p10", filler + "CONCRETE FILLED BOLLARD\n100'-0\" = CIVIL 862.00'"))
+    # A base plate sized by a column schedule, every structural sheet of the index uploaded and none holding one.
+    pages += [page("p13", "S-502"), page("p14", "S-503")]
+    chunks.append(chunk("cs", "p12", "BASE PLATE\n(SEE COLUMN SCHEDULE)"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),
@@ -1386,3 +1389,33 @@ def test_a_mark_on_its_own_schedules_sheet_needs_three_tags_and_no_row():
     pages.append(page("p4", "S-435", discipline="structural"))
     chunks.append(chunk("c5", "p4", "GROUT\nW6 STAIR COLUMN", ("W6",)))
     assert rfi_checks.unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_samples_on_sheets_never_seen_before_are_not_open_items():
+    """The false findings of the first scan of two unseen sets (8981, River Bend)."""
+    pages = [page("p1", "S-001"), page("p2", "G-020")]
+
+    def found(text, pid="p1"):
+        return open_item_notes(pages, [chunk("c", pid, text)])[0]
+
+    assert not found("T.O.\n= TOP OF ________\nTBD\n= TO BE DETERMINED\nTOC\n= TOP OF COLUMN")
+    assert not found("B/ FTG ELEV. NOTED THUS\n[±XX'-XX\"] ON PLAN")
+    assert not found("5.\n[ x'-xx\" ]\nINDICATES BOTTOM OF FOOTING ELEVATION")
+    assert not found('SUBSCRIPT (XX")\nPARTITION HEIGHT IN')
+    assert not found('CLASS LEGEND\nEXIT\nXX"\nXX"\n6', "p2")
+    # still open: a real blank dimension, and a bare one on a sheet with no legend
+    assert found("MAXIMUM OF X'-XX\" OC")
+    assert found('SLAB EDGE\nXX"\nTYP')
+
+
+def test_a_formula_a_tag_row_and_a_sheet_family_are_not_missing_sheets():
+    pages = [page("p1", "A-101"), page("p2", "P-100"), page("p3", "S-531"), page("p4", "I-101A")]
+    index = chunk("i", "p1", "SHEET INDEX\n" + "\n".join(f"{s} TITLE" for s in ("A-101", "P-100", "S-531", "I-101A", "A-102", "A-103")))
+
+    def missing(text):
+        return [f.facts["missingSheet"] for f in dangling_references(pages, [chunk("c", "p2", text), index])[0]]
+
+    assert missing("I(frontage)=\n[F/P-0.25]W/30") == []
+    assert missing("5\nFS-110\n110\" FLAT SCREEN DISPLAY") == []
+    assert missing("REFERENCE SHEET I-100'S FOR FURNITURE LAYOUTS") == []
+    assert missing("SEE DETAIL 4/S521.00, DETAIL 5/S-521") == ["S-521"]

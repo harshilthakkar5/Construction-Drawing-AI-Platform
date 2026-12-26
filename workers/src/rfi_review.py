@@ -901,7 +901,7 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
                     "level_elevation_conflict", "footing_top_at_slab",
-                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing")
+                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing", "schedule_missing")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
@@ -913,7 +913,7 @@ SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_confl
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
 # landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
 SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell",
-                     "missing_detail")
+                     "missing_detail", "schedule_missing")
 SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
@@ -958,6 +958,7 @@ CODE_CHECK_WORDS = {
     "section_extent_unclear": "one foundation wall cut far apart by two different sections of the same name, with no extent shown",
     "opening_wider_than_lintels": "brick over a glazed opening wider than any lintel structure schedules",
     "roof_plan_missing": "roof deck called out in a set with no roof plan",
+    "schedule_missing": "a structural detail leaving a size to a schedule (column, footing, pier …) the set does not have",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
     "trench_drain_missing": "a trench drain on the plumbing plan that neither the structural nor the architectural plan draws",
     "existing_wall_new_footing": "a wall labelled existing that carries a new wall footing's mark",

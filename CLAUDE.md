@@ -2737,6 +2737,9 @@ false one is a question someone has to answer:
     BE CONFIRMED" is a colour (8027 E300). Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
     quote after it (A-764 quoted a Braille line). A table is named by a line saying SCHEDULE/LEGEND/TABLE
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
+  First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
+    checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Quote 62% for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2950,6 +2953,10 @@ false one is a question someone has to answer:
     schedule with its marks along the top (`across`, gated on a "… MARK" label: 9361 S3002-1), and `_MARK_COLUMN` accepts up to three words
     before MARK. All silent on the six bid sets. Do not compare T/W minus T/FTG with a "max retained height": RW-1 has 7'-0" of wall and
     about 3'-0" of fill.
+  * `schedule_missing` (`workers/src/missing_schedules.py`, text, `SHEET_CODE_CHECKS`) — a structural detail leaves a column, footing, pier, pile, beam,
+    wall or lintel size to a schedule no sheet has: Madison 8981 S-541 "(SEE COLUMN SCHEDULE)" eleven times, S-501 "FOOTING REINFORCING (SEE SCHEDULE)"
+    (added by Addendum 2). A mark legend's sample is skipped; silent without a sheet index, or when a structural sheet it lists is not uploaded or not read.
+    Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
   * `parapet_not_structural` (`workers/src/parapets.py`, PDF) — an architectural detail titled a parapet draws CMU standing on metal deck and
     no structural sheet mentions a parapet beyond typical notes and load tables. Navy tower bidder Q30/Q31 (A-522 A1, C2, C4). One finding per
     detail sheet, citing the framing plans of the floors the details are called out on. Medium. CE-07-08; `every=`.

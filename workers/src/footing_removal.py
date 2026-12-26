@@ -117,17 +117,27 @@ def named(a: dict[str, float], b: dict[str, float]) -> float | None:
     return sum(best) / len(best) if len(best) >= 3 and 2 * len(best) >= len(moves) else None
 
 
-def _move(demo, arch_pages, struct, ppf):
+def _move(demo_grid, arch_pages, struct, ppf, once):
     """What moves the demolition plan onto the foundation plan, or None."""
+    import page_memo
     import slab_openings
     import wall_layout
 
-    here = slab_openings._grid(demo)
+    def key_of(page):
+        return page_memo.key_of(page) or (id(page.parent), page.parent.name, page.number)
+
+    def walls(page):
+        def read():
+            sheet = wall_layout._read(page)
+            return sheet and sheet["ppf"] == ppf and wall_layout.walls_of(sheet["lines"], ppf)
+        return once(("walls", ppf, key_of(page)), read)
+
+    here = key_of(struct)
     for arch in arch_pages:
-        first = [named(a, b) for a, b in zip(here, slab_openings._grid(arch))]
-        sheet = None not in first and wall_layout._read(arch)
-        second = sheet and sheet["ppf"] == ppf and wall_layout.shift(
-            wall_layout.walls_of(sheet["lines"], ppf), wall_layout.walls_of(wall_layout._read(struct)["lines"], ppf), ppf)
+        key = key_of(arch)
+        first = [named(a, b) for a, b in zip(demo_grid, once(("grid", key), lambda: slab_openings._grid(arch)))]
+        second = None not in first and once(("shift", here, key), lambda: walls(arch) and wall_layout.shift(
+            walls(arch), walls(struct), ppf))
         if second:
             return first[0] + second[0], first[1] + second[1]
     return None
@@ -151,6 +161,24 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
     out, notes = [], []
     if not demos:
         return out, notes
+    # Every foundation plan is held against every demolition plan, so what one
+    # sheet says is read once: 8981 has 10 of one and 20 of the other, and one
+    # demolition sheet of 183,000 lines takes 15 s.
+    cache: dict = {}
+
+    def once(key, compute):
+        if key not in cache:
+            cache[key] = compute()
+        return cache[key]
+
+    def strips_of(d, ppf):
+        """(page, its grid, the strips it removes); no strips at another scale."""
+        demo = open_page(d.document_id, d.page_number)
+        if demo is None or ppf not in (plan_match.page_scales(demo) or []):
+            return None, None, []
+        segs, lines = _segs(demo), _grid(demo)
+        return demo, lines, [b for b in bands(dashed(segs, lines), ppf) if hatched(b, segs)]
+
     archs = [r for r in rows if r.discipline == "architectural" and r.sheet_kind == "plan" and r not in demos]
     for s in pages:
         if s.discipline != "structural" or s.sheet_kind not in (None, "plan", "other") or s in demos:
@@ -163,12 +191,8 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             grid = _grid(page)
             footings = bands(dashed([g for g in _segs(page) if not g[4]], grid), ppf) if ppf else []
             for d in demos if footings else []:
-                demo = open_page(d.document_id, d.page_number)
-                if demo is None or ppf not in (plan_match.page_scales(demo) or []):
-                    continue
-                segs = _segs(demo)
-                strips = [b for b in bands(dashed(segs, _grid(demo)), ppf) if hatched(b, segs)]
-                move = strips and _move(demo, (p for r in archs[:MAX_PLANS] for p in [open_page(r.document_id, r.page_number)] if p), page, ppf)
+                demo, lines, strips = once(("strips", d.id, ppf), lambda: strips_of(d, ppf))
+                move = strips and _move(lines, (p for r in archs[:MAX_PLANS] for p in [open_page(r.document_id, r.page_number)] if p), page, ppf, once)
                 if not move:
                     continue
                 dx, dy = move

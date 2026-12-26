@@ -122,3 +122,28 @@ the missing callout was recorded and sent to verification, which rejected it: "c
 still missed, one step later: a callout on ANOTHER sheet does not say which detail applies on the picked one. 0 findings of 3 proposed. Fixed
 (`called_elsewhere`): replaying that run's saved replies now files q25 as a LOW finding; the other two rejections stand. Wall W3 had been hidden twice in the block
 wall review: as rebar (the schedule is named "Masonry Wall Reinforcing Schedule") and as another element's mark. Both fixed.
+
+## Unseen sets, first run (26 Dec 2026)
+
+Three public sets no check had ever read, scanned with the code as it stood (no AI, OCR off), every finding judged against the drawings before any change:
+
+| Set | Sheets | Findings | Real | Real, other trade | False |
+|---|---|---|---|---|---|
+| Madison 8981, Metro Transit Phase 3A (bus garage renovation) | 119 (Vol. 1) | 14 | 7 | 0 | 7 |
+| Madison 9610, Imagination Center (new library) | 168 | 13 | 2 | 9 | 2 |
+| River Bend housing, Litchfield CT (Addendum 1 structural sheets) | 11 | 2 | 0 | 0 | 2 |
+| **All** | 298 | 29 | 9 | 9 | 11 |
+
+**62% real on drawings never seen, against 82% on the eight sets the checks were built on.** Every drawing-reading check stayed silent: no false finding came from one, and none found anything. Bidder questions the drawings could answer: 0 of 2 (8981: the dock wall's top elevations on S-101A; the insulation of slab SLB06 against 15/S-501). Two of the real findings are things the engineer corrected himself in Addendum 3 (S-521 on S-131A; the roof unit loads printed ???LBS).
+
+Changed afterwards, each a general rule that alters no finding of the eight older sets:
+
+- A legend's sample length ("NOTED THUS [XX'-XX"]", "INDICATES ...", "SUBSCRIPT (XX")", bare XX" on a sheet with a legend) and "TBD" over "= TO BE DETERMINED" are not open items.
+- "SHEET I-100'S" names a family of sheets; a row number over a tag ("5" over "FS-110") is no callout unless the set has that letter; a dotted number in a letter the set never dots ("[F/P-0.25]W/30") is no sheet.
+- `SD`, `MD`, `PD`, `ED` (demolition) and `Q`, `QD` (equipment) are sheet prefixes: 27 of 8981's 119 sheets had no number.
+- `footing_removal_narrow` read every demolition sheet again for every foundation plan: over 10 minutes on 8981 and not done, 30 s now, same Parks finding.
+- New check `schedule_missing` (`workers/src/missing_schedules.py`, a sheet check): a structural detail leaves a size to a schedule the set does not have. 8981: 2, both real (S-541 "SEE COLUMN SCHEDULE" eleven times; the strip footing schedule the engineer added by Addendum 2). 0 on the other ten sets.
+
+After them: 19 findings, none false. That number is not an unseen result any more; the next honest one needs another new set.
+
+Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=8981` (and 9610). Title-block boxes: 8981 `.925,.945,.065,.033`; 9610 `.905,.947,.08,.037`; River Bend `.895,.925,.065,.05`. 8981's Vol. 2 (mechanical, electrical, plumbing) was not read.

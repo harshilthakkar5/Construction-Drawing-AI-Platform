@@ -1412,6 +1412,7 @@ export const RFI_CHECK_LABELS = {
   opening_wider_than_lintels: "Brick over glazing wider than any scheduled lintel",
   // workers/src/roof_plans.py
   roof_plan_missing: "Roof deck called out with no roof plan",
+  schedule_missing: "Schedule referred to that the set does not have",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
@@ -3271,6 +3272,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "section_extent_unclear",
   "opening_wider_than_lintels",
   "roof_plan_missing",
+  "schedule_missing",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

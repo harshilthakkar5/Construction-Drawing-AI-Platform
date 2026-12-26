@@ -38,3 +38,13 @@ def test_an_inherited_discipline_survives_a_re_read(monkeypatch):
     writes.clear()
     scrape._classify_pages("proj")  # nothing changed: nothing written, nothing wiped
     assert writes == [] and pages["p2"]["discipline"] == "civil"
+
+
+def test_demolition_and_equipment_sheets_have_numbers():
+    """8981's SD101A and Q-101 read as nothing and took the discipline of the sheet before them."""
+    from classify import confident_sheet_from_region
+
+    assert confident_sheet_from_region("SD101A") == ("SD101A", "structural")
+    assert confident_sheet_from_region("MD101")[1] == "mechanical"
+    assert confident_sheet_from_region("QD101C")[1] == "other"
+    assert confident_sheet_from_region("Q-101") == ("Q-101", "other")

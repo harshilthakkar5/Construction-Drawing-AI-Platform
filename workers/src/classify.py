@@ -58,6 +58,11 @@ PREFIX_TO_DISCIPLINE: dict[str, str] = {
     "AS": "architectural",  # architectural site (9358 AS1.1), or the building's structure: `building_structural`
     "AD": "architectural",  # demolition (9361 AD1000-1)
     "AI": "architectural",  # interiors (9782 AI101)
+    "SD": "structural",  # demolition, as AD (8981 SD101A)
+    "MD": "mechanical",
+    "PD": "plumbing",
+    "ED": "electrical",
+    "QD": "other",
     "G": "general",
     "A": "architectural",
     "S": "structural",
@@ -71,6 +76,7 @@ PREFIX_TO_DISCIPLINE: dict[str, str] = {
     "F": "fire_protection",
     "T": "telecommunications",
     "X": "other",
+    "Q": "other",  # equipment (8981 Q-101); without it the sheet took the discipline before it
 }
 
 DISCIPLINE_NAMES: dict[str, str] = {
@@ -106,13 +112,13 @@ DISCIPLINE_NAMES: dict[str, str] = {
 # those read as "S2.30" and a review of one sheet got the others mixed in. "P101B1" / "P101B2" is
 # one zone drawn on two sheets (9782 Ops plumbing), which had no number at all.
 SHEET_TOKEN = re.compile(
-    r"\b(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:[A-Z]\d(?!\d)|-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
+    r"\b(FP|FA|FS|IT|AV|(?:A[SDI]|[SMPEQ]D)(?=-?\d)|[GASCLIMHPEFTXQ])[-. ]?(\d{1,4})((?:[.-]\d{1,3}){0,2})((?:[A-Z]\d(?!\d)|-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*)\b"
 )
 
 # The sheet number that leads a filename: 'A17-11 EQUIPMENT PLANS.pdf',
 # 'A00-01 - GENERAL NOTES.pdf'. Leading separators/spaces/underscores allowed.
 FILENAME_SHEET = re.compile(
-    r"^[\s_\-]*(FP|FA|FS|IT|AV|A[SDI](?=-?\d)|[GASCLIMHPEFTX])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
+    r"^[\s_\-]*(FP|FA|FS|IT|AV|(?:A[SDI]|[SMPEQ]D)(?=-?\d)|[GASCLIMHPEFTXQ])[-. ]?\d{1,4}(?:[.-]\d{1,3}){0,2}(?:-?[A-Z]{1,3})?(?:-[A-Z]{1,3})*\b"
 )
 
 

@@ -139,6 +139,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "opening_wider_than_lintels",
                # roof_plans.py: roof deck called out in a set with no roof plan
                "roof_plan_missing",
+               # missing_schedules.py: a structural detail sending a size to a schedule the set does not have
+               "schedule_missing",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -392,7 +394,8 @@ _KEYWORD_REF = re.compile(
 )
 
 
-_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+SERIES\b")  # "S400x-1 SERIES" (9361)
+# "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981)
+_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+SERIES\b|['\u2019]S\b")
 # "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
@@ -638,7 +641,14 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             prefix, digits, trailing = sig
             if prefix in dotted and "." not in token:
                 continue
-            if stacked and not any(c in token for c in marks_by_prefix.get(prefix, ".-")):
+            # A letter no sheet of the set carries is a table row under its row
+            # number ("5" over "FS-110", a 110-inch screen: 9610).
+            if stacked and not any(c in token for c in marks_by_prefix.get(prefix, "")):
+                continue
+            # A set that never writes a dot in this letter's sheets does not
+            # start now: "[F/P-0.25]W/30" is a code formula (9610), and
+            # "S521.00" is S-521 under its old number, found by the others (8981).
+            if "." in token and "." not in marks_by_prefix.get(prefix, "."):
                 continue
             # The shape guard: "5/C3" is a column mark in a set numbered
             # S-101, not a missing sheet C3 — the DIGIT COUNT is what tells a
@@ -740,7 +750,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         where = _where(evidence)
         subject = f"Sheet {token} referenced but not in the drawing set"
         question = (
-            f"{where} references sheet {token}, but sheet {token} is not listed in the "
+            f"{where} {'reference' if ' and ' in where else 'references'} sheet {token}, but sheet {token} is not listed in the "
             f"sheet index of the drawing set issued for this project. Please issue sheet "
             f"{token} or confirm the correct sheet reference."
         )
@@ -1552,7 +1562,7 @@ _DEFINED = re.compile(r"((?:[A-Z]+\s+){2,5})\((T\.?B\.?[CD]\.?)\)")
 _RANK = {"high": 0, "medium": 1, "low": 2}
 # An abbreviation list prints the letters and their meaning on two lines
 # (Parks A001: "TBD" over "TO BE DETERMINED"); both halves are the definition.
-_ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
+_ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*(?:=[ \t]*)?TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
 
 
 def defined_acronyms(texts) -> set[str]:
@@ -1566,12 +1576,23 @@ def defined_acronyms(texts) -> set[str]:
     return out
 
 
+# "B/ FTG ELEV. NOTED THUS [±XX'-XX\"]", "[ x'-xx\" ] INDICATES BOTTOM OF FOOTING" (River Bend S1.1),
+# "SUBSCRIPT (XX\")" (8981 A-002): the X's stand for a value the plan prints.
+_SAMPLE_BEFORE = re.compile(r"\b(?:THUS|SUBSCRIPT|SUFFIX|SYMBOL)\W*$")
+_SAMPLE_AFTER = re.compile(r"\W*\b(?:INDICATES?|DENOTES?|REPRESENTS?)\b")
+_LEGEND_HEADING = re.compile(r"(?m)^[^\n]{0,40}\b(?:LEGEND|SYMBOLS)\b[ \t]*:?[ \t]*$")
+
+
 def legend_symbol(upper: str, start: int, end: int) -> bool:
     """Whether a length left as X's is a legend's sample: a line holding only an abbreviation and
     the X's, with the abbreviation spelled out beside it ("TOF XX'-XX\"" over "TOP OF FOOTING
     ELEVATION FROM"; the Navy sets' plan legends). On a plan nothing spells it out. Pure."""
     a, b = upper.rfind("\n", 0, start) + 1, upper.find("\n", end)
     line = upper[a : b if b != -1 else len(upper)]
+    if upper[start:end].endswith('XX"') and (
+        _SAMPLE_BEFORE.search(upper[max(0, start - 20) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
+    ):
+        return True
     m = re.fullmatch(r"\s*([A-Z]{2,4})\s*X{1,3}'\s*-\s*XX+\"\s*", line)
     return bool(m) and bool(re.search(r"\b" + r"\s+".join(f"{ch}[A-Z]+" for ch in m.group(1)) + r"\b", upper))
 
@@ -1602,6 +1623,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     handed_off = 0
     ruled = 0
     acronyms = defined_acronyms(c.text for c in chunks)
+    legends = {c.page_id for c in chunks if _LEGEND_HEADING.search(_upper(c.text))}
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
@@ -1633,6 +1655,10 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             # and every bare "TBD" in the project would group as one finding,
             # so it is named — and grouped — by the table it sits in.
             bare = key == normalize(chunk.text[start:end])
+            # Inches alone on a sheet with a legend are its sample (8981's life
+            # safety plans: XX" over XX", required and provided egress width).
+            if bare and re.fullmatch(r'X+"', upper[start:end]) and chunk.page_id in legends:
+                continue
             if bare and meaning == _NO_REFERENCE:
                 # 9361 L1.1 prints "SEE X/CXXX" on the line under what it is about.
                 above = chunk.text[:start].rstrip().rpartition("\n")[2].strip()
@@ -2027,6 +2053,12 @@ def run_all(
         import roof_plans
 
         found, said = roof_plans.missing_roof_plans(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("schedule_missing"):
+        import missing_schedules
+
+        found, said = missing_schedules.missing_schedules(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("pit_depth_conflict"):

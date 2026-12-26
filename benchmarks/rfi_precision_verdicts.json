@@ -1243,6 +1243,139 @@
    "subject": "Brick support over glazed openings wider than the lintel schedule (CW1, CW6, CW2, CW7)",
    "verdict": "real",
    "why": "bidder question 53; the answer adds lintels by amendment"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-010 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-151A-F note 7 sends the roof loading plan and special joist loads to it; no index entry"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-521 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "4, 5 and 6/S-521 (bond beam, jamb reinforcing); Addendum 3 corrects S-131A keynote 3.302 to S-531"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-543 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-001 names 11 and 21/S-543"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on A-501: \"ANCHOR PLATE, SEE DETAIL X/SXXXX\"",
+   "verdict": "real",
+   "why": "placeholder X/SXXXX, still there after Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on S-151A: \"UNDER ROOF TOP UNIT. LOAD FROM ROOF TOP UNIT = ?,???LBS.\"",
+   "verdict": "real",
+   "why": "keynote 3.504 load ?,???LBS; the engineer filled the loads in by Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on S-151F, S-151C and S-151D: \"(???LBS)\"",
+   "verdict": "real",
+   "why": "exhaust fan and hood loads ???LBS; filled in by Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "schedule_missing",
+   "subject": "No column schedule in the set, but S-541 refers to one",
+   "verdict": "real",
+   "why": "S-541 base plates, stiffeners and rods; no column schedule even after Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "schedule_missing",
+   "subject": "No footing schedule in the set, but S-501 refers to one",
+   "verdict": "real",
+   "why": "the strip footing schedule was added to S-101A by Addendum 2"
+  },
+  {
+   "set": "9610",
+   "check": "dangling_reference",
+   "subject": "Sheet A113 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A111 sends the ceiling finishes to it; not in the set or its index"
+  },
+  {
+   "set": "9610",
+   "check": "dangling_reference",
+   "subject": "Sheet A226 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "23/A226 for the bench support; not in the set or its index"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on AI410 and AI411: \"WALL PROTECTION GRAPHICS: INCLUDE CLEAR WALL PROTECTION W…\"",
+   "verdict": "real-other-trade",
+   "why": "interiors graphics"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E010: \"TO FUTURE ARTWORK DISPLAY. FINAL LOCATION TO BE DETERMINED\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"LOCATION TBD\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"QTY & LOCATION OF SHADES TBD BY ARCHITECT AND/OR SHADE DE…\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"WITH ACCESSORY TBD\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E601: \"TBD\" in LIGHT FIXTURE SCHEDULE ABBREVIATIONS",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E601: \"TBD\" in SITE POLE - TYPE III (2 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E602: \"TBD\" in AIR HANDLING UNIT - CIRCUIT 2 - LIGHTING (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E602: \"TBD\" in LOCATION (11 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
   }
  ]
 }
