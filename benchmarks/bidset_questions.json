@@ -20,7 +20,9 @@
     {"id": "8981", "name": "Metro Transit Phase 3A - bus garage renovation and addition", "drawings": ["8981 Exhibit A DWG Vol 1_Metro Ph 3A Bid Set.pdf"], "addenda": ["Addendum 2", "Addendum 3"]},
     {"id": "9610", "name": "Imagination Center at Reindahl Park (one-story library); its bidders asked no concrete question, so it scores precision only", "drawings": ["9610 drawing set, 168 sheets"], "addenda": ["Addenda 1-4"]},
     {"id": "8595", "name": "Madison Public Market (renovation of a fleet building, 237 sheets)", "drawings": ["8595_Exhibit-A_drawings.pdf"], "addenda": ["Addendum 4"]},
-    {"id": "9289", "name": "Unit Well 19 Treatment System Addition; no bidder questions were published, so it scores precision only", "drawings": ["9289 Plans.pdf, 95 sheets"], "addenda": ["Addenda 1-6"]}
+    {"id": "9289", "name": "Unit Well 19 Treatment System Addition; no bidder questions were published, so it scores precision only", "drawings": ["9289 Plans.pdf, 95 sheets"], "addenda": ["Addenda 1-6"]},
+    {"id": "9086", "name": "Metro Transit Hanson Rd Bus Facility Remodel", "drawings": ["9086-Exhibit-A-Drawings.pdf, 160 sheets"], "addenda": ["9086 Addendum 2.pdf"]},
+    {"id": "8587", "name": "Tenney Park Beach Shelter; no bidder questions were published, so it scores precision only", "drawings": ["8587_EXHIBIT A_TenneyParkBeachShelter_PLANS.pdf, 25 sheets"], "addenda": ["Addenda 1-2"]}
   ],
   "questions": [
     {"id": "9358-a2-q3", "set": "9358", "q": "FS4 calls for an 8\" recessed floor at the walk-in cooler; a section on FS7 calls out a 7\" recess with 3\" concrete.", "answer": "Floor depression shall be 8\".", "discipline": "A", "type": "value_conflict", "findable": true, "sheets": ["FS4|FS7"], "mentions": ["recess|depress"]},
@@ -79,6 +81,9 @@
     {"id": "8981-a2-qn", "set": "8981", "q": "Q102 sends the lube reel bank mounting to the structural drawings; where is it?", "answer": "S-151C and S-151D keynote 3.507, details 12 and 16/S-541.", "discipline": "S", "type": "pointer_dead_end", "findable": false, "whyNot": "answer_in_drawings"},
     {"id": "8981-a2-qo", "set": "8981", "q": "1/A-501 at grids G/1 names no material for the space below the stud wall. Is it empty?", "answer": "An open space over the grade beam; fill with insulation as shown.", "discipline": "A", "type": "missing_value", "findable": false, "whyNot": "answer_in_drawings"},
     {"id": "8981-a3-qb", "set": "8981", "q": "Is the existing slab on grade reinforced?", "answer": "1979 drawings: 6 1/2\" slab with WWF.", "discipline": "S", "type": "missing_value", "findable": false, "whyNot": "out_of_scope"},
-    {"id": "8595-a4-q", "set": "8595", "q": "Please provide retaining wall top of wall elevations on the landscaping plans (L200).", "answer": "Top of wall elevations added to the seat walls on L200 by Addendum 4.", "discipline": "L", "type": "missing_value", "findable": true, "sheets": ["L200"], "mentions": ["wall", "top|TW|T.O. WALL"]}
+    {"id": "8595-a4-q", "set": "8595", "q": "Please provide retaining wall top of wall elevations on the landscaping plans (L200).", "answer": "Top of wall elevations added to the seat walls on L200 by Addendum 4.", "discipline": "L", "type": "missing_value", "findable": true, "sheets": ["L200"], "mentions": ["wall", "top|TW|T.O. WALL"]},
+    {"id": "9086-a2-q14", "set": "9086", "q": "What are the retaining walls built from?", "answer": "The walls are block and sit on a concrete foundation. The guardrail has been eliminated.", "discipline": "A+S", "type": "drawn_conflict", "findable": true, "sheets": ["A101", "C500"], "mentions": ["retaining wall", "concrete", "modular|block"]},
+    {"id": "9086-a2-q19", "set": "9086", "q": "Sheet C301 at the fuel tank pad: should the 6\" raised concrete pad be a 6\" curb at the perimeter of the 8\" slab?", "answer": "8\" slab with an exposed 6\" curb; the fueling specification governs.", "discipline": "site", "type": "value_conflict", "findable": false, "whyNot": "specs"},
+    {"id": "9086-a2-q11", "set": "9086", "q": "Is a dose of macrofibers in the slab on grade an acceptable alternative to WWF?", "answer": "No.", "discipline": "S", "type": "missing_value", "findable": false, "whyNot": "design_choice"}
   ]
 }

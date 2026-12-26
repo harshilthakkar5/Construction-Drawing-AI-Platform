@@ -790,6 +790,7 @@ def test_a_fraction_rating_is_compared_by_value():
         "RTU 3 100 MBH",  # no hyphen: not a tag
         "RTU-3.1 100 MBH",  # a sub-tag
         "SEE 1/RTU-3 100 MBH",  # part of a reference
+        "RTU-3 SET @ 100 MBH",  # the setting of the valve beside it
     ],
 )
 def test_look_alikes_are_not_tag_ratings(text):

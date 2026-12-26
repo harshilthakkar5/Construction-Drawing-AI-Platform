@@ -1516,6 +1516,62 @@
    "subject": "Top of wall elevations missing for site walls on L200",
    "verdict": "real",
    "why": "bidder question; Addendum 4 added Top of Wall Elevations to all remaining seatwalls"
+  },
+  {
+   "set": "9086",
+   "check": "dangling_reference",
+   "subject": "Sheet S401 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S801 sends the thickened slab at the helical piles to 4/S401; the index and the set have no S401"
+  },
+  {
+   "set": "9086",
+   "check": "missing_detail",
+   "subject": "Detail 12/P300 referenced but not on P300",
+   "verdict": "real-other-trade",
+   "why": "P202 AIR COMPRESSOR SYSTEM SEE DETAIL 12/P300; P300 titles 1 to 11"
+  },
+  {
+   "set": "9086",
+   "check": "open_item_note",
+   "subject": "Open item on S100 and S101: \"…SEE x/Sxxx FOR JOINT INFORMATION. ALL JOINTS SHALL BE EPO\"",
+   "verdict": "real",
+   "why": "the control joint detail was never filled in on either foundation plan"
+  },
+  {
+   "set": "9086",
+   "check": "element_value_conflict",
+   "subject": "Retaining walls material: CONCRETE on A101, MODULAR on C500",
+   "verdict": "real",
+   "why": "bidder question 14, Addendum 2: the walls are block"
+  },
+  {
+   "set": "9086",
+   "check": "tag_value_conflict",
+   "subject": "FD-1 flow differs between drawings",
+   "verdict": "false",
+   "why": "SET @ 0.5 GPM is the balancing valve beside the floor drain's tag"
+  },
+  {
+   "set": "9086",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the light pole bases (Q601)",
+   "verdict": "false",
+   "why": "a cable is run TO an existing light pole"
+  },
+  {
+   "set": "9086",
+   "check": "unmarked_element",
+   "subject": "2 elements with no type mark on S100",
+   "verdict": "false",
+   "why": "learned from the sheet numbers in section symbols"
+  },
+  {
+   "set": "9086",
+   "check": "unmarked_element",
+   "subject": "Element with no type mark on S101",
+   "verdict": "false",
+   "why": "learned from the sheet numbers in section symbols"
   }
  ]
 }

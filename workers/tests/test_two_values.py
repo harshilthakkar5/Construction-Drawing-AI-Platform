@@ -149,3 +149,14 @@ def test_a_roofs_retarder_a_walks_base_and_a_minimum_are_not_the_slabs():
     assert readings("4\" CONCRETE SIDEWALK SLAB ON 6\" CRUSHED STONE BASE") == []
     assert readings("A 10-MIL. (MIN.) POLYETHYLENE VAPOR BARRIER UNDER ALL SLABS ON GRADE") == []
     assert readings("SLAB ON GROUND ON A MINIMUM OF 6\" OF CRUSHED STONE OR GRANULAR FILL") == []
+
+
+def test_a_concrete_retaining_wall_the_civil_drawings_build_of_block():
+    # Madison 9086: bidders asked "What are the retaining walls built from?".
+    arch = "SLOPED CONCRETE\nRETAINING WALL - SEE\nCIVIL AND STRUCTURAL"
+    (f,) = _run(("A101", "architectural", arch), ("C500", "civil", "MODULAR RETAINING WALL\nPAVEMENT SECTIONS"))
+    assert f.subject == "Retaining walls material: CONCRETE on A101, MODULAR on C500"
+    # Not sent to civil, or being removed: another wall may be meant. A block wall is one wall, not two.
+    for other in ("CONCRETE RETAINING WALL", "REMOVE CONCRETE RETAINING WALL, SEE CIVIL",
+                  "CONCRETE BLOCK RETAINING WALL, SEE CIVIL", "RETAINING WALL - SEE CIVIL"):
+        assert _run(("A101", "architectural", other), ("C500", "civil", "MODULAR RETAINING WALL")) == []

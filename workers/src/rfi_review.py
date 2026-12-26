@@ -942,7 +942,7 @@ CODE_CHECK_WORDS = {
     "datum_conflict": "the project's floor elevation tied to two different civil elevations",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
-    "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) given two values",
+    "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) or a retaining wall's material given two values",
     "level_elevation_conflict": "one named floor level marked at two different elevations on two sheets",
     "footing_top_at_slab": "a footing top printed as high as the slab on the same plan",
     "missing_plan_level": "a level missing from a series of plans",
@@ -1077,6 +1077,8 @@ def mark_is_element(finding, element: dict) -> bool:
         import no_detail
 
         return no_detail.is_about((finding.facts or {}).get("item", ""), element.get("name") or "")
+    if finding.check_type == "element_value_conflict":
+        return ((finding.facts or {}).get("kind") == "wall") == ("retaining" in (element.get("name") or "").lower())
     if finding.check_type not in MARK_CHECKS:
         return True
     facts = finding.facts or {}

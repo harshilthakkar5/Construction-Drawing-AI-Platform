@@ -5,7 +5,7 @@ Port Authority PAT-784.219's bidders asked: trench drain concrete 4000 psi on S1
 and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" on
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
 such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
-under or at the edge of a slab, the layers under it — and asks when one element gets two.
+under or at the edge of a slab, the layers under it, what a site retaining wall is built of — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
   * a value counts only printed right beside the element's own name
@@ -156,12 +156,20 @@ def _num(value: float) -> str:
     return f'{whole}{frac}"' if frac or value == whole else f'{value:g}"'
 
 
+# What a site retaining wall is built of (CE-04-12, CE-10-07): one sheet calls it concrete and sends the reader to
+# the civil drawings, which detail a modular block wall (Madison 9086 A101 and C500; bidders asked).
+_CONCRETE_WALL = re.compile(
+    r"\b(CONC(?:RETE|\.)?|C\.?I\.?P\.?)\s+RETAINING\s+WALLS?[\s,:-]*(?:SEE|REFER\s+TO|RE:?|PER)\s+(?:THE\s+)?(?:CIVIL|LANDSCAPE|SITE)\b"
+)
+_BLOCK_WALL = re.compile(r"\b(MODULAR|SEGMENTAL|BLOCK)\s+(?:(?:BLOCK|CONC(?:RETE|\.)?|UNIT)\s+)*RETAINING\s+WALLS?\b")
+_NOT_NEW_WALL = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|REMOVE|DEMO\w*|MODULAR|SEGMENTAL|BLOCK)\b[^\n]*$")
+
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck"}
+CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall"}
 WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "vapor": "thickness", "base": "thickness",
-        "mud": "thickness", "insulation": "thickness", "deck": "total thickness"}
+        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material"}
 
 
 def inches(text: str) -> float:
@@ -205,6 +213,10 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             # A limit printed between the value and the name ("6\" MIN. PAD") is caught by the pattern itself.
             printed = f"{m[1]} mil" if kind == "vapor" else f'{" ".join(m[1].split())}"'
             out.append((kind, element, value, printed, m.start(), m.end()))
+    for value, rx in ((1.0, _CONCRETE_WALL), (2.0, _BLOCK_WALL)):
+        for m in rx.finditer(upper):
+            if not _NOT_NEW_WALL.search(upper, max(0, m.start() - 40), m.start()):
+                out.append(("wall", "retaining walls", value, m[1], m.start(), m.end()))
     for m in _MAT.finditer(upper):
         value = int(m[1] or 0) * 12 + int(m[2])
         if 12 <= value <= 180:

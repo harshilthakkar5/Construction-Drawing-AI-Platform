@@ -354,6 +354,7 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
     from rfi_checks import MAX_EVIDENCE, Finding, fingerprint, page_label
 
     wanted = candidate_page_ids(pages, chunks)
+    sheets = {p.sheet_number for p in pages}
     out, notes = [], []
     opened = 0
     for row in pages:
@@ -368,7 +369,10 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
         notes += [f"Unmarked elements on {label}: {n}" for n in more]
         by_family: dict[str, list[Unmarked]] = defaultdict(list)
         for u in found:
-            by_family[u.family].append(u)
+            # "S800" under a detail number in a section symbol is a sheet, not a type mark
+            # (Madison 9086 S100, S101: two section symbols read as unmarked elements).
+            if not set(u.examples) <= sheets:
+                by_family[u.family].append(u)
         for fam, items in by_family.items():
             # One issue per sheet and family: piles left unmarked along one
             # wall are one RFI, as the team wrote Leland RFI 003.

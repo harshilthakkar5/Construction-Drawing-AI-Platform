@@ -133,6 +133,16 @@ def test_pieces_of_one_element_count_once():
     assert em._merge([], within=20) == []
 
 
+def test_a_section_symbols_sheet_number_is_not_a_type_mark():
+    # Madison 9086 S100: S800 in twelve section symbols, one drawn without its number read as an unmarked element.
+    page = sheet(12, [(1450, 850)])
+    row = Page("p", "doc", 1, 7, "S100")
+    chunks = [Chunk("c", "p", page.get_text(), None)]
+    marks = {u for f in em.findings([row], chunks, lambda d, n: page)[0] for u in f.facts["examples"]}
+    others = [Page(m, "doc", 9, 9, m) for m in marks]
+    assert marks and em.findings([row, *others], chunks, lambda d, n: page if n == 1 else None)[0] == []
+
+
 def test_unmarked_elements_on_one_sheet_are_one_finding_with_a_box_each():
     page = sheet(14, [(1450, 750), (1450, 850)])
     row = Page("p", "doc", 1, 7, "S2.31-A")

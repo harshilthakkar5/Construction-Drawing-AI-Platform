@@ -1825,6 +1825,8 @@ _UNIT_NOUN = {
 # or two lines under it ("UP TO\nRTU-3\n80MBH"). A schedule row runs further,
 # and is cut at the next tag anyway.
 RATING_WINDOW_CHARS = 40
+# "SET @ 0.5 GPM" is a balancing valve's setting printed near the tag (Madison 9086 P202: FD-1, a floor drain).
+_VALVE_SETTING = re.compile(r"\bSET\s*(?:@|AT|TO)\s*$")
 _NECK_SIZE = re.compile(r"\d{1,2}\s*\"?\s*[ØΦ]|(?<![\d/])\d{1,2}\s*[X/]\s*\d{1,2}(?![\d/])")
 # Words that make two ratings of one unit two different QUANTITIES of one piece
 # of equipment: "RTU-3 HEATING INPUT 100 MBH" on one sheet and "RTU-3 HEATING
@@ -1899,6 +1901,8 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             if len(found) != 1:
                 continue
             r = found[0]
+            if _VALVE_SETTING.search(window[: r.start()]):
+                continue
             try:
                 value = _rating_value(r.group(1))
             except (ValueError, ZeroDivisionError):

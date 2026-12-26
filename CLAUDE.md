@@ -2741,8 +2741,8 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%). Quote 56%, the five unseen sets
-    together, for new drawings until another unseen set is run.
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, and 8587: none. Quote 55%, the seven
+    unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2840,6 +2840,8 @@ false one is a question someone has to answer:
     MIN/MAX never), housekeeping/equipment PAD thickness, and INSULATION under or at the edge of a slab. A sheet
     printing two values for one element, or three values in all, says nothing; a pad or insulation needs two
     DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
+    A site retaining wall's MATERIAL too: CONCRETE RETAINING WALL sent to civil against civil's MODULAR / BLOCK one (9086 A101 / C500, bidder
+    question 14; its only one over 15 sets), answering only retaining wall elements (CE-04-12, CE-10-07).
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
     CE-09-03-Q02, CE-10-01-Q02, and by default to the elements CE-01-04 and CE-02-03 (their questions start unticked) and CE-04-06: a MAT's
     strength and thickness are read too (inches or feet). One DISCIPLINE printing two pads, mats or insulations has several, not only one sheet.

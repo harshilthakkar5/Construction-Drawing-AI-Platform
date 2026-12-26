@@ -181,3 +181,27 @@ Still missed on 9289: stepped footing elevations, the wrong detail for matching 
 Foundation walls were tried and dropped (do not rebuild): "a wall run on a foundation plan with no T/W beside it" marked 3 of 15 long walls on 9502 S200 and half or more of them on 9610 S100, 9361 S1000-A/B, 9358 S1.1A/B and 9782 S101A/B. Those looked at were answered: the top holds round the corner, is printed at doors only with ledges elsewhere, or comes from a general note. So was "a structural detail says T/WALL SEE PLAN and the plan prints none": every plan here prints tops or a general note.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9289` (and 8595). Title-block boxes: 9289 `.92,.953,.07,.042`; 8595 `.9,.925,.095,.06`.
+
+## Unseen sets, third run (26 Dec 2026)
+
+Same rules: the code as committed after the second run, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| 9086, Metro Transit Hanson Rd bus facility (remodel) | 160 | 7 | 2 | 1 | 0 | 4 |
+| 8587, Tenney Park beach shelter (small new building) | 25 | 0 | 0 | 0 | 0 | 0 |
+| **All seven unseen sets** | 815 | 67 | 16 | 20 | 1 | 30 |
+
+**43% real on 9086, 55% over the seven unseen sets.** 9086's real ones: S801 sends the thickened slab at the helical piles to 4/S401, a sheet that does not exist; both foundation plans say "SEE x/Sxxx FOR JOINT INFORMATION"; 12/P300 is not on P300. Its one concrete question the drawings could answer (what the retaining walls are built of) was missed. 8587 was silent; its two structural sheets were read by eye and the one disagreement seen is rebar (S100 bars top and bottom, S101 bottom only), which is out of scope.
+
+Changed afterwards; the text checks' findings on the 13 earlier sets are identical before and after:
+
+- `unmarked_element` learned its "mark" from the sheet numbers in section symbols (S800, S801): marks that are all sheet numbers of the set teach nothing.
+- `SET @ 0.5 GPM` is a balancing valve's setting, never the rating of the tag beside it. A cable run TO a light pole calls for no pole base.
+- `element_value_conflict` also reads what a site retaining wall is built of: a sheet that says CONCRETE RETAINING WALL and sends the reader to civil / landscape, against another discipline's MODULAR / SEGMENTAL / BLOCK retaining wall. It is bidder question 14, its only finding over the 15 local sets, so its precision elsewhere is unmeasured. Run by CE-04-12 and CE-10-07.
+
+After them 9086 gives 4 findings, all real. Not an unseen result any more.
+
+Not read there: the 42 electrical sheets are pictures and the civil notes are drawn as lines (OCR was off); the grid bubbles on the S sheets are diamonds, which the grid reader does not know, so no grid check compared them. One survey sheet held table detection for 169 s before its 5 s budget could stop it.
+
+Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9086` (and 8587). Title-block boxes: 9086 `.86,.89,.125,.1`; 8587 `.9,.885,.085,.072`.

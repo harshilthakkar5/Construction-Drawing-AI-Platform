@@ -44,6 +44,7 @@ def test_pads_each_trade_leaves_to_the_other():
     {"M301": "HOUSEKEEPING PAD (TYP)", "A201": '4" CONCRETE PAD BY GC'},
     {"M301": "HOUSEKEEPING PAD, SEE 17/S501"},
     {"M301": "COORDINATE WITH LAYOUT OF EQUIPMENT PADS, PIPING, DUCTWORK"},
+    {"M301": "RUN CABLE THRU HDPE INNERDUCT TO LIGHT POLE. LEAVE 40 FEET"},                     # 9086 Q601
     {"C400": 'DUMPSTER ENCLOSURE AREA WITH 6" DEPTH CONCRETE PAD, SEE DETAIL ON SHEET C 601'},
 ])
 def test_an_item_sized_somewhere_or_not_new_says_nothing(said):
