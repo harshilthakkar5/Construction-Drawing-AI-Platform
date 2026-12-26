@@ -33,6 +33,7 @@ TICK_PT = (2.0, 14.0)
 LINE_PT = 20.0            # a plan line this long at the cut is a wall face; a footing's dashes are shorter
 SYMBOL_PT = 34.0          # a cut line starts this close to its symbol
 PAD_FT = 3.0
+_NTS = re.compile(r"\d['\"”’].*\bN\.?T\.?S\b", re.I)
 _NOTE = re.compile(r"\s+(TYP|UNO|U\.N\.O)\.?$", re.I)
 
 
@@ -55,12 +56,17 @@ def dimensioned(texts, segs, ppf: float) -> list[tuple[float, float, float, floa
         at = sorted({round(x, 1) for k in (-1, 0, 1) for x, y in ticks.get(round(y0) + k, ()) if abs(y - y0) <= 0.6 and lo <= x <= hi})
         at = [x for i, x in enumerate(at) if i == 0 or x - at[i - 1] > 1]
         spans |= {(round(y0, 1), a, b) for a, b in zip(at, at[1:])}
+    # "20'-6\" NTS" beside it: a section broken along its length, whose 1'-0" is a
+    # drain in the floor (7528 8/S-503), not a wall cut across.
+    broken = [(r[1] + r[3]) / 2 for text, r, way in texts if way == "h" and _NTS.search(text)]
     out = []
     for text, r, way in texts:
         inches = parse_length(_NOTE.sub("", text)) if way == "h" else None
         if not inches or not MIN_IN <= inches <= MAX_IN:
             continue
         x, y, h = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, r[3] - r[1]
+        if any(abs(v - y) <= h / 2 for v in broken):
+            continue
         near = [(abs(s[0] - y), s) for s in spans
                 if -0.6 * h <= s[0] - y <= 1.3 * h and abs((s[1] + s[2]) / 2 - x) <= max(3, 0.15 * (s[2] - s[1]))]
         if near:
@@ -176,7 +182,7 @@ def _size(inches: float) -> str:
 def _read_sections(page) -> dict:
     import page_memo
 
-    return page_memo.memo("section_thickness@1", page, lambda: _sections(page))
+    return page_memo.memo("section_thickness@2", page, lambda: _sections(page))
 
 
 def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:

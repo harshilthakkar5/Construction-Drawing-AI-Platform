@@ -55,3 +55,8 @@ def test_references_r_values_and_sheet_numbers_are_not_tags():
 
 def test_ocr_text_can_name_a_tag_but_never_raise_one():
     assert run(NAMED, "TA-01", ocr={1}) == []
+
+
+def test_a_schedule_named_for_the_family_defines_it():
+    # 7528 M-601: the fans are scheduled as DF-A1, and circuited as DF-10.
+    assert run(NAMED + "TOILET ACCESSORY (TA) SCHEDULE", "TA-01") == []

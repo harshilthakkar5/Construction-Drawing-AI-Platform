@@ -190,6 +190,9 @@ def missing_details(sources, targets) -> list[dict]:
     found: dict[tuple[str, str], dict] = {}
     for page, entry in sources:
         for link in entry.get("links") or []:
+            # "208V" or "100A" over E-501 is a rating, not a detail.
+            if re.fullmatch(r"\d{3}[A-Z]", link["detail"]):
+                continue
             num, sheet = _key(link["detail"]), link["sheet"].upper()
             t = by_sheet.get(sheet)
             # A sheet not in the set is dangling_reference's finding.

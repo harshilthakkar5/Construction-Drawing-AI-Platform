@@ -2741,7 +2741,7 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Quote 53%, the eight
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten. Quote 49%, the ten
     unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2945,7 +2945,7 @@ false one is a question someone has to answer:
     bases a sheet calls for and NO sheet sizes (9358 M301 "REFER TO ARCHITECTURAL PLANS FOR HOUSEKEEPING PAD DETAILS", AS1.1 "SEE MEP AND
     CIVIL"). Any structural mention, a size beside it, a detail title or a pointer to a detail answers it; OCR text answers, never raises; silent
     unless every S and A sheet's text was read. A finding answers only its own item's element (`mark_is_element`). Medium. Four over the
-    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read.
+    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read. A slab the architect calls THICKENED and sends to structure is one of them (7528 A-521); a pad sized WITH APPROVED SHOP DRAWINGS is not.
   * `datum_conflict` (`workers/src/datums.py`, text) — the project's floor tied to two civil elevations: 9502 P201 "ARCHITECTURAL FFE: 0.00' /
     CIVIL FFE: 862.00'" beside A100's 100'-0" = 862.00'. Two SHEETS measuring from 0 and 100 is a convention, one sheet doing both is not. Medium,
     CE-01-03. Its only finding over the eight sets. Both are `SET_CODE_CHECKS`: kept whatever sheets the review read.
@@ -3822,7 +3822,7 @@ line 5pt below Ops S2's "BL" bubble is not a jog). 8027 S102's A, 8.1 and 13 sat
 lines and A-B read 4'-11" against the 2'-11 1/2" both sheets print — a false `grid_spacing` finding.
 Over 1,287 local pages it moves lines on 7 sheets (8027 S101-S104, Ops S2 x2, Victaulic A-series
 14.6/14.7), each checked on the picture to be a bubble jogged onto its own line (`GRID_CACHE_VERSION` 9,
-`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). Bubbles are
+`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). A leader leads AWAY from its bubble: the white mask behind a label (its box and one diagonal) moved line 10 of 7952 by 1'-9" (`STYLED_VERSION` 12, `FACTS_VERSION` 11). Whole numbers on BOTH axes are detail numbers, no grid (`GridSystem.usable_axes`). Bubbles are
 still GROUPED by printed position — grouping by the moved one chained A3.01's dense secondaries
 into false axes and hid RFI 002. And a line with two names (S2.105/S2.106 bubble one line 2.3 at
 one end and 2.4 at the other) matched the architectural 2.3 to "2.4"; `rfi_grid._match` now lets

@@ -159,3 +159,11 @@ def test_an_existing_wall_that_is_clear_is_left_alone(lines, marks):
 def test_a_zone_drawn_on_two_sheets_has_a_sheet_number():
     assert _rules_match("P101B1").group(0) == "P101B1"
     assert _rules_match("S2.33-B-PT").group(0) == "S2.33-B-PT" and _rules_match("S101P").group(0) == "S101P"
+
+
+def test_a_flatwork_plan_is_a_slab_plan_and_a_shower_drain_no_trench():
+    # 7528: S-111A FLATWORK PLAN draws the trenches; TD-2 is a 30" shower channel.
+    assert td._ON_GRADE.search("FLATWORK PLAN AREA A")
+    row = "TD-1 TRENCH DRAIN INTEGRAL WITH FLOOR\nTD-2 TRENCH DRAIN ZURN 30\" LONG, LINEAR SHOWER DRAIN"
+    assert td.re.search("TD-2" + td._SHOWER, row)
+    assert not td.re.search("TD-1" + td._SHOWER, row)

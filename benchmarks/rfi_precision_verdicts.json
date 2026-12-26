@@ -1642,6 +1642,146 @@
    "subject": "Open item on M600: \"TBD\" in LINEAR DIFFUSER SCHEDULE (5 entries)",
    "verdict": "false",
    "why": "TBD is the Titus diffuser's model, beside its return, the TBR"
+  },
+  {
+   "set": "7952",
+   "check": "missing_detail",
+   "subject": "Detail 10/S-204.0 referenced but not on S-204.0",
+   "verdict": "real",
+   "why": "S-101.0 cuts 10/S-204.0 at the area well; the sheet titles details 1 to 9"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet AS-005 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A-201 to A-205 send the site signage locations to it; not in the set or its index"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet S-002 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-551's embed plate is designed for \"SHEAR LOADS INDICATED ON S-002\"; there is no S-002"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet E-138 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "E-702 sends the roof's solar module layout to it"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1096O is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1096R is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1132D is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1100A is in the schedule on T-602 but not tagged on any plan",
+   "verdict": "real-other-trade",
+   "why": "a card reader scheduled at a door neither A-601 nor any plan has"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1122A is in the schedule on T-602 but not tagged on any plan",
+   "verdict": "real-other-trade",
+   "why": "a card reader scheduled at a door neither A-601 nor any plan has"
+  },
+  {
+   "set": "7528",
+   "check": "grid_mismatch",
+   "subject": "Grid lettered lines named differently in the architectural and other drawings",
+   "verdict": "real-other-trade",
+   "why": "the equipment plans name lines A1 to E1 AA to EE"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 4-6 differs between A-104 and Q-101A",
+   "verdict": "real-other-trade",
+   "why": "the equipment plan draws an older grid"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing D-F, F-G differs between A-104 and Q-101A",
+   "verdict": "real-other-trade",
+   "why": "the equipment plan draws line F 6\" off"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on A-700: \"TBD\"",
+   "verdict": "real-other-trade",
+   "why": "marker board size and roller shade finish"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on A-700: \"TBD\" in LIGHT REFLECTIVE SHAKE ON CONCRETE HARDENER (2 entries)",
+   "verdict": "unclear",
+   "why": "the hardener's and sealer's manufacturer; the row also says SEE SPEC"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on P-932 and P-131A: \"(???sfu's)\"",
+   "verdict": "real-other-trade",
+   "why": "fixture units never filled in"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on S-601: \"1. SEE DETAIL __________\"",
+   "verdict": "real",
+   "why": "concrete pier schedule remark 1"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on S-601: \"4. SEE DETAIL ??/S-501 FOR TYPICAL PIER CONSTRUCTION.\"",
+   "verdict": "real",
+   "why": "concrete pier schedule, remark 4"
+  },
+  {
+   "set": "7528",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the thickened slab (A-521)",
+   "verdict": "real",
+   "why": "the stair stands on a thickened slab, SEE STRUCTURAL; no structural sheet names one"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 3-4 differs between A-104 and QS-101A",
+   "verdict": "real-other-trade",
+   "why": "the same older grid on the consultant's other equipment plans (lines 4 and F)"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing C-F, F-G differs between A-104 and QG-101A",
+   "verdict": "real-other-trade",
+   "why": "the same older grid on the consultant's other equipment plans (lines 4 and F)"
   }
  ]
 }

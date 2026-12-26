@@ -17,7 +17,7 @@ import re
 from collections import defaultdict
 
 from rfi_checks import (Chunk, Finding, Page, _cap, _evidence, _one_per_page_first, _quote, _upper, _where,
-                        fingerprint, normalize, page_label, sheet_index, signature)
+                        fingerprint, page_label, set_incomplete, sheet_index)
 
 CHECK = "schedule_missing"
 # element -> (its words in a pointer, the words of a schedule that would hold it)
@@ -50,11 +50,7 @@ def missing_schedules(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
     said: dict[str, str] = defaultdict(str)
     for c in chunks:
         said[c.page_id] += "\n" + _upper(c.text)
-    known = {normalize(n) for p in pages for n in (p.sheet_number, *(p.region_text or "").split()) if n}
-    # An index page's other text holds tokens like "S1"; a sheet has as many digits as the set's own,
-    # and may be listed without its package suffix (S4010 for S4010-1).
-    shapes = {s[:2] for p in structural.values() if p.sheet_number and (s := signature(normalize(p.sheet_number)))}
-    if any(signature(ref) and signature(ref)[:2] in shapes and not any(k.startswith(ref) for k in known) for ref in index):
+    if set_incomplete(pages, chunks, "structural"):
         return [], []  # part of the structural set was not uploaded
     if any(len(said[i]) < MIN_CHARS for i in structural):
         return [], []  # a schedule may be drawn as a picture

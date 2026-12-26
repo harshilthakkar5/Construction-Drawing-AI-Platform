@@ -801,6 +801,8 @@ def test_a_fraction_rating_is_compared_by_value():
         "RTU-3.1 100 MBH",  # a sub-tag
         "SEE 1/RTU-3 100 MBH",  # part of a reference
         "RTU-3 SET @ 100 MBH",  # the setting of the valve beside it
+        '4" G TO RTU-3\n4" G (100 MBH)',  # the load on the pipe beside it (7528's storm pipes, "4\" ST (125GPM)")
+        '4"RTU-3 (100 MBH)',  # a fitting of its pipe size
     ],
 )
 def test_look_alikes_are_not_tag_ratings(text):
@@ -1474,3 +1476,43 @@ def test_an_abbreviation_list_in_two_columns_defines_tbd():
     assert open_item_notes([page("p1", "G001")], [letters, meanings])[0] == []
     assert len(open_item_notes([page("p1", "G001")], [letters])[0]) == 1
     assert len(open_item_notes([page("p1", "G001")], [letters, meanings, chunk("c3", "p1", "BEAM SIZE TBD")])[0]) == 1
+
+
+def test_a_length_symbol_is_no_lintel():
+    # 7952 S-309 / S-307 beside a lintel schedule of L1.
+    assert rfi_checks.length_symbols(["2. L1, L2 = LENGTH OF SPANS 1,2", "L3 AND L4 ARE SPAN LENGTHS MEASURED"]) == {"L1", "L2", "L3", "L4"}
+    assert rfi_checks.length_symbols(["LINTEL L5 IS 8 INCHES"]) == set()
+
+
+def test_a_sheet_split_into_parts_is_not_missing():
+    pages = [page(f"p{i}", f"S-301.{i}") for i in (1, 2)] + [page("p3", "S-201.0")]
+    plan = chunk("c1", "p3", "SEE CONCRETE COLUMN SCHEDULE ON S-301.0. SEE 4/S-205.0")
+    found, _ = dangling_references(pages, [plan, chunk("i", "p3", "SHEET INDEX\nS-201.0\nS-301.1\nS-301.2\nS-302.0\nS-303.0\nS-304.0")])
+    assert [f.facts["missingSheet"] for f in found] == ["S-205.0"]
+
+
+def test_a_schedule_is_not_called_unused_when_a_plan_was_not_uploaded():
+    pages, chunks = _bp_project("P1 P2 P1")
+    chunks.append(chunk("i", "p1", "SHEET INDEX\nS0.02\nS1.1A\nS1.1B\nS2.1A\nS3.10\nS3.11"))
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
+def test_a_mark_convention_and_unbuilt_columns_are_not_open_items():
+    pages = [page("p1", "S-301.3")]
+    said = 'OFFSET COLUMNS ARE DESIGNATED AS B(-X\'-X")-5(X\'-XX") WHERE'
+    assert open_item_notes(pages, [chunk("c", "p1", said)])[0] == []
+    assert open_item_notes(pages, [chunk("c", "p1", 'X-#X\n#X@XX"\n24" DIA.\nN.I.C.')])[0] == []
+    assert open_item_notes(pages, [chunk("c", "p1", 'DOWELS #5@XX"\nN.I.C.')])[0]
+
+
+def test_a_series_named_once_speaks_for_every_mention():
+    # 7528 T-503: "ON T-600" cut off from "SERIES" by the next column.
+    pages = SET + [page("p4", "T-502", 4), page("p5", "T-602", 5)]
+    said = [chunk("c1", "p4", "REFER TO DOOR SCHEDULE ON T-600\nLOCAL ALARM\nSERIES"), index(sheets=("S-101", "S-102", "S-103", "T-502", "T-602"))]
+    series = chunk("c2", "p4", "SEE DOOR SCHEDULE ON T-600 SERIES")
+    assert len(dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600")])[0]) == 1
+    assert dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600"), series])[0] == []
+
+
+def test_a_locking_receptacle_is_no_luminaire():
+    assert rfi_checks._FASTENER_AFTER.match("-30R") and not rfi_checks._FASTENER_AFTER.match("-3")

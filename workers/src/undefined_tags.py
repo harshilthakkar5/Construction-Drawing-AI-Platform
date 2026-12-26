@@ -36,6 +36,8 @@ _NAMED_BEFORE = re.compile(r"([A-Z][A-Z/&.' -]{2,}[A-Z.]),[ \t]*(?:\n[ \t]*)?([A
 _NAMED_AFTER = re.compile(r"(?<![\w./-])([A-Z]{1,3}-\d{1,3}[A-Z]?)[ \t]*(?:[:=]|\s-\s)[ \t]*[A-Z]{3,}")
 _LEGEND = re.compile(r"\b(LEGEND|KEY ?NOTES?|SYMBOLS?|ABBREVIATIONS?)\b")
 _SCHEDULE = re.compile(r"\bSCHEDULES?\b")
+# "DESTRATIFICATION FAN (DF) SCHEDULE" says what a DF is, whatever numbers it lists (7528 M-601).
+_FAMILY_SCHEDULE = re.compile(r"\(([A-Z]{1,3})\)\s+SCHEDULE\b")
 # "3 1/2\" RIGID INSULATION R-19 MIN", "(R-15) CLOSED CELL SPRAY FOAM": an R-value, not a tag (Denver A-622).
 _INSULATION = re.compile(r"INSUL|BATT|RIGID|SPRAY FOAM|R-VALUE|\bMIN\b|\bC\.?I\.?\b")
 INSULATION_WINDOW = 40
@@ -57,6 +59,7 @@ def undefined_tags(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding
             continue
         upper = chunk.text.upper()
         legend = bool(_LEGEND.search(upper))
+        scheduled.update(m[1] for m in _FAMILY_SCHEDULE.finditer(upper))
         for m in TAG.finditer(upper):
             if legend:
                 named[m[1]].setdefault(m[2], (page, chunk, m.start(), m.end()))

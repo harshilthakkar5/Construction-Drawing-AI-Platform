@@ -545,6 +545,22 @@ def test_a_square_jog_moves_the_bubble_onto_its_line():
     assert grid.leader_target(bubble, segs) == (None, 318)
 
 
+def test_the_mask_behind_a_label_is_not_a_leader():
+    # 7952 PA-100.5 bubble 10: the label's white box and its diagonal, inside the circle.
+    bubble = fitz.Rect(822.8, 342.5, 858.8, 378.6)
+    segs = [(825.2, 350.1, 825.2, 374.5), (825.2, 374.5, 856.5, 350.1), (856.5, 350.1, 856.5, 374.5),
+            (840.8, 408.7, 840.8, 378.6)]
+    assert grid.leader_target(bubble, segs) == (None, None)
+
+
+def test_detail_numbers_laid_out_in_rows_are_no_grid():
+    # 7952 M-501 against F-500: one number cannot name a line each way.
+    details = rfi_grid.GridSystem("p", "black 39pt", {"1": 100, "4": 300, "5": 500}, {"1": 100, "4": 250, "9": 400})
+    assert details.usable_axes() == ()
+    plan = rfi_grid.GridSystem("p", "black 39pt", {"1": 100, "2": 300}, {"A": 100, "B": 250})
+    assert plan.usable_axes() == ("along_x", "along_y")
+
+
 def test_a_grid_line_met_by_a_dimension_line_is_not_a_jog():
     # Ops: bubble "BL", its line straight down, an 8" dimension touching it 5pt below.
     bubble = fitz.Rect(310, 100, 330, 120)

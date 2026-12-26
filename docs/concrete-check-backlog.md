@@ -230,3 +230,41 @@ Changed afterwards; the text checks' findings on the 15 earlier sets are identic
 After them: 4 findings, 3 real for other trades and 1 unclear. Not an unseen result any more.
 
 Source: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=7662`. Title-block box `.932,.947,.063,.047`.
+
+## Unseen sets, fifth run (26 Dec 2026)
+
+Looked for sets with more concrete. Same rules: the code as committed after the fourth run, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| 7952, Judge Doyle Square underground garage (five levels, cast in place, 46 structural sheets) | 247 | 14 | 1 | 0 | 0 | 13 |
+| 7528, Nakoosa Trail Fleet, Fire and Radio Shop (footings, precast walls, lift pits) | 367 | 26 | 7 | 8 | 1 | 10 |
+| **All ten unseen sets** | 1,527 | 116 | 24 | 31 | 3 | 58 |
+
+**7% real on 7952, 60% on 7528, 49% over the ten unseen sets** (unclear left out). A big concrete set was the hardest one yet: almost all its false findings came from things no earlier set does (details numbered in rows like a grid, a column schedule split over five sheets, a foundation plan left out of the PDF).
+
+Real and concrete or architectural: 10/S-204.0 on S-101.0, a detail that does not exist (7952); on 7528 the concrete pier schedule's two remarks never filled in ("1. SEE DETAIL ____", "4. SEE DETAIL ??/S-501"), S-551's "LOADS INDICATED ON S-002" with no S-002, the site signage sheet AS-005, and three wire mesh gates in the door schedule that no plan tags.
+
+Changed afterwards; the text checks' findings on the 16 earlier sets are identical before and after:
+
+- Grid reading: the white mask drawn behind a bubble's label (a box and its diagonal) was taken for a leader and moved line 10 of 7952 by 1'-9". A leader must lead away from its bubble. It also corrects line 8 on three garage (9361) sheets and lines D and N on two 9610 sheets.
+- Whole numbers on both axes are detail numbers, not a grid.
+- A 3-digit number with a letter over a sheet number (208V over E-501) is no detail.
+- A sheet X.0 that was split into X.1, X.2 … is not missing. "T-600 SERIES" anywhere speaks for every "T-600".
+- `schedule_not_used` says nothing when the sheet index lists a sheet of that discipline that was not uploaded (as `schedule_missing` already did).
+- A length's symbol ("L1, L2 = LENGTH OF SPANS") is no lintel; L16-30R is a receptacle, no luminaire.
+- "DESIGNATED AS B(-X'-X\")" is a naming rule, and Revit's blank bar text beside a column not in contract is not an open item.
+- A pad sized from approved shop drawings is the supplier's.
+- A flow printed on a pipe is not the drain's beside it. "DESTRATIFICATION FAN (DF) SCHEDULE" defines DF.
+- `trench_drain_missing` reads FLATWORK plans, accepts a trench drawn just past the last grid line it could read, and skips a shower's linear drain.
+- `wall_thickness_conflict` skips a dimension row marked NTS.
+- Sheets PA-, QG- and QS- are read (36 sheets had no number).
+- `wall_layout_conflict` keeps each sheet's walls for the run: on 7528 it laid 57 architectural plans under 11 structural ones and read them again each time (minutes, now under one).
+
+After them: 7952 has 1 finding, real; 7528 has 19, 18 real (10 for other trades) and 1 unclear. Not an unseen result any more.
+
+New: `concrete_item_no_detail` also reads a "THICKENED … SLAB, SEE STRUCTURAL" that no structural sheet draws (7528 A-521, under a steel stair). It fires once over the 18 sets.
+
+7528's bidder questions: eight about concrete or masonry, five of them findable from the drawings, none found. A thickened slab edge the architect draws and 5/S-511 does not (Add. 4 Q3), an empty wall tag on A-104 (Add. 3 Q8), and three about notes on the fire test pit and the floor joint along grid 17.
+
+Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=8290` (7952's set, "FOR REFERENCE ONLY") and `...ContractNumber=7528`. Title-block boxes `.925,.945,.07,.04` and `.895,.93,.1,.052`.

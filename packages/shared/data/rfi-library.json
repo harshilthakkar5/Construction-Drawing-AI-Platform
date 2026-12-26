@@ -629,7 +629,8 @@
    "catalogue": [],
    "codeChecks": [
     "unscheduled_mark",
-    "missing_detail"
+    "missing_detail",
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -828,7 +829,8 @@
    "catalogue": [],
    "codeChecks": [
     "unscheduled_mark",
-    "missing_detail"
+    "missing_detail",
+    "concrete_item_no_detail"
    ]
   },
   {

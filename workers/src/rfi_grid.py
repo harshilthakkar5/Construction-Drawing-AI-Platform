@@ -128,6 +128,11 @@ class GridSystem:
         Two side-by-side details bubbling a line once each say nothing about
         the other axis (S1.102 against A3.36), so that sheet is not compared."""
         axes = ("along_x", "along_y")
+        # One number cannot name a line each way: whole numbers on both axes are
+        # the DETAIL numbers of a detail sheet (7952 M-501, F-500), not a grid.
+        both = {*self.along_x, *self.along_y}
+        if len(self.along_x.keys() & self.along_y.keys()) >= 2 and all(label.isdigit() for label in both):
+            return ()
         if not self.repeats_a_label():
             return axes
         i = {"along_x": 0, "along_y": 1}

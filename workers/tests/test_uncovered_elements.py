@@ -43,12 +43,21 @@ def test_pads_each_trade_leaves_to_the_other():
     {"C400": "EX GENERATOR PAD"},                                                            # 9289 C 102
     {"M301": "HOUSEKEEPING PAD (TYP)", "A201": '4" CONCRETE PAD BY GC'},
     {"M301": "HOUSEKEEPING PAD, SEE 17/S501"},
+    {"M301": "COORDINATE GENERATOR SIZE AND\nGENERATOR PAD SIZE AND LOCATION WITH APPROVED\nSHOP DRAWINGS"},  # 7952 E-400
+    {"A101": "THICKENED CONCRETE SLAB,\nSEE STRUCTURAL DRAWINGS", "S100": "THICKENED SLAB AT CMU WALLS"},
+    {"A101": "THICKENED SLAB AT STAIR, SEE 5/A201"},
     {"M301": "COORDINATE WITH LAYOUT OF EQUIPMENT PADS, PIPING, DUCTWORK"},
     {"M301": "RUN CABLE THRU HDPE INNERDUCT TO LIGHT POLE. LEAVE 40 FEET"},                     # 9086 Q601
     {"C400": 'DUMPSTER ENCLOSURE AREA WITH 6" DEPTH CONCRETE PAD, SEE DETAIL ON SHEET C 601'},
 ])
 def test_an_item_sized_somewhere_or_not_new_says_nothing(said):
     assert _run(no_detail.CHECK, **said) == []
+
+
+def test_a_thickened_slab_left_to_a_structure_that_draws_none():
+    (f,) = _run(no_detail.CHECK, A101="STEEL STAIR AND RAILING, PAINTED\nTHICKENED CONCRETE SLAB,\nSEE STRUCTURAL DRAWINGS")  # 7528 A-521
+    assert f.facts["item"] == "thickened slab" and f.facts["sentTo"] == "structural"
+    assert rfi_review.mark_is_element(f, {"name": "Slab thickenings"})
 
 
 def test_silence_is_not_claimed_over_sheets_that_were_not_read():

@@ -26,9 +26,11 @@ _TRENCH = re.compile(r"\bTRENCH\s+DRAINS?\b", re.I)
 _HINT = re.compile(r"TD-?\d|\bTD\b|TRENCH DRAIN", re.I)
 _EXISTING = re.compile(r"\(E\)|\bEX(?:IST(?:ING)?)?\b", re.I)
 # A plan of the slab on grade, by the words on it: reading a sheet's grid takes seconds.
-_ON_GRADE = re.compile(r"\b(?:FOUNDATION|SLAB)[ \w-]{0,20}\bPLAN\b|\bPARTIAL\s+FOUNDATION\b"
+_ON_GRADE = re.compile(r"\b(?:FOUNDATION|SLAB|FLATWORK)[ \w-]{0,20}\bPLAN\b|\bPARTIAL\s+FOUNDATION\b"
                        r"|^(?!.*\b(?:SEE|REFER|PER)\b).{0,20}\b(?:FIRST|1ST|GROUND)\s+FLOOR\b[ \w-]{0,20}\b(?:PLAN|AREA|ZONE)\b",
                        re.I | re.M)
+# "TD-2 | TRENCH DRAIN | ZURN | 30\" LONG … LINEAR SHOWER DRAIN" (7528's fixture schedule).
+_SHOWER = r"\b(?:(?!\bTD-?\d)[\s\S]){0,160}\bSHOWER"
 MIN_FT = 8.0                    # a channel drain in a shower or at a door is shorter
 MIN_GAP_IN, MAX_GAP_IN = 3.0, 24.0
 TAG_FT = 6.0                    # a tag sits this close to its drain
@@ -176,6 +178,7 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
         return seen_plans[s.id]
 
     found: dict[str, list] = {}
+    shower = lambda tag: any(re.search(re.escape(tag) + _SHOWER, said[r.id], re.I) for r in rows if r.discipline == "plumbing")
     for p in rows:
         if p.discipline != "plumbing" or not plan(p) or not _HINT.search(said[p.id]):
             continue
@@ -196,6 +199,10 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
                         continue
                     (x0, y0), (x1, y1) = ends
                     gx, gy = there["grid"]
+                    # Past this plan's last READ grid line it may still draw the drain (7528 S-111A, line 16).
+                    if drawn_at(("h", y0, x0, x1) if c[0] == "h" else ("v", x0, y0, y1), drawn, there["ppf"]):
+                        looked = None
+                        break
                     # The part of the drain this plan covers.
                     x0, x1 = max(x0, min(gx.values())), min(x1, max(gx.values()))
                     y0, y1 = max(y0, min(gy.values())), min(y1, max(gy.values()))
@@ -213,7 +220,7 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             notes.append(f"Trench drains on {page_label(p)}: could not read the drawing ({type(exc).__name__})")
     out = []
     for tag, hits in sorted(found.items()):
-        if not any(r.id in reviewed for p, _, _, _, looked in hits for r in [p] + [v[0] for v in looked.values()]):
+        if shower(tag) or not any(r.id in reviewed for p, _, _, _, looked in hits for r in [p] + [v[0] for v in looked.values()]):
             continue
         evidence, seen = [], set()
         for p, page, here, c, looked in hits:

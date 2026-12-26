@@ -73,3 +73,11 @@ def test_nothing_is_said_when_they_agree_or_it_cannot_be_known():
 
 def test_a_ledge_line_in_the_wall_is_part_of_it():
     assert st.walls([0, 4.5, 15], 9.0)[0][0] == 20 and st.walls([0, 9, 60, 69], 9.0) == [[12.0], [12.0]]
+
+
+def test_a_section_broken_along_its_length_dimensions_no_wall():
+    # 7528 8/S-503: "20'-6\" NTS", 1'-0", "23'-2\" NTS" along a lift pit; 1'-0" is the drain in its floor.
+    segs = [(100, 50, 118, 50), (98, 52, 102, 48), (116, 52, 120, 48)]
+    length = ("1'-0\"", (103, 40, 115, 47), "h")
+    assert [d[0] for d in st.dimensioned([length], segs, 18.0)] == [12]
+    assert st.dimensioned([length, ("20'-6\" NTS", (40, 40, 80, 47), "h")], segs, 18.0) == []

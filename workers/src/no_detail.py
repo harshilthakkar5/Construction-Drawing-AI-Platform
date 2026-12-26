@@ -56,12 +56,17 @@ ITEMS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern, str]] = {
         re.compile(r"\b(?:DUMPSTER|TRASH)\s+(?:PADS?|ENCLOSURES?)\b"),
         re.compile(r"\b(?:DUMPSTER|TRASH)\s+(?:PADS?|ENCLOSURES?)\b"),
         re.compile(r"dumpster", re.I), "the pad thickness and the enclosure footing"),
+    # Madison 7528 A-521's stair stands on one, and no structural sheet thickens a slab.
+    "thickened slab": (
+        re.compile(r"\bTHICKENED\s+(?:CONC(?:RETE|\.)?\s+)?SLABS?\b(?=[^.]{0,25}\bSTRUCT)"),
+        re.compile(r"\bTHICKEN\w*|\bTURN(?:ED)?[\s-]?DOWNS?\b"),
+        re.compile(r"thicken", re.I), "its depth, width and extent"),
 }
 NAMED_IS_ANSWERED = {"light pole bases"}  # the plan calls for the pole; only its detail says "pole base"
 _SITE_PAD = re.compile(r"\b(?:DUMPSTER|TRASH|REFUSE)\b")
 _LAYOUT = re.compile(r"\b(?:COORDINATE\s+WITH|LAYOUT\s+OF|MOUNTED|ON)\b[^.]*$|\b(?:TO|FROM)\s+(?:THE\s+)?$")
 _NOT_NEW = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
-_OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|MANUFACTURER)\b|\bUTILITY\s+COMPANY\b|\bAIMED\s+AT\b")
+_OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|MANUFACTURER)\b|\bUTILITY\s+COMPANY\b|\bAIMED\s+AT\b|\bSHOP\s+DRAWINGS?\b|\bWITH\s+APPROVED\b")
 # A thickness, depth or height beside the item; the 6" a pad runs past its equipment is not one.
 _SIZE = re.compile(r"""\d\s*["”]\s*(?:THICK|THK|DEEP|HIGH|H\b|TALL|DEPTH)|(?:DEPTH|THICKNESS|HEIGHT|EMBED\w*)\s*(?:OF\s*|=\s*|:\s*)?\d""")
 _SIZE_BEFORE = re.compile(r"""(?<!['\d-])\d{1,2}(?:\s\d/\d)?\s*["”]\s*(?:THICK\s+|DEEP\s+|DEPTH\s+)?(?:CONC(?:RETE|\.)?\s+)?(?:HOUSE[\s-]?KEEPING\s+|EQUIP(?:MENT|\.)?\s+)?$""")

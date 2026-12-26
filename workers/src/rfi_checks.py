@@ -399,6 +399,7 @@ _KEYWORD_REF = re.compile(
 # "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981),
 # "REFER TO M200 SHEETS" is M201N, M202N ... (8595)
 _SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+(?:SERIES|SHEETS)\b|['\u2019]S\b")
+_SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})\s+SERIES\b")
 # "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
@@ -544,6 +545,17 @@ _LEGEND_LABEL = re.compile(
 )
 
 
+def set_incomplete(pages: list[Page], chunks: list[Chunk], discipline: str) -> bool:
+    """Whether the sheet index lists a sheet of this discipline that was not uploaded, so
+    nothing may be called absent from its drawings."""
+    known = {normalize(n) for p in pages for n in (p.sheet_number, *(p.region_text or "").split()) if n}
+    # An index page's other text holds tokens like "S1"; a sheet has as many digits as the set's own,
+    # and may be listed without its package suffix (S4010 for S4010-1).
+    shapes = {s[:2] for p in pages if p.discipline == discipline and p.sheet_number and (s := signature(normalize(p.sheet_number)))}
+    return any(signature(ref) and signature(ref)[:2] in shapes and not any(k.startswith(ref) for k in known)
+               for ref in sheet_index(pages, chunks) or ())
+
+
 def _line_at(text: str, start: int, end: int) -> str:
     return text[text.rfind("\n", 0, start) + 1 : (text.find("\n", end) + 1 or len(text) + 1) - 1]
 
@@ -621,6 +633,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     renumbered: set[str] = set()
     examples = 0
 
+    # "ON T-600" over "SERIES", another column's words between them, beside a whole "T-600 SERIES" (7528).
+    series = {normalize(m[1]) for c in chunks for m in _SERIES_NAME.finditer(c.text.upper())}
     ocr_only = 0
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
@@ -639,7 +653,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         for token, start, end, stacked in refs:
             ref = normalize(token)
             sig = signature(ref)
-            if sig is None or ref in known:
+            if sig is None or ref in known or ref in series:
                 continue
             prefix, digits, trailing = sig
             if prefix in dotted and "." not in token:
@@ -669,6 +683,10 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
                 and digits not in digits_by_prefix[prefix]
             )
             if digits not in digit_counts and not old_number:
+                continue
+            # "SEE COLUMN SCHEDULE ON S-301.0": the sheet was split into S-301.1 to S-301.5 (7952).
+            split = re.compile(re.escape(token.upper()[:-1]) + r"[1-9]") if re.search(r"\d\.0$", token) else None
+            if split and sum(bool(split.fullmatch((p.sheet_number or "").upper())) for p in live) >= 2:
                 continue
             # When the set HAS sheets of this prefix, the reference must be
             # numbered like them: JETRIGHT numbers its electrical sheets E2.01,
@@ -889,6 +907,8 @@ _FASTENER_AFTER = re.compile(
     r"|^(?:\s*\d+)?(?:\s*\d+/\d+)?\s*X\s*\d"
     # ...or a sheet-metal gauge or a galvanized coating: "G90 GALV.", "16 GA."
     r"|^\W{0,3}(?:GA\.?\b|GAUGE\b|GAGE\b|GALV|COATING\b)"
+    # ...or a NEMA locking receptacle: "L16-30R" (7528), no luminaire L16.
+    r"|^-\d{2}[RP]\b"
 )
 
 # A mark-shaped token in a FIRE-RATING LISTING is a listing number, not a drawn
@@ -967,6 +987,17 @@ _GRADE_AFTER = re.compile(
     r"^\s*(?:(?:,|OR|AND|&|/)\s*[A-Z]\d{2,4}\s*)*(?:STEEL|GRADE|GR\.?\s*\d|MATERIAL|PLATES?\b|RODS?\b|REBAR|REINFORC)"
 )
 _MARK_TOKEN = re.compile(r"(?<![\w./-])([A-Z]{1,3}-?\d{1,4}[A-Z]?)(?![\w/])")
+
+
+# "L1, L2 = LENGTH OF SPANS", "L1 AND L2 ARE SPAN LENGTHS" (7952's slab and beam details): a
+# length's symbol, no lintel missing from the lintel schedule.
+_LENGTH_SYMBOLS = re.compile(
+    r"\b([A-Z]\d(?:\s*(?:,|AND|&)\s*[A-Z]\d)*)\s*(?:=|ARE|IS)\s+(?:THE\s+)?(?:CLEAR\s+)?(?:SPAN\s+)?LENGTHS?\b")
+
+
+def length_symbols(texts) -> set[str]:
+    """The symbols a note defines as lengths. Pure."""
+    return {s for t in texts for m in _LENGTH_SYMBOLS.finditer(t.upper()) for s in re.findall(r"[A-Z]\d", m.group(1))}
 
 
 def catalogue_ids(texts) -> set[str]:
@@ -1081,7 +1112,8 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
     PC) over at least MIN_SCHEDULE_MARKS of its marks. Shared by the two schedule checks."""
     sheet_keys = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     sheet_numbers = {p.sheet_number.upper() for p in pages if p.sheet_number}
-    callout_ids: dict[str | None, set[str]] = {None: detail_ids(c.text for c in chunks)}  # None: on every sheet
+    # None: on every sheet
+    callout_ids: dict[str | None, set[str]] = {None: detail_ids(c.text for c in chunks) | length_symbols(c.text for c in chunks)}
     discipline_of = {p.id: p.discipline for p in pages}
     # ...and beside one of THIS set's sheet numbers when they carry no dot: Ops writes
     # detail E4 of A503 as "E4" over "A503", which read as equipment E4 missing from a schedule.
@@ -1466,6 +1498,9 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
         if not any(chunk.page_id in schedule_pages[f] or (own and by_page[schedule_chunk[f].page_id].discipline == own)
                    for f in used):
             continue
+        # 7952's strip footings SF2-SF6: the foundation plan that tags them was not in the PDF.
+        if own and set_incomplete(pages, chunks, own):
+            continue
         listed = sorted({m for c in chunks if c.id in schedule_body[family] for m in marks_of(c).get(family, ())},
                         key=lambda m: (len(m), m))
         title = schedule_name[family]
@@ -1600,7 +1635,11 @@ def defined_acronyms(texts) -> set[str]:
 
 # "B/ FTG ELEV. NOTED THUS [±XX'-XX\"]", "[ x'-xx\" ] INDICATES BOTTOM OF FOOTING" (River Bend S1.1),
 # "SUBSCRIPT (XX\")" (8981 A-002): the X's stand for a value the plan prints.
-_SAMPLE_BEFORE = re.compile(r"\b(?:THUS|SUBSCRIPT|SUFFIX|SYMBOL)\W*$")
+# "OFFSET COLUMNS ARE DESIGNATED AS B(-X'-X\")-5(X'-XX\")" (7952's column schedules).
+_SAMPLE_BEFORE = re.compile(r"\b(?:THUS|SUBSCRIPT|SUFFIX|SYMBOL)\W*$|\bDESIGNATED AS\b[^\n]{0,24}$")
+# Revit's unfilled bar text, printed for a column another contract builds ("#X@XX\"" over "24\" DIA. / N.I.C.", 7952).
+_BLANK_BARS = re.compile(r"#X\s*@\s*$")
+_NOT_IN_CONTRACT = re.compile(r"\bN\.\s?I\.\s?C\b|\bNOT IN CONTRACT\b")
 _SAMPLE_AFTER = re.compile(r"\W*\b(?:INDICATES?|DENOTES?|REPRESENTS?)\b")
 _LEGEND_HEADING = re.compile(r"(?m)^[^\n]{0,40}\b(?:LEGEND|SYMBOLS)\b[ \t]*:?[ \t]*$")
 
@@ -1612,7 +1651,7 @@ def legend_symbol(upper: str, start: int, end: int) -> bool:
     a, b = upper.rfind("\n", 0, start) + 1, upper.find("\n", end)
     line = upper[a : b if b != -1 else len(upper)]
     if upper[start:end].endswith('XX"') and (
-        _SAMPLE_BEFORE.search(upper[max(0, start - 20) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
+        _SAMPLE_BEFORE.search(upper[max(0, start - 40) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
     ):
         return True
     m = re.fullmatch(r"\s*([A-Z]{2,4})\s*X{1,3}'\s*-\s*XX+\"\s*", line)
@@ -1649,6 +1688,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     glossaries = {c.page_id for c in chunks if _TBD_LINE.search(c.text)} & {
         c.page_id for c in chunks if _TBD_MEANT.search(c.text)}
     legends = {c.page_id for c in chunks if _LEGEND_HEADING.search(_upper(c.text))}
+    nic = {c.page_id for c in chunks if _NOT_IN_CONTRACT.search(_upper(c.text))}
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
@@ -1661,6 +1701,8 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             if meaning == _VARIES and page.discipline != "structural":
                 continue
             if any(a <= start and end <= b for a, b in defined) or legend_symbol(upper, start, end):
+                continue
+            if chunk.page_id in nic and _BLANK_BARS.search(upper[max(0, start - 6) : start]):
                 continue
             if _TITUS.search(upper[max(0, start - 30) : start]):
                 continue
@@ -1835,6 +1877,8 @@ _UNIT_NOUN = {
 RATING_WINDOW_CHARS = 40
 # "SET @ 0.5 GPM" is a balancing valve's setting printed near the tag (Madison 9086 P202: FD-1, a floor drain).
 _VALVE_SETTING = re.compile(r"\bSET\s*(?:@|AT|TO)\s*$")
+# "4\" ST TO RD-3" over "4\" ST (125GPM)": the flow of the pipe printed there, not of the drain (7528).
+_PIPE_FLOW = re.compile(r"\d\s*[\"”]\s*[A-Z-]{1,6}\s*\(\s*$")
 _NECK_SIZE = re.compile(r"\d{1,2}\s*\"?\s*[ØΦ]|(?<![\d/])\d{1,2}\s*[X/]\s*\d{1,2}(?![\d/])")
 # Words that make two ratings of one unit two different QUANTITIES of one piece
 # of equipment: "RTU-3 HEATING INPUT 100 MBH" on one sheet and "RTU-3 HEATING
@@ -1899,6 +1943,8 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     tags = list(_TAG.finditer(upper))
     out = []
     for i, m in enumerate(tags):
+        if upper[: m.start()].rstrip()[-1:] in ('"', "”"):
+            continue  # "4\"FCO-2": a fitting of its pipe size, and the flow near it is the pipe's
         stop = min(m.end() + RATING_WINDOW_CHARS, tags[i + 1].start() if i + 1 < len(tags) else len(upper))
         window = upper[m.end() : stop]
         by_unit: dict[str, list[re.Match]] = {}
@@ -1909,7 +1955,7 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             if len(found) != 1:
                 continue
             r = found[0]
-            if _VALVE_SETTING.search(window[: r.start()]):
+            if _VALVE_SETTING.search(window[: r.start()]) or _PIPE_FLOW.search(window[: r.start()]):
                 continue
             try:
                 value = _rating_value(r.group(1))

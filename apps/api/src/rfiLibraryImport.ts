@@ -103,8 +103,8 @@ export const LINKS: Record<string, Link> = {
   "CE-04-10-Q01": { codeChecks: ["unscheduled_mark"] },
   "CE-06-01": { catalogue: ["FL02"] },
   // Slab thickenings and thickened edges: a TS mark with no row, a note pointing at the wrong detail.
-  "CE-06-03": { codeChecks: ["unscheduled_mark", "missing_detail"] },
-  "CE-04-11": { codeChecks: ["unscheduled_mark", "missing_detail"] },
+  "CE-06-03": { codeChecks: ["unscheduled_mark", "missing_detail", "concrete_item_no_detail"] },
+  "CE-04-11": { codeChecks: ["unscheduled_mark", "missing_detail", "concrete_item_no_detail"] },
   "CE-06-06": { catalogue: ["FL04"], codeChecks: ["trench_drain_missing"] },
   "CE-07-01": { catalogue: ["C01"] },
   "CE-07-01-Q01": { codeChecks: ["unscheduled_mark", "unmarked_element", "unsized_column"] },

@@ -296,3 +296,10 @@ def test_a_note_stored_bottom_up_is_read_top_down():
     assert dm.reading_order(lines) == lines
     mixed = [lines[2], lines[0], lines[4]]  # not simply upside down
     assert dm.reading_order(mixed) == mixed
+
+
+def test_a_voltage_over_a_sheet_number_is_no_detail():
+    target = (_page("p1", "E-501", 1), _entry({"1": "A", "2": "B", "3": "C"}))
+    target[1]["printed"] = {"1": 20, "2": 20, "3": 20}
+    source = (_page("p2", "E-400", 2), _entry(links=[("208V", "E-501"), ("9", "E-501")]))
+    assert [m["detail"] for m in dm.missing_details([source], [target])] == ["9"]

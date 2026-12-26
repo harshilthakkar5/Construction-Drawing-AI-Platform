@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 11
+STYLED_VERSION = 12
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
@@ -402,7 +402,9 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
                 short = dist(end) - radius <= bubble.width
                 diagonals = [(t, joined(end, t)) for t in touching(end) if t is not stub]
                 for diag, bend in diagonals:
-                    if bend is None:
+                    # A leader leads AWAY; the white mask behind a label (its box and one
+                    # diagonal, 7952 PA-100.5's bubble 10) turns back.
+                    if bend is None or dist(bend) <= dist(end):
                         continue
                     jog = (allow_jog and short and (vertical(diag) if horizontal(stub) else horizontal(diag))
                            and not carries_on(stub, start, end))

@@ -121,11 +121,11 @@ def with_openings(walls: list[Wall], lines: Lines, ppf: float) -> list[tuple[Wal
     return out
 
 
-def missing(sheet: dict, arch: Lines) -> tuple[list[tuple[Wall, Wall]], tuple[float, float]] | None:
+def missing(sheet: dict, arch: Lines, arch_walls: list[Wall] | None = None) -> tuple[list[tuple[Wall, Wall]], tuple[float, float]] | None:
     """([(length, length facing it)], shift): structure's walls with an opening
     that the architect's plan leaves blank. None: the sheets do not line up. Pure."""
     ppf, walls = sheet["ppf"], sheet["walls"]
-    move = shift(walls_of(arch, ppf), walls, ppf)
+    move = shift(walls_of(arch, ppf) if arch_walls is None else arch_walls, walls, ppf)
     if move is None:
         return None
     on = [[(p + move[1 - i], a + move[i], b + move[i], w) for p, a, b, w in arch[i]] for i in (0, 1)]
@@ -198,9 +198,15 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
 
     notes: list[str] = []
 
+    sheets: dict[str, dict | None] = {}
+
     def read(row):
-        page = open_page(row.document_id, row.page_number)
-        return page, (_read(page) if page is not None else None)
+        """One sheet's lines and walls, kept for the run: every structural plan is laid over every architectural one."""
+        if row.id not in sheets:
+            page = open_page(row.document_id, row.page_number)
+            got = _read(page) if page is not None else None
+            sheets[row.id] = {**got, "walls": walls_of(got["lines"], got["ppf"])} if got else None
+        return sheets[row.id]
 
     out, reported = [], set()
     for s in plans(pages, "structural"):
@@ -210,15 +216,14 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             """`missing` of the pair, None when they say nothing about each other."""
             if floor and floor_of(a.region_text) not in (None, floor):
                 return None
-            _, other = read(a)
-            return missing(sheet, other["lines"]) if other and other["ppf"] == sheet["ppf"] else None
+            other = read(a)
+            return missing(sheet, other["lines"], other["walls"]) if other and other["ppf"] == sheet["ppf"] else None
 
         try:
-            page, sheet = read(s)
+            sheet = read(s)
             if not sheet:
                 continue
-            walls = walls_of(sheet["lines"], sheet["ppf"])
-            sheet = {**sheet, "walls": walls, "openings": with_openings(walls, sheet["lines"], sheet["ppf"])}
+            sheet = {**sheet, "openings": with_openings(sheet["walls"], sheet["lines"], sheet["ppf"])}
             if not sheet["openings"]:
                 continue
             near = plans(pages, "architectural")
@@ -231,6 +236,7 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             for a in plans(every or pages, "architectural"):
                 got = None if a.id in done else compare(a, sheet)
                 walls = [w for w in walls if got is None or w in got[0]]
+            page = open_page(s.document_id, s.page_number)
             grid = _grid(page)
         except Exception as exc:  # one unreadable drawing is a note, never a failed scan
             notes.append(f"Wall layout on {page_label(s)}: could not read the drawing ({type(exc).__name__})")
