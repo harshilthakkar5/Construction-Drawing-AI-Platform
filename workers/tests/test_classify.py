@@ -411,7 +411,8 @@ def test_an_area_suffix_is_part_of_the_sheet_number():
 def test_architectural_two_letter_prefixes_are_sheets():
     """AS (site), AD (demolition) and AI (interiors) sheets had no number and took their
     neighbour's discipline: 9361's AD1000-1 was filed Structural."""
-    for text, sheet in (("600 AS101 427", "AS101"), ("HASE 1 AD1000-1", "AD1000-1"), ("AI101", "AI101")):
+    for text, sheet in (("600 AS101 427", "AS101"), ("HASE 1 AD1000-1", "AD1000-1"), ("AI101", "AI101"),
+                        ("Sheet Name Sheet Number AG001 SHEET INDEX AND STAMPS", "AG001")):
         assert classify.classify_region_text(text, None)[:2] == (sheet, "architectural")
     assert classify.classify_by_rules("SAME AS 101") is None
 

@@ -2741,7 +2741,7 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, and 8587: none. Quote 55%, the seven
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Quote 53%, the eight
     unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2856,7 +2856,7 @@ false one is a question someone has to answer:
     (TOP OF SLAB / T/SLAB), with ≥ 2 other tops, more of them, below it; the section sheet it points to is cited when its tops differ.
     Navy tower bidder Q23 (S-120 "TOF 100'-0\"" against D3/S-320's 97'-2"). Medium. Its only finding over the eight bid sets. Linked to F02
     and CE-04-04.
-  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text) — one named floor level marked at two heights
+  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text; a head whose height is printed ABOVE its name is not read, 7662) — one named floor level marked at two heights
     on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
     just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
     alone on the next line or after EL./=; a sheet giving two heights (split level), three heights in all, 10 ft or
@@ -3088,7 +3088,7 @@ false one is a question someone has to answer:
     sheet of several views keeps an axis whose every line is bubbled more than once at one position
     (`GridSystem.usable_axes`: A101's first-floor and mezzanine plans share the numbered lines). Five local sets: only
     the new A101/S200 finding (bidder Q51's likely cause); Parks' mechanical sheets join the plumbing dispute.
-    DIAMOND bubbles (`grid._diamond_bubbles`, `GRID_CACHE_VERSION` / `STYLED_VERSION` 11, `FACTS_VERSION` 9): Madison
+    DIAMOND bubbles (`grid._diamond_bubbles`, `GRID_CACHE_VERSION` / `STYLED_VERSION` 11, `FACTS_VERSION` 10): Madison
     9086's S sheets draw each as four 45-degree strokes. Wall and note tags are diamonds too, so a row counts only when
     its names run in order and most have a line running ≥ 3 widths ACROSS it (`_line_runs`; grids 7-45, tag leaders
     0.8-1.6). `1*` / `B.5*` are names (a second building's grid), never `1`. Over 15 sets only 9086 gains grids; its one

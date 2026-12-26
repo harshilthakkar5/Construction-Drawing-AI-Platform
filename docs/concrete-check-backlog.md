@@ -207,3 +207,26 @@ Not read there: the 42 electrical sheets are pictures and the civil notes are dr
 **Diamond grids, read since (same day).** `grid._diamond_bubbles` reads S100, S101, S102 and S801 (four 45-degree strokes round one label), and `STYLED_LABEL` takes a star (`1*`, `B.5*`: one building's lines, never the other's `1`), which also gives 9086's architectural and MEP plans of the starred building a grid. Diamonds are also wall, window and note tags on about 30 other sheets of the 15 sets, so a row counts only when its names run in order and most of its diamonds have a line running 3 widths or more across the row (grids run 7 to 45, a wall tag's leader 0.8 to 1.6): no other sheet of the 15 sets gains a grid. It gave 9086 one new finding, real: line 13 to 11 is 84'-0" on A101 / A111 and 83'-8" on S101 / S102 (S101 prints 58'-8" to line 11.5). `grid_spacing` now files such a pair of pairs as ONE finding.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9086` (and 8587). Title-block boxes: 9086 `.86,.89,.125,.1`; 8587 `.9,.885,.085,.072`.
+
+## Unseen sets, fourth run (26 Dec 2026)
+
+Same rules: the code as committed after the diamond grids, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| 7662, Pinney Library (interior fit-out in a new building, one patio) | 98 | 9 | 0 | 3 | 1 | 5 |
+| **All eight unseen sets** | 913 | 76 | 16 | 23 | 2 | 35 |
+
+**38% real on 7662, 53% over the eight unseen sets** (unclear left out). It has two structural sheets and one concrete question, about the fill's specification, which the drawings cannot answer. S000, S100, A320 and A321 were read by eye against each other: slab, curb, fence post footings and slab heights agree. One concrete gap by eye that no check looks for: 13/A312 pours a concrete infill in the existing hollow-core floor with "REINFORCING AND ANCHORAGE INTO EXISTING STRUCTURE AS REQUIRED", and no structural sheet details it.
+
+Changed afterwards; the text checks' findings on the 15 earlier sets are identical before and after:
+
+- A level head whose height is printed above its name is not read (the line below was a ceiling height or a dimension). On the earlier sets it reads fewer level heads (9782 Ops 46 to 34, 8595 84 to 39, most of the latter misreads).
+- An open item whose note carries on under the marker ("TO BE DETERMINED BY" over "ARCHITECT IN THE FIELD") is read with that line.
+- "TITUS" then "TBD" is a diffuser model.
+- `AG001` is an architectural sheet: the four AG sheets had no number and were filed as civil.
+- A flat line beside a "BL-1" label divided by zero, and the sheet was stored as having no grid: here A101, the main floor plan, and A141. `FACTS_VERSION` 10 reads those sheets again.
+
+After them: 4 findings, 3 real for other trades and 1 unclear. Not an unseen result any more.
+
+Source: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=7662`. Title-block box `.932,.947,.063,.047`.

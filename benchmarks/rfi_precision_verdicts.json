@@ -1579,6 +1579,69 @@
    "subject": "Grid spacing 13-11 differs between A101 and S101",
    "verdict": "real",
    "why": "S101 prints 58'-8\" from 13 to 11.5 and draws it; A101 (and A111 against S102) draws 59'-0\", so line 13, which carries the new HSS10 columns and F1 footings, sits 4\" apart on the two sets"
+  },
+  {
+   "set": "7662",
+   "check": "dangling_reference",
+   "subject": "Sheet L-1.1 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "the landlord's site plan sends the planters to a landscape sheet the set does not hold"
+  },
+  {
+   "set": "7662",
+   "check": "dangling_reference",
+   "subject": "Sheet M452 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "refrigerant sensor details; the mechanical sheets run M000 to M600 with no M452"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on C-1.1: \"CSM LOT # TBD\"",
+   "verdict": "unclear",
+   "why": "a survey map's lot number, still to be recorded; nothing to build is left open"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on T602: \"TBD\" in VIDEO CONFERENCING CODEC WITH LAN CONNECTION AND MINIMUM ONE (2 entries)",
+   "verdict": "real-other-trade",
+   "why": "the projector screen's maker and model; Addendum 2 revised this schedule"
+  },
+  {
+   "set": "7662",
+   "check": "level_elevation_conflict",
+   "subject": "Level 1 elevation: 3' - 6 11/16\" on A320, 12' - 0\" on A310",
+   "verdict": "false",
+   "why": "the export prints a level's height above its name, so the line below was a ceiling height or a dimension"
+  },
+  {
+   "set": "7662",
+   "check": "level_elevation_conflict",
+   "subject": "Level 2 elevation: 16' - 0\" on A300, 14' - 8 1/4\" on A310",
+   "verdict": "false",
+   "why": "the export prints a level's height above its name, so the line below was a ceiling height or a dimension"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on A101.1: \"FINAL LOCATION TO BE DETERMINED\"",
+   "verdict": "false",
+   "why": "floor boxes, settled with the owner through the shop drawings; the note carries on on the next line"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on A151: \"TO BE DETERMINED BY\"",
+   "verdict": "false",
+   "why": "pendant height, set by the architect in the field"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on M600: \"TBD\" in LINEAR DIFFUSER SCHEDULE (5 entries)",
+   "verdict": "false",
+   "why": "TBD is the Titus diffuser's model, beside its return, the TBR"
   }
  ]
 }

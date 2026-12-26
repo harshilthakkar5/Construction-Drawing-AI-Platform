@@ -22,6 +22,7 @@
     {"id": "8595", "name": "Madison Public Market (renovation of a fleet building, 237 sheets)", "drawings": ["8595_Exhibit-A_drawings.pdf"], "addenda": ["Addendum 4"]},
     {"id": "9289", "name": "Unit Well 19 Treatment System Addition; no bidder questions were published, so it scores precision only", "drawings": ["9289 Plans.pdf, 95 sheets"], "addenda": ["Addenda 1-6"]},
     {"id": "9086", "name": "Metro Transit Hanson Rd Bus Facility Remodel", "drawings": ["9086-Exhibit-A-Drawings.pdf, 160 sheets"], "addenda": ["9086 Addendum 2.pdf"]},
+    {"id": "7662", "name": "Pinney Library", "drawings": ["7662 Exhibit A - Plans Dated November 30-2018.pdf, 98 sheets"], "addenda": ["7662 Addendum 01 letter 1-11-19.pdf", "7662 Addendum 2_013119.pdf"]},
     {"id": "8587", "name": "Tenney Park Beach Shelter; no bidder questions were published, so it scores precision only", "drawings": ["8587_EXHIBIT A_TenneyParkBeachShelter_PLANS.pdf, 25 sheets"], "addenda": ["Addenda 1-2"]}
   ],
   "questions": [
@@ -84,6 +85,7 @@
     {"id": "8595-a4-q", "set": "8595", "q": "Please provide retaining wall top of wall elevations on the landscaping plans (L200).", "answer": "Top of wall elevations added to the seat walls on L200 by Addendum 4.", "discipline": "L", "type": "missing_value", "findable": true, "sheets": ["L200"], "mentions": ["wall", "top|TW|T.O. WALL"]},
     {"id": "9086-a2-q14", "set": "9086", "q": "What are the retaining walls built from?", "answer": "The walls are block and sit on a concrete foundation. The guardrail has been eliminated.", "discipline": "A+S", "type": "drawn_conflict", "findable": true, "sheets": ["A101", "C500"], "mentions": ["retaining wall", "concrete", "modular|block"]},
     {"id": "9086-a2-q19", "set": "9086", "q": "Sheet C301 at the fuel tank pad: should the 6\" raised concrete pad be a 6\" curb at the perimeter of the 8\" slab?", "answer": "8\" slab with an exposed 6\" curb; the fueling specification governs.", "discipline": "site", "type": "value_conflict", "findable": false, "whyNot": "specs"},
-    {"id": "9086-a2-q11", "set": "9086", "q": "Is a dose of macrofibers in the slab on grade an acceptable alternative to WWF?", "answer": "No.", "discipline": "S", "type": "missing_value", "findable": false, "whyNot": "design_choice"}
+    {"id": "9086-a2-q11", "set": "9086", "q": "Is a dose of macrofibers in the slab on grade an acceptable alternative to WWF?", "answer": "No.", "discipline": "S", "type": "missing_value", "findable": false, "whyNot": "design_choice"},
+    {"id": "7662-a2-i", "set": "7662", "q": "Detail 2/S100 shows 6\" of gravel under the slab on grade: what is the fill material, and is the site graded by others to the bottom of the subgrade?", "answer": "6\" compacted aggregate base course, City of Madison Gradation No. 2; the site is graded by others per C-2.0.", "discipline": "S", "type": "missing_value", "findable": false, "whyNot": "specs"}
   ]
 }

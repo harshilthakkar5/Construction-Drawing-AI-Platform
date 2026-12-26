@@ -1529,13 +1529,18 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
 # CONTRACTOR".
 _OTHER_PARTY = re.compile(
     r"\b(?:CONTRACTOR|SUB-?CONTRACTOR|G\.?C\.?|FABRICATOR|SUPPLIER|MANUFACTURER|VENDOR|INSTALLER|"
-    r"SUBMITTALS?|SHOP\s+DRAWINGS?|DELEGATED|BY\s+OTHERS|IN\s+FIELD|ON\s+SITE|"
+    r"SUBMITTALS?|SHOP\s+DRAWINGS?|DELEGATED|BY\s+OTHERS|IN\s+(?:THE\s+)?FIELD|ON\s+SITE|"
     # Victaulic E0.1: "TO BE DETERMINED BY OWNER", "TBD … PROVIDE A $2,500 ALLOWANCE".
     r"OWNER|ALLOWANCES?|"
     # UT Law A1.02: "TO BE CONFIRMED AT LATER DATE BY FIELD TESTING IF FULL
     # ERRC SYSTEM IS REQUIRED" — settled by a test on site, not by a designer.
     r"FIELD\s+TEST(?:S|ING)?)\b"
 )
+# The note carries on under the marker: "TO BE DETERMINED BY" over "ARCHITECT IN THE FIELD",
+# "TO BE DETERMINED" over "WITH ARCHITECT/OWNER THROUGH SHOP DRAWING" (Madison 7662).
+_CARRIES_ON = re.compile(r"^[ \t]*(?:(?:BY|WITH)[ \t]*\n|\n[ \t]*(?=(?:BY|WITH|THROUGH|DURING)\b))([^.\n]+)")
+# TBD is also a model: Titus's plenum slot diffuser, beside its return, the TBR.
+_TITUS = re.compile(r"\bTITUS[\s|]+$")
 # An abbreviation legend's row ("TBD = TO BE DETERMINED") defines the marker; it
 # is not an open item.
 _ABBREV_DEFINITION = re.compile(
@@ -1657,10 +1662,13 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
                 continue
             if any(a <= start and end <= b for a, b in defined) or legend_symbol(upper, start, end):
                 continue
+            if _TITUS.search(upper[max(0, start - 30) : start]):
+                continue
             if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
                 handed_off += 1
                 continue
-            if _OTHER_PARTY.search(_sentence(chunk.text, start, end).upper()):
+            carried = _CARRIES_ON.match(upper[end:])
+            if _OTHER_PARTY.search(_sentence(upper, start, end) + " " + (carried.group(1) if carried else "")):
                 handed_off += 1
                 continue
             if _rule_follows(upper[end : end + 80]):

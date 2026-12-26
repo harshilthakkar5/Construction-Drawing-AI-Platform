@@ -724,9 +724,9 @@ def _building_line_boxes(words, drawings) -> list[tuple[str, fitz.Rect, str]]:
             box = fitz.Rect(parts[0]["rect"])
             for d in parts[1:]:
                 box |= fitz.Rect(d["rect"])
-        if not (STYLED_MIN_PT < box.width < STYLED_MAX_PT
-                and BUBBLE_ASPECT[0] < box.width / box.height < BUBBLE_ASPECT[1]
-                and box.contains(label)):
+        if not (box.contains(label)  # first: a box that holds the label has a height to divide by
+                and STYLED_MIN_PT < box.width < STYLED_MAX_PT
+                and BUBBLE_ASPECT[0] < box.width / box.height < BUBBLE_ASPECT[1]):
             continue
         if sum(1 for o in words if box.contains(fitz.Point((o[0] + o[2]) / 2, (o[1] + o[3]) / 2))) != 1:
             continue

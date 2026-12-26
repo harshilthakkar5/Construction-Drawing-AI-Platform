@@ -610,6 +610,9 @@ def test_an_unfilled_reference_asks_for_the_reference():
         # Victaulic E0.1: the owner's selection, against a priced allowance.
         "DECORATIVE WALL SCONCE AT FRONT ENTRANCE TO BE DETERMINED BY OWNER",
         "TBD (to be determined) Provide a $2,500.00 allowance for light fixture cost",
+        # Madison 7662 A151, A101.1: the note carries on under the marker.
+        "FINAL HEIGHT \nTO BE DETERMINED BY \nARCHITECT IN THE FIELD",
+        "FINAL LOCATION TO BE DETERMINED \nWITH ARCHITECT/OWNER THROUGH \nSHOW DRAWING PROCESS",
     ],
 )
 def test_an_open_item_handed_to_another_party_is_not_an_rfi(text):
@@ -619,6 +622,13 @@ def test_an_open_item_handed_to_another_party_is_not_an_rfi(text):
     findings, notes = open_item_notes([page("p1", "S-101")], [chunk("c1", "p1", text)])
     assert findings == []
     assert any("not a question for the designer" in n for n in notes)
+
+
+def test_titus_tbd_is_a_diffuser_model_and_a_note_left_to_the_architect_stays_open():
+    found, _ = open_item_notes([page("p1", "M600")], [chunk("c1", "p1", "WHITE\nTITUS\nTBD\nNOTE 1\n| TITUS | TBD |")])
+    assert found == []
+    found, _ = open_item_notes([page("p1", "S-101")], [chunk("c1", "p1", "SLAB EDGE TO BE DETERMINED BY\nARCHITECT")])
+    assert len(found) == 1
 
 
 def test_a_designer_open_item_on_the_next_line_is_still_found():

@@ -28,6 +28,15 @@ def test_reads_level_heads_and_nothing_else():
     }
 
 
+def test_a_height_printed_above_its_level_is_not_read_from_the_line_below():
+    """Madison 7662: the height comes first, so the next line is a ceiling height or a dimension."""
+    assert readings("WD-1\n16' - 0\"\nLEVEL 2\n14' - 8 1/4\"") == []
+    assert readings("0\"\nLEVEL 1\n12' - 0\"") == []
+    assert readings("0\"\n-1' - 6\"\nLEVEL 1\n12' - 0\"") == []
+    # A height above that belongs to the level over it changes nothing.
+    assert [r[0] for r in readings("LEVEL 3\n26' - 7\"\nLEVEL 2\n16' - 0\"")] == ["LEVEL 3", "LEVEL 2"]
+
+
 def test_a_level_marked_at_two_heights_is_raised_naming_the_odd_sheet_second():
     found = _run(
         ("A3.0", "FIRST FLOOR\n100' - 0\"\nSECOND FLOOR\n114' - 0\""),
