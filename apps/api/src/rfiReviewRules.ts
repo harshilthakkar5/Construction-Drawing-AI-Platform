@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { geminiTakesLevel } from "./llm.js";
 import { jobAlive, type QueueJob } from "./queueJobs.js";
 import {
   RFI_REVIEW_CHECKS,
@@ -562,6 +563,55 @@ export function titlesElement(text: string, alternatives: string[][]): boolean {
   });
 }
 
+/** How many sheets calling out a picked sheet's details a plan may add. */
+export const MAX_CALLER_SHEETS = 2;
+const DETAIL_NUMBER = String.raw`(?:[A-K]\d{1,2}|\d{1,3}[A-Z]?)`;
+
+/** The sheets that call out a PICKED sheet's details about the element, when no picked sheet does: they
+ * show where the detail is built. Navy tower A-541's stair landing detail is called out only on A-403,
+ * whose stair section and plans give the wall and the height; three questions asked for exactly that
+ * because a review of A-541 never opened A-403. Read from the pages' stored text, like the worker's
+ * `detail_map.called_from`; a TYPICAL detail applies everywhere and is skipped. Pure. */
+export function detailCallers(
+  pages: readonly { pageId: string; sheet: string; text: string }[],
+  picked: ReadonlySet<string>,
+  elementName: string | null | undefined,
+): { pageId: string; from: string; details: string[] }[] {
+  const alternatives = elementTitleWords(elementName);
+  if (!alternatives.length) return [];
+  const about = (line: string) => {
+    const words = line.toUpperCase().match(/[A-Z]{3,}/g) ?? [];
+    if (!words.length || words.length > 8 || /\b(SEE|REFER|TYP|TYPICAL)\b/i.test(line)) return false;
+    const tokens = new Set(words.map(stem));
+    return alternatives.some((a) => a.filter((w) => tokens.has(w)).length >= Math.min(2, a.length));
+  };
+  const found = new Map<string, { pageId: string; from: string; details: string[] }>();
+  for (const target of pages.filter((p) => picked.has(p.pageId))) {
+    const lines = target.text.split("\n").map((l) => l.trim()).filter(Boolean);
+    // The number is printed before its title on some sheets and after it on others: one habit a sheet,
+    // or a title would also be read as the next detail's.
+    const titledBy = (step: 1 | -1) => new Set(
+      lines.filter((line, i) => new RegExp(`^${DETAIL_NUMBER}$`).test(line) && about(lines[i + step] ?? "")).map((l) => l.replace(/^0+/, "")),
+    );
+    const mine = titledBy(1).size ? titledBy(1) : titledBy(-1);
+    if (!mine.size) continue;
+    const symbol = new RegExp(
+      String.raw`(?<![\w.-])(${DETAIL_NUMBER})\s*\/?\s*(?:SIM\.?|TYP\.?)?\s*${target.sheet.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!-?\w|\.\d)`,
+      "gi",
+    );
+    const calledBy = (p: { text: string }) =>
+      new Set([...p.text.matchAll(symbol)].map((m) => m[1]!.toUpperCase().replace(/^0+/, "")).filter((n) => mine.has(n)));
+    const others = pages.filter((p) => p.pageId !== target.pageId);
+    const placed = new Set(others.filter((p) => picked.has(p.pageId)).flatMap((p) => [...calledBy(p)]));
+    for (const p of others) {
+      if (picked.has(p.pageId)) continue;
+      const details = [...calledBy(p)].filter((n) => !placed.has(n)).map((n) => `${n}/${target.sheet}`).sort();
+      if (details.length > (found.get(p.pageId)?.details.length ?? 0)) found.set(p.pageId, { pageId: p.pageId, from: target.sheet, details });
+    }
+  }
+  return [...found.values()].sort((a, b) => b.details.length - a.details.length || a.pageId.localeCompare(b.pageId)).slice(0, MAX_CALLER_SHEETS);
+}
+
 /** How many related pages a titled detail may add to the depth's picture budget. */
 export const TITLED_EXTRA_PAGES = 2;
 
@@ -834,6 +884,17 @@ const OUTPUT = { discovery: 4000, reasoning: 2000, verification: 2000 } as const
 /** The output headroom the worker adds per call for an effort setting (the
  * same numbers workers/src/llm.py spends) — the top of the thinking range. */
 const EFFORT_HEADROOM: Record<RfiReviewThinking, number> = { low: 1024, medium: 4096, high: 8192 };
+/** A Gemini 3+ thinking LEVEL has no cap, so its headroom is what the model
+ * actually spends — mirrors the worker's `_GEMINI_LEVEL_HEADROOM`. Measured:
+ * Gemini 4 Neon at `medium` wrote up to 16,765 output tokens a call. */
+const GEMINI_LEVEL_HEADROOM: Record<RfiReviewThinking, number> = { low: 8192, medium: 16384, high: 32768 };
+
+function thinkingHeadroom(settings: Pick<EstimateSettings, "provider" | "model" | "thinkingEffort" | "maxThinkingTokens">): number {
+  if (settings.maxThinkingTokens != null) return settings.maxThinkingTokens;
+  return settings.provider === "gemini" && geminiTakesLevel(settings.model)
+    ? GEMINI_LEVEL_HEADROOM[settings.thinkingEffort]
+    : EFFORT_HEADROOM[settings.thinkingEffort];
+}
 
 export type CostOf = (row: { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number }) => number;
 
@@ -880,7 +941,7 @@ export function estimateReview(scope: ReviewScope, settings: EstimateSettings, c
   const inputTokens = discovery + reasoning + verification;
   const calls = batches + 2;
   const outputTokens = discoveryOut * batches + OUTPUT.reasoning + OUTPUT.verification;
-  const thinkingPerCall = settings.maxThinkingTokens ?? EFFORT_HEADROOM[settings.thinkingEffort];
+  const thinkingPerCall = thinkingHeadroom(settings);
   const cost = (input: number, output: number) =>
     costOf({ model: settings.model, inputTokens: input, outputTokens: output, cacheReadTokens: 0, cacheWriteTokens: 0 }) * (settings.useBatch ? 0.5 : 1);
   const assumptions = [
@@ -929,7 +990,7 @@ export function estimateSharedReading(
     return { costLowUsd: separateLow, costHighUsd: separateHigh, separateLowUsd: separateLow, separateHighUsd: separateHigh };
   }
   const caps = RFI_REVIEW_DEPTHS[settings.depth];
-  const thinkingPerCall = settings.maxThinkingTokens ?? EFFORT_HEADROOM[settings.thinkingEffort];
+  const thinkingPerCall = thinkingHeadroom(settings);
   const reading = (chunkTokens: number, imageParts: number, checkCount: number, maxBatches: number) => {
     const evidence = chunkTokens + imageParts * IMAGE_TOKENS;
     const batches = Math.min(maxBatches, Math.max(1, Math.ceil(evidence / Math.max(1, settings.maxInputTokens - SYSTEM_TOKENS))));

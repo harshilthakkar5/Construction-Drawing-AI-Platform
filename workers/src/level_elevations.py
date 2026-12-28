@@ -11,6 +11,9 @@ Pure: pages and chunks in, findings out. Precision over recall:
     MEZZANINE, BASEMENT) with its elevation alone on the next line, or after
     EL. / = on the same line — "SECOND FLOOR PLAN" over "12'-0\"" is a view title
     and its ceiling height, "LEVEL 1" over "24'-7 3/4\" R.O." a rough opening;
+  * some exports store the height BEFORE the name ("16' - 0\"" then "LEVEL 2", Madison 7662),
+    so the line after the name is whatever comes next: a height above the name that is not
+    itself under another level's name leaves that head unread;
   * ROOF is never read: a sloped roof has a different height at every section;
   * a sheet printing two heights for one level (a split level) leaves that level alone,
     as do three or more heights in all;
@@ -41,6 +44,8 @@ _VALUE = r"""(\d{1,3})\s*'\s*-?\s*(\d{1,2})(?:\s+(\d{1,2})/(\d{1,2}))?\s*\""""
 _LABEL_LINE = re.compile(rf"^[ \t]*({_NAME})[ \t]*$", re.M)
 _VALUE_LINE = re.compile(rf"""[ \t]*(?:(?:EL\.?|ELEV\.?|ELEVATION)[ \t]*)?[=:]?[ \t]*{_VALUE}[ \t]*$""", re.M)
 _SAME_LINE = re.compile(rf"""^[ \t]*({_NAME})[ \t]*(?:EL\.?|ELEV\.?|ELEVATION|=|:)[ \t]*[=:]?[ \t]*{_VALUE}[ \t]*$""", re.M)
+# A height alone on its line, "0\"" and "-1' - 6\"" included.
+_HEIGHT = re.compile(r"""[ \t]*[-+]?[ \t]*(?:\d{1,3}[ \t]*'[ \t]*-?[ \t]*)?\d{1,2}(?:[ \t]+\d{1,2}/\d{1,2})?[ \t]*\"[ \t]*""")
 
 MIN_DIFF = 1.0          # inches
 MAX_DIFF = 10 * 12.0    # inches: further apart is another datum
@@ -57,6 +62,14 @@ def _inches(m: re.Match, first: int) -> float:
     return int(feet) * 12 + int(inch) + (int(num) / int(den) if num and int(den) else 0)
 
 
+def _height_first(upper: str, start: int) -> bool:
+    """Whether the level name at `start` has its height on the line above it. Pure."""
+    above = upper[:start].split("\n")[-3:-1]
+    return bool(above) and bool(_HEIGHT.fullmatch(above[-1])) and not (
+        len(above) == 2 and _LABEL_LINE.fullmatch(above[0])
+    )
+
+
 def readings(text: str) -> list[tuple[str, float, str, int, int]]:
     """(level name, elevation in inches, the elevation as printed, start, end) for
     every level head in this text. Pure."""
@@ -69,7 +82,7 @@ def readings(text: str) -> list[tuple[str, float, str, int, int]]:
         if nl == -1:
             continue
         v = _VALUE_LINE.match(upper, nl + 1)
-        if v:
+        if v and not _height_first(upper, m.start()):
             out.append((_name(m[1]), _inches(v, 1), " ".join(text[v.start(1):v.end()].split()), m.start(1), v.end()))
     return out
 

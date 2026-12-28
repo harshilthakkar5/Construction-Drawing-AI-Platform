@@ -404,3 +404,10 @@ def test_a_broken_reply_is_asked_once_more_before_the_batch_is_split(monkeypatch
     infos = sheet_info._ask([f"FLOOR PLAN - LEVEL 1\nSHEET {n}" for n in range(10)])
     assert calls == [10, 10]  # the same batch again, not two halves
     assert all(isinstance(info, SheetInfo) for info in infos)
+
+
+def test_a_sample_callout_beside_the_index_is_no_title():
+    """9740 S001: the symbols legend prints "S101" over "SIM" beside the sheet index."""
+    text = "S101\nSIM\nSTRUCTURAL SHEET INDEX\n" + "\n".join(
+        f"S10{i}\n{t}" for i, t in enumerate(["NOTES", "FOUNDATION PLAN", "FLOOR PLAN", "ROOF FRAMING PLAN", "DETAILS"]))
+    assert {e["sheet"]: e["title"] for e in sheet_info.index_entries(text)}["S101"] == "FOUNDATION PLAN"

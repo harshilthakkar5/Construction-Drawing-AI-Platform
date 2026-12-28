@@ -33,8 +33,8 @@ describe.skipIf(!url)("planReview: the evidence each question needs", () => {
   async function sheet(doc: string, n: number, sheetNumber: string, discipline: string, kind: string, level: string | null, texts: string[]) {
     const id = randomUUID();
     await prisma.$executeRawUnsafe(
-      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "sheetRegionText", discipline, "sheetKind", level)
-       VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7)`,
+      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "sheetRegionText", discipline, "sheetKind", level, "fullyProcessed")
+       VALUES ($1, $2, $3, $3, $4, $4, $5, $6, $7, true)`,
       id,
       doc,
       n,

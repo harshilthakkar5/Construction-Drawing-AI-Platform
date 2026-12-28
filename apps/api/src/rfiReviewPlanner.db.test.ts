@@ -43,19 +43,20 @@ describe.skipIf(!url)("planReview against a real database", () => {
     sheetNumber: string,
     n: number,
     texts: string[],
-    over: { region?: string; discipline?: string } = {},
+    over: { region?: string; discipline?: string; unprocessed?: boolean } = {},
   ) {
     const id = randomUUID();
     page[name] = id;
     await prisma.$executeRawUnsafe(
-      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "sheetRegionText", discipline)
-       VALUES ($1, $2, $3, $3, $4, $5, $6)`,
+      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "sheetRegionText", discipline, "fullyProcessed")
+       VALUES ($1, $2, $3, $3, $4, $5, $6, $7)`,
       id,
       documentId,
       n,
       sheetNumber,
       over.region ?? null,
       over.discipline ?? null,
+      !over.unprocessed,
     );
     for (const text of texts) {
       const chunk = randomUUID();
@@ -106,6 +107,7 @@ describe.skipIf(!url)("planReview against a real database", () => {
       discipline: "architectural",
     });
     await sheet("pilecap", live, "S1.01", 6, ["PILE CAP PC1 AT GRID 1/A"], { region: "S1.01 FOUNDATION PLAN", discipline: "structural" });
+    await sheet("unprocessed", live, "S6.05", 7, ["COLUMN C-6 NOT READ YET"], { discipline: "structural", unprocessed: true });
     await sheet("superseded", await doc(projectId, { superseded: true }), "S6.02", 4, ["COLUMN SCHEDULE C-6 OLD"]);
     await sheet("excluded", await doc(projectId, { excluded: true }), "S6.03", 5, ["COLUMN C-6 EXCLUDED"]);
     await sheet("foreign", await doc(otherProject), "S6.04", 1, ["COLUMN SCHEDULE C-6 OTHER PROJECT"]);
@@ -135,7 +137,7 @@ describe.skipIf(!url)("planReview against a real database", () => {
     expect(dto.pages[0]).toMatchObject({ pageId: page.target, role: "target", visual: true });
     const ids = dto.pages.map((p) => p.pageId);
     expect(ids).toContain(page.schedule);
-    for (const never of ["superseded", "excluded", "foreign"]) expect(ids).not.toContain(page[never]);
+    for (const never of ["unprocessed", "superseded", "excluded", "foreign"]) expect(ids).not.toContain(page[never]);
     expect(dto.checkIds).toEqual(expect.arrayContaining(["G01", "G02", "C01", "C03"]));
     expect(dto.checkIds).not.toContain("F04");
     expect(dto.checkPlan.F04).toMatchObject({ selected: false, applicability: "unknown" });
@@ -171,7 +173,7 @@ describe.skipIf(!url)("planReview against a real database", () => {
     );
     const roles = dto.pages.filter((p) => p.role === "element").map((p) => p.pageId);
     expect(roles).toEqual(expect.arrayContaining([page.target, page.schedule]));
-    for (const never of ["superseded", "excluded", "foreign"]) expect(roles).not.toContain(page[never]);
+    for (const never of ["unprocessed", "superseded", "excluded", "foreign"]) expect(roles).not.toContain(page[never]);
     expect(dto.checkIds).toEqual(["G01", "G02", "C01", "C03"]);
     expect(dto.ambiguous).toEqual(["c-6"]);
     const pile = planner.toReviewDto(
@@ -258,6 +260,13 @@ describe.skipIf(!url)("planReview against a real database", () => {
       [page.target, "side:0"],
       [page.arch, "side:1"],
     ]);
+  });
+
+  it("a sheet still waiting for its full pass is refused by name, not called unknown", async () => {
+    await expect(planner.planReview(projectId, userId, { ...request(), target: { type: "sheet", value: "S6.05" } })).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringContaining("S6.05 is not processed yet"),
+    });
   });
 
   it("an unknown sheet is a 404 that lists the sheets that do exist", async () => {

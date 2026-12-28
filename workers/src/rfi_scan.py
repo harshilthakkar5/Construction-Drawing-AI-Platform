@@ -78,7 +78,7 @@ GRID_CHECK = os.environ.get("RFI_GRID_CHECK", "true").lower() != "false"
 # scales (an enlarged detail and an overall plan) are never compared.
 # 5: a bubble on a kinked leader is placed on the line its leader runs to,
 # not where it is printed (grid.leader_target).
-GRID_CACHE_VERSION = 10  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR; 9: square-jog leaders; 10: building lines (BL-1) in rounded boxes
+GRID_CACHE_VERSION = 12  # 6: grid bubbles drawn as rings of short segments; 7: letter+number labels (A2, B7); 8: labels drawn as lines, read by OCR; 9: square-jog leaders; 10: building lines (BL-1) in rounded boxes; 11: diamond bubbles, starred labels (1*); 12: a label's mask is no leader
 _redis = None
 
 # The values the WORKER writes into Postgres enums. Mirrored from
@@ -1262,6 +1262,22 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import footing_sizes
         import section_cuts
         import wall_materials
+        import slab_openings
+        import wall_layout
+        import section_thickness
+        import footing_piles
+        import footing_removal
+        import slab_recess
+        import schedule_blanks
+        import toppings
+        import trench_drains
+        import existing_walls
+        import floor_finishes
+        import parapets
+        import section_extents
+        import wall_tops
+        import wide_openings
+        import empty_tags
 
         for check_type, module, what in (
             ("unmarked_element", element_marks, "elements drawn with no type mark"),
@@ -1279,6 +1295,22 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("footing_size_conflict", footing_sizes, "footing details sized differently from the schedule mark the plan gives them"),
             ("wall_without_section", section_cuts, "foundation walls with no section cut through them"),
             ("wall_material_conflict", wall_materials, "CMU and concrete wall sections cut through walls drawn alike"),
+            ("slab_opening_conflict", slab_openings, "slab openings the structural plan leaves out or sizes differently"),
+            ("wall_layout_conflict", wall_layout, "walls the structural plan draws that the architectural plan does not"),
+            ("wall_thickness_conflict", section_thickness, "walls drawn one thickness and dimensioned another in their section"),
+            ("footing_without_piles", footing_piles, "loaded footings drawn with no pile"),
+            ("footing_removal_narrow", footing_removal, "slab removal narrower than new footings"),
+            ("slab_recess_not_structural", slab_recess, "recessed slabs missing from the foundation plan"),
+            ("schedule_blank_cell", schedule_blanks, "blank cells in schedules"),
+            ("topping_conflict", toppings, "toppings that differ between architect and structure"),
+            ("trench_drain_missing", trench_drains, "trench drains only the plumbing plans draw"),
+            ("existing_wall_new_footing", existing_walls, "walls labeled existing with a new footing mark"),
+            ("floor_finish_conflict", floor_finishes, "concrete floor finishes that differ between plan and schedule"),
+            ("parapet_not_structural", parapets, "CMU parapets missing from the structural drawings"),
+            ("section_extent_unclear", section_extents, "walls cut by two sections with no extent shown"),
+            ("wall_top_missing", wall_tops, "site walls with no top elevation"),
+            ("opening_wider_than_lintels", wide_openings, "brick over glazing wider than any scheduled lintel"),
+            ("empty_tag", empty_tags, "tags on a plan with nothing in them"),
         ):
             if check_type not in ran:
                 continue

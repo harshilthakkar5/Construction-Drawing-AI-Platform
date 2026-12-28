@@ -1,5 +1,5 @@
 {
- "source": "Concrete_Scope_Element_Library_1.xlsx",
+ "source": "8fef48ce-Concrete_Scope_Element_Library_1.xlsx",
  "packages": [
   {
    "id": "01",
@@ -114,7 +114,10 @@
    "attributes": "Coordinate system, benchmark elevation, building rotation",
    "triggers": "Building location/rotation differs Civil vs Arch; benchmark not tied to project 0'-0\"",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "datum_conflict"
+   ]
   },
   {
    "id": "CE-01-04",
@@ -130,7 +133,10 @@
    "attributes": "Strength per element, exposure/durability, slump, admixtures",
    "triggers": "Element not listed in schedule; Spec vs general notes strength mismatch; exposure class missing for exterior/sulfate soils",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "element_value_conflict"
+   ]
   },
   {
    "id": "CE-01-05",
@@ -164,6 +170,9 @@
    "active": true,
    "catalogue": [
     "FL01"
+   ],
+   "codeChecks": [
+    "expansion_joint_no_floor"
    ]
   },
   {
@@ -196,6 +205,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -215,6 +227,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -233,6 +248,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -251,6 +269,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -285,6 +306,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -303,6 +327,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -321,6 +348,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -338,6 +368,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -356,6 +389,9 @@
    "active": true,
    "catalogue": [
     "F04"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -390,6 +426,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "footing_without_piles"
    ]
   },
   {
@@ -442,6 +481,11 @@
    "active": true,
    "catalogue": [
     "F02"
+   ],
+   "codeChecks": [
+    "existing_wall_new_footing",
+    "footing_removal_narrow",
+    "footing_top_at_slab"
    ]
   },
   {
@@ -478,6 +522,9 @@
    "active": true,
    "catalogue": [
     "F03"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {
@@ -514,7 +561,16 @@
    "attributes": "Height, thickness, T.O. wall elev., frost depth, rebar, dowels",
    "triggers": "Frost depth less than code/geotech; T.O. wall not given at each grid",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "existing_wall_new_footing",
+    "wall_without_section",
+    "wall_material_conflict",
+    "footing_size_conflict",
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "section_extent_unclear"
+   ]
   },
   {
    "id": "CE-04-09",
@@ -533,6 +589,13 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "wall_without_section",
+    "footing_size_conflict",
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "section_extent_unclear"
    ]
   },
   {
@@ -566,7 +629,12 @@
    "attributes": "Depth, width, rebar, edge condition at doors",
    "triggers": "Turndown depth conflicts with door threshold / sidewalk",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "missing_detail",
+    "concrete_item_no_detail"
+   ]
   },
   {
    "id": "CE-04-12",
@@ -582,7 +650,14 @@
    "attributes": "Height, stem/heel/toe dims, rebar, drainage, keyways",
    "triggers": "Wall height not given along length; drainage behind wall missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "footing_size_conflict",
+    "wall_thickness_conflict",
+    "wall_top_missing",
+    "element_value_conflict"
+   ]
   },
   {
    "id": "CE-04-13",
@@ -643,7 +718,10 @@
    "attributes": "Width, depth, slope, grate type, edge angles",
    "triggers": "Trench slope/invert not dimensioned",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "trench_drain_missing"
+   ]
   },
   {
    "id": "CE-05-04",
@@ -675,7 +753,11 @@
    "attributes": "Dimensions, embeds, slopes",
    "triggers": "Equipment model unconfirmed → pit size unknown",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "design_delegated_drawn",
+    "pit_base_missing"
+   ]
   },
   {
    "id": "CE-05-06",
@@ -691,7 +773,13 @@
    "attributes": "Size, wall/roof thickness, openings, traffic loading",
    "triggers": "Vault traffic rating not stated",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "wall_without_section",
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "section_extent_unclear"
+   ]
   },
   {
    "id": "CE-06-01",
@@ -726,6 +814,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "slab_recess_not_structural"
    ]
   },
   {
@@ -742,7 +833,12 @@
    "attributes": "Width, depth, rebar, location",
    "triggers": "Thickening shown under wall that moved on Arch; rack post loads not addressed",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "missing_detail",
+    "concrete_item_no_detail"
+   ]
   },
   {
    "id": "CE-06-04",
@@ -790,6 +886,9 @@
    "active": true,
    "catalogue": [
     "FL04"
+   ],
+   "codeChecks": [
+    "trench_drain_missing"
    ]
   },
   {
@@ -809,6 +908,9 @@
    "catalogue": [
     "FL02",
     "FL03"
+   ],
+   "codeChecks": [
+    "slab_recess_not_structural"
    ]
   },
   {
@@ -896,6 +998,11 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "empty_tag"
    ]
   },
   {
@@ -928,6 +1035,9 @@
    "active": true,
    "catalogue": [
     "O01"
+   ],
+   "codeChecks": [
+    "opening_wider_than_lintels"
    ]
   },
   {
@@ -946,6 +1056,13 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark",
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "empty_tag",
+    "element_value_conflict"
    ]
   },
   {
@@ -962,7 +1079,12 @@
    "attributes": "Panel size, thickness, reveals, openings, connections, footing interface",
    "triggers": "Reveal pattern conflicts with panel joints; ledger embeds missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark",
+    "wall_layout_conflict",
+    "wall_thickness_conflict"
+   ]
   },
   {
    "id": "CE-07-08",
@@ -978,7 +1100,10 @@
    "attributes": "Height, thickness, rebar, coping, scuppers",
    "triggers": "Parapet height Arch ≠ Struct; scupper openings not shown",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "parapet_not_structural"
+   ]
   },
   {
    "id": "CE-07-09",
@@ -1029,6 +1154,13 @@
    "active": true,
    "catalogue": [
     "C02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark",
+    "wall_layout_conflict",
+    "wall_thickness_conflict",
+    "empty_tag",
+    "element_value_conflict"
    ]
   },
   {
@@ -1160,7 +1292,10 @@
    "attributes": "Total thickness, deck type, WWF/rebar, studs, pour stops, ponding",
    "triggers": "Total slab thickness vs fire rating; pour stop/edge form detail missing",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "roof_plan_missing"
+   ]
   },
   {
    "id": "CE-08-09",
@@ -1261,6 +1396,9 @@
    "active": true,
    "catalogue": [
     "FL04"
+   ],
+   "codeChecks": [
+    "roof_plan_missing"
    ]
   },
   {
@@ -1306,7 +1444,10 @@
    "attributes": "Thickness, reinforcement, drainage slope",
    "triggers": "Topping thickness at camber not addressed",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "topping_conflict"
+   ]
   },
   {
    "id": "CE-09-01",
@@ -1324,6 +1465,9 @@
    "catalogue": [
     "G02",
     "FL02"
+   ],
+   "codeChecks": [
+    "stair_gap"
    ]
   },
   {
@@ -1341,6 +1485,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "stair_gap"
    ]
   },
   {
@@ -1359,6 +1506,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1430,6 +1580,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1587,6 +1740,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1605,6 +1761,13 @@
    "active": true,
    "catalogue": [
     "F02"
+   ],
+   "codeChecks": [
+    "unscheduled_mark",
+    "footing_size_conflict",
+    "wall_thickness_conflict",
+    "wall_top_missing",
+    "element_value_conflict"
    ]
   },
   {
@@ -1623,6 +1786,9 @@
    "active": true,
    "catalogue": [
     "FL03"
+   ],
+   "codeChecks": [
+    "wall_top_missing"
    ]
   },
   {
@@ -1641,6 +1807,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1659,6 +1828,9 @@
    "active": true,
    "catalogue": [
     "F01"
+   ],
+   "codeChecks": [
+    "concrete_item_no_detail"
    ]
   },
   {
@@ -1837,7 +2009,10 @@
    "attributes": "Extent, aggregate exposure, joint layout",
    "triggers": "Joint layout vs finish pattern conflict",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "floor_finish_conflict"
+   ]
   },
   {
    "id": "CE-11-07",
@@ -1854,6 +2029,9 @@
    "active": true,
    "catalogue": [
     "FL02"
+   ],
+   "codeChecks": [
+    "topping_conflict"
    ]
   },
   {
@@ -1908,7 +2086,10 @@
    "attributes": "Diameter, length, projection, pattern, template",
    "triggers": "Anchor bolt pattern Struct ≠ Steel shop drawings",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark"
+   ]
   },
   {
    "id": "CE-12-02",
@@ -1925,7 +2106,10 @@
    "attributes": "Size, location, studs, elevation",
    "triggers": "Embeds needed by facade not shown on Struct",
    "active": true,
-   "catalogue": []
+   "catalogue": [],
+   "codeChecks": [
+    "unscheduled_mark"
+   ]
   },
   {
    "id": "CE-12-03",
@@ -2480,7 +2664,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "datum_conflict"
+   ],
    "tier": "secondary"
   },
   {
@@ -2850,7 +3036,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "expansion_joint_no_floor"
+   ],
    "tier": "secondary"
   },
   {
@@ -2912,7 +3100,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "missing_detail"
+   ],
    "tier": "primary"
   },
   {
@@ -5146,7 +5336,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "wall_top_missing"
+   ],
    "tier": "primary"
   },
   {
@@ -6507,6 +6699,7 @@
    "catalogue": [],
    "codeChecks": [
     "unscheduled_mark",
+    "unmarked_element",
     "unsized_column"
    ],
    "tier": "primary"
@@ -8797,7 +8990,8 @@
     "FL03"
    ],
    "codeChecks": [
-    "element_value_conflict"
+    "element_value_conflict",
+    "concrete_item_no_detail"
    ],
    "tier": "primary"
   },
@@ -9035,7 +9229,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {
@@ -9576,7 +9772,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "wall_top_missing"
+   ],
    "tier": "primary"
   },
   {
@@ -9720,7 +9918,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {
@@ -9768,7 +9968,9 @@
    ],
    "active": true,
    "catalogue": [],
-   "codeChecks": [],
+   "codeChecks": [
+    "concrete_item_no_detail"
+   ],
    "tier": "primary"
   },
   {

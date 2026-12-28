@@ -45,6 +45,14 @@ def untagged(symbols: list[dict], tags: list[tuple[float, float]], pt_per_ft: fl
     return [s for s in symbols if not any(_dist((s["x"], s["y"]), t) <= reach for t in tags)]
 
 
+def in_a_note(symbol: dict, words: list[tuple]) -> bool:
+    """Whether the reference carries on a line of words ("SEE SCHED 1/SJ301" in a legend): a
+    pointer, not a section cut through a cap. Pure."""
+    x0, y0, _, y1 = symbol["shown"]
+    return any(re.search(r"[A-Za-z]{3}", w[4]) and 0 <= x0 - w[2] <= y1 - y0
+               and abs((w[1] + w[3]) / 2 - (y0 + y1) / 2) <= (y1 - y0) / 2 for w in words)
+
+
 def nearest(words: list[tuple], at: tuple[float, float], pattern: re.Pattern, reach: float) -> tuple | None:
     """The nearest word matching `pattern` within `reach` points of `at`. Pure."""
     hits = sorted(((_dist(_centre(w), at), i) for i, w in enumerate(words) if pattern.fullmatch(w[4])))
@@ -95,7 +103,8 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
             notes.append(f"Untagged pile caps on {page_label(row)}: no drawing scale printed")
             continue
         ppf = min(scales)
-        symbols = [c for c in callouts.any_callouts(words) if c["detail"] in caps_on(c["sheet"])]
+        symbols = [c for c in callouts.any_callouts(words) if c["detail"] in caps_on(c["sheet"])
+                   and not in_a_note({"shown": fitz.Rect(c["rect"]) * page.rotation_matrix}, words)]
         lone = untagged(symbols, [_centre(t) for t in tags], ppf)
         if not lone:
             continue

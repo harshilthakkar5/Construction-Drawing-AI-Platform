@@ -192,3 +192,137 @@ def test_ensure_without_reading_returns_only_stored_entries(monkeypatch):
     opened = []
     out = dm.ensure([_page("p1", "S1", 1), _page("p2", "S2", 2)], lambda d, n: opened.append(n), read=False)
     assert len(out) == 1 and opened == [] and fake.updates == []
+
+
+def _bubble(page, x, y, number, sheet, title):
+    """A detail titled by its own bubble (9361): the number over the sheet's number, the
+    title to its right, no scale line."""
+    page.insert_text((x + 12, y), number, fontsize=9)
+    page.insert_text((x, y + 11), sheet, fontsize=7)
+    page.insert_text((x + 45, y + 3), title, fontsize=8)
+
+
+def _wrong(note="4 THICKENED STAIR FOOTING PER 5/S3002-1, REFER TO ARCHITECTURAL DRAWINGS", there="BASEMENT WALL SECTION",
+           elsewhere="STEEL STAIR FOOTING / FOUNDATION"):
+    doc = fitz.open()
+    for _ in range(3):
+        doc.new_page(width=1200, height=800)
+    doc[0].insert_text((300, 300), note, fontsize=8)
+    _bubble(doc[1], 200, 500, "5", "S3002-1", there)
+    _bubble(doc[2], 200, 500, "5", "S3003-1", elsewhere)
+    pages = [_page("p1", "S1000-1", 1), _page("p2", "S3002-1", 2), _page("p3", "S3003-1", 3)]
+    return doc, pages
+
+
+def test_a_note_pointing_at_a_detail_of_something_else_is_found(monkeypatch):
+    # 9361 S1000-1: 5/S3002-1 is a basement wall section; the stair footing is 5/S3003-1.
+    monkeypatch.setitem(sys.modules, "db", _FakeDb())
+    doc, pages = _wrong()
+    [f], _ = dm.findings(pages, [], lambda d, n: doc[n - 1])
+    assert f.check_type == "missing_detail"
+    assert "5/S3002-1 is \"BASEMENT WALL SECTION\"" in f.question
+    assert "5/S3003-1 (STEEL STAIR FOOTING / FOUNDATION)" in f.question
+    assert [(e["sheetNumber"], e["role"]) for e in f.evidence] == [("S1000-1", "finding"), ("S3002-1", "context")]
+    assert f.evidence[0]["_term"] == "5/S3002-1"
+
+
+@pytest.mark.parametrize("why, kw", [
+    ("the detail is about what the note says", {"there": "STAIR FOOTING AT WALL"}),
+    ("no other detail is about it, so the words prove nothing (8027 5/S401)", {"elsewhere": "SLAB STEP AT DOOR"}),
+    ("a title of one word says too little (8027 1/S502 FRAMING DETAIL)", {"there": "FRAMING DETAIL"}),
+    ("a title printed without its spaces is still about it (9358 SHEARTAB)", {"there": "STAIRFOOTING BASE WALL"}),
+    ("the note does not say what it is about", {"note": "4 SEE 5/S3002-1"}),
+    ("the sentence before is another note", {"note": "STAIR FOOTING BELOW. DOWELS PER 5/S3002-1"}),
+])
+def test_a_note_is_left_alone(monkeypatch, why, kw):
+    monkeypatch.setitem(sys.modules, "db", _FakeDb())
+    doc, pages = _wrong(**kw)
+    assert dm.findings(pages, [], lambda d, n: doc[n - 1])[0] == [], why
+
+
+# --- details numbered by sheet zone, and where they are called out (navy-tower bidder Q25) ---
+
+STAIR = [["CONCRETE", "FILLED", "METAL", "PAN", "STAIR"]]
+
+
+def _zoned():
+    doc = fitz.open()
+    page = doc.new_page(width=2448, height=1584)
+    for x, y, number, title in ((783, 1500, "A2", "METAL PAN STAIR BASE"), (1475, 1500, "A4", "METAL PAN STAIR LANDING ANCHOR"),
+                                (1287, 660, "C3", "METAL PAN STAIR TOP"), (115, 660, "C1", "DOOR HEAD - ELEVATOR")):
+        page.insert_text((x, y), number, fontsize=18)
+        page.insert_text((x + 47, y - 12), title, fontsize=18)
+    page.insert_text((400, 400), "B3", fontsize=8)  # a room tag beside its name
+    page.insert_text((415, 400), "LOCKER", fontsize=8)
+    return page
+
+
+def test_a_detail_numbered_by_sheet_zone_is_read_with_its_title():
+    import review_aids
+
+    got = dm.zone_titles(review_aids._display_lines(_zoned()))
+    assert got == {"A2": "METAL PAN STAIR BASE", "A4": "METAL PAN STAIR LANDING ANCHOR", "C3": "METAL PAN STAIR TOP",
+                   "C1": "DOOR HEAD - ELEVATOR"}
+    # Two are not enough to say the sheet numbers its details this way.
+    assert dm.zone_titles([l for l in review_aids._display_lines(_zoned()) if l[0] in ("A2", "METAL PAN STAIR BASE")]) == {}
+
+
+def test_callouts_are_read_from_the_stored_text():
+    texts = [("A-403", "C3\nSim\nA-541\nA2\nSim\nA-541"), ("A-404", "C1\nA-541"), ("A-603", "C1/A-541"), ("A-541", "A4\nA-541"),
+             ("A-10", "A4\nA-5410"), ("A-11", "A4\nA-541.1")]
+    assert dm.called_from(texts, "A-541") == {"C3": ["A-403"], "A2": ["A-403"], "C1": ["A-404", "A-603"]}
+    assert dm.called_from([("S1.1", "03\nS8.10")], "S8.10") == {"3": ["S1.1"]}
+
+
+def test_the_hint_names_the_picked_sheet_that_calls_out_none_of_the_elements_details():
+    details = {"A2": "METAL PAN STAIR BASE", "C3": "METAL PAN STAIR TOP", "C1": "DOOR HEAD", "C2": "TYPICAL PAN STAIR RAIL"}
+    texts = [("A-403", "C3\nSim\nA-541"), ("A-424", "A1\nA-543"), ("A-404", "C1\nA-541")]
+    hint, silent = dm.use_hint("A-541", details, STAIR, texts, ["A-424", "A-541"])
+    assert silent == ["A-424"]
+    assert 'A2/A-541 "METAL PAN STAIR BASE": no callout found' in hint and '"METAL PAN STAIR TOP": called out on A-403' in hint
+    assert "found on A-424." in hint and "DOOR HEAD" not in hint and "TYPICAL" not in hint
+    # Quiet when the picked sheet does point to one, or when no sheet points to any (typical details).
+    assert dm.use_hint("A-541", details, STAIR, texts, ["A-403"]) is None
+    assert dm.use_hint("A-541", details, STAIR, texts[1:], ["A-424"]) is None
+    assert dm.use_hint("A-541", {"C1": "DOOR HEAD"}, STAIR, texts, ["A-424"]) is None
+
+
+def test_a_note_stored_bottom_up_is_read_top_down():
+    """Madison 8595 S102S: read upwards, note 3's "PER 9/S301" followed note 4's ELEVATOR MASONRY WALLS."""
+    said = ["3.", "PROVIDE ANGLE FRAMING", "PER 9/S301.", "4.", "ELEVATOR MASONRY WALLS:"]
+    spots = [(0, 0), (20, 0), (20, 12), (0, 24), (20, 24)]
+    lines = [{"dir": (1.0, 0.0), "bbox": (x, y, x + 50, y + 10), "text": t} for t, (x, y) in zip(said, spots)]
+    assert [ln["text"] for ln in dm.reading_order(lines[::-1])] == said
+    assert dm.reading_order(lines) == lines
+    mixed = [lines[2], lines[0], lines[4]]  # not simply upside down
+    assert dm.reading_order(mixed) == mixed
+
+
+def test_a_voltage_over_a_sheet_number_is_no_detail():
+    target = (_page("p1", "E-501", 1), _entry({"1": "A", "2": "B", "3": "C"}))
+    target[1]["printed"] = {"1": 20, "2": 20, "3": 20}
+    source = (_page("p2", "E-400", 2), _entry(links=[("208V", "E-501"), ("9", "E-501")]))
+    assert [m["detail"] for m in dm.missing_details([source], [target])] == ["9"]
+
+
+def test_a_lettered_view_of_a_titled_detail_is_not_missing():
+    """VA San Diego: "21B/AE644" is the view "B. DOOR HEAD" of detail 21."""
+    doc = _set(note="HEAD PER 21B/S4.02")
+    assert dm.missing_details(_entries(doc), _entries(doc)) == []
+    doc = _set(note="HEAD PER 24B/S4.02")
+    assert [m["detail"] for m in dm.missing_details(_entries(doc), _entries(doc))] == ["24B"]
+
+
+def test_a_number_kerned_into_two_pieces_is_one_number():
+    """AE552's detail number "19" is stored as "1" and "9"."""
+    line = lambda *spans: {"lines": [{"dir": (1, 0), "bbox": (100, 390, 114, 404), "spans": [
+        {"text": t, "size": 14.0, "bbox": (100 + 7 * i, 390, 107 + 7 * i, 404)} for i, t in enumerate(spans)]}],
+        "bbox": (100, 390, 114, 404)}
+
+    class Page:
+        rotation_matrix = fitz.Matrix(1, 1)
+
+        def get_text(self, kind, **_):
+            return {"blocks": [line("1", "9")]} if kind == "dict" else []
+
+    assert dm.read_page(Page())["printed"]["19"] == 14.0

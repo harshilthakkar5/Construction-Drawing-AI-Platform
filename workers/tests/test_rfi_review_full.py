@@ -9,6 +9,8 @@ reply — they say nothing about how well a real model reviews drawings, and
 nothing in this file may be quoted as an accuracy figure.
 """
 
+import ast
+import inspect
 import json
 import re
 import sys
@@ -1246,3 +1248,11 @@ def test_a_kept_elevation_problem_says_what_it_asks_for():
     kept = rfi_review.overruled(problem, {"decision": "reject"})
     assert "Please provide the missing information for the footing step elevations vs finished grade" in kept["question"]
     assert "locate each one" not in kept["question"]
+
+
+def test_finishing_keeps_the_library_element_it_was_handed():
+    """`element` was reused for the element's NAME, so saving a code finding crashed a review whose
+    calls were already paid for (navy-tower wall openings, 25 Dec)."""
+    tree = ast.parse(inspect.getsource(rfi_review._finish))
+    names = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    assert names.count("element") == 1

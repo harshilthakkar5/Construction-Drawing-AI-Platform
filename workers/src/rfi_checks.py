@@ -54,9 +54,10 @@ from __future__ import annotations
 import hashlib
 import doc_errors
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
-from classify import PREFIX_TO_DISCIPLINE
+from classify import PREFIX_TO_DISCIPLINE, prefix_discipline
 
 # Keys written into rfi_candidates.checkType. Mirrored as RFI_CHECK_LABELS in
 # @cdip/shared, and test_rfi_checks reads that file to fail on a drift — a
@@ -81,12 +82,20 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "deferral_loop",
                # pit_depths.py: one sump / elevator pit given two depths by two disciplines
                "pit_depth_conflict",
+               # stairs.py: concrete steps no sheet details, or a flight whose risers do not add up
+               "stair_gap",
+               # no_detail.py: bollards, equipment pads, pole bases ... called for and sized on no sheet
+               "concrete_item_no_detail",
+               # datums.py: the project's own zero tied to two civil elevations
+               "datum_conflict",
                # sog_thickness.py: a slab-on-grade thickness architectural prints and structural never does
                "slab_thickness_conflict",
                # two_values.py: one concrete element's strength, pad or insulation given two values
                "element_value_conflict",
                # level_elevations.py: one named floor level marked at two heights
                "level_elevation_conflict",
+               # footing_tops.py: a footing top printed as high as the slab
+               "footing_top_at_slab",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -101,6 +110,46 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "wall_without_section",
                # wall_materials.py: a CMU-wall section and a concrete-wall section cut through walls drawn alike
                "wall_material_conflict",
+               # slab_openings.py: an opening the architect dimensions, not on the structural plan or another size
+               "slab_opening_conflict",
+               # wall_layout.py: a wall with a doorway on the structural plan, blank on the architect's
+               "wall_layout_conflict",
+               # section_thickness.py: a wall drawn one thickness, its section dimensioned another
+               "wall_thickness_conflict",
+               # footing_piles.py: a column footing with a load and no pile, on a plan that puts piles in the others
+               "footing_without_piles",
+               # footing_removal.py: the demolition plan removes less slab than the new footing needs
+               "footing_removal_narrow",
+               # slab_recess.py: a recessed slab the architect labels where the foundation plan prints nothing about the slab's level
+               "slab_recess_not_structural",
+               # schedule_blanks.py: one schedule row leaves blank a column every other row fills
+               "schedule_blank_cell",
+               # toppings.py: a concrete topping the architect hands to structural with another thickness or material than structural prints
+               "topping_conflict",
+               # trench_drains.py: a trench drain the plumbing plan draws that no structural or architectural plan does
+               "trench_drain_missing",
+               # existing_walls.py: a wall labelled EXISTING that carries a new wall footing's mark
+               "existing_wall_new_footing",
+               # floor_finishes.py: a concrete floor finish that differs between the finish plan and the room finish schedule
+               "floor_finish_conflict",
+               # parapets.py: CMU parapets the architect details on metal deck, on no structural drawing
+               "parapet_not_structural",
+               # section_extents.py: two sections of one name cut far apart through one wall
+               "section_extent_unclear",
+               # wall_tops.py: a site wall whose detail leaves its top to a grading plan that gives fewer tops than walls
+               "wall_top_missing",
+               # wide_openings.py: brick over glazing wider than any scheduled lintel
+               "opening_wider_than_lintels",
+               # roof_plans.py: roof deck called out in a set with no roof plan
+               "roof_plan_missing",
+               # missing_schedules.py: a structural detail sending a size to a schedule the set does not have
+               "schedule_missing",
+               # pits.py: a pit whose design is left to the contractor and drawn, or with nothing under its slab
+               "design_delegated_drawn", "pit_base_missing",
+               # expansion_joints.py: a joint detailed in the walls that no drawing carries into the floor
+               "expansion_joint_no_floor",
+               # empty_tags.py: a tag symbol on a plan with nothing in it
+               "empty_tag",
                # geometry_checks.py, on the sheet pairs the scan lines up:
                "grid_spacing", "column_mismatch")
 # The two above that compare a PAIR of sheets the scan lined up
@@ -110,7 +159,16 @@ PAIR_CHECK_TYPES = ("grid_spacing", "column_mismatch")
 PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
-                   "wall_without_section", "wall_material_conflict")
+                   "wall_without_section", "wall_material_conflict",
+                   "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
+                   "footing_without_piles",
+                   "footing_removal_narrow",
+                   "slab_recess_not_structural",
+                   "schedule_blank_cell",
+                   "topping_conflict",
+                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
+                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels",
+                   "empty_tag")
 # Written only by the targeted review. Empty since the scan lines up sheet
 # pairs itself (column_mismatch used to need a review's two named sheets).
 REVIEW_CHECK_TYPES: tuple[str, ...] = ()
@@ -125,10 +183,12 @@ MAX_FINDINGS_PER_CHECK = 100
 # A schedule needs at least this many marks of a family before a mark missing
 # from it means anything: one row is as likely a note as a schedule.
 MIN_SCHEDULE_MARKS = 2
-_MARK_COLUMN = re.compile(r"(?m)^\s*MARK\s*$")
+_MARK_COLUMN = re.compile(r"(?m)^\s*(?:[A-Z]+ ){0,3}MARK\s*$")  # "MARK", or "RETAINING WALL MARK" (9361 S3002-1)
 # Below this many sheet numbers read, the set's numbering FORMAT is unknown and
 # every reference would look dangling.
 MIN_KNOWN_SHEETS = 2
+# Sheets a two-letter prefix needs before it counts as one of the set's own.
+MIN_OWN_PREFIX = 3
 
 
 @dataclass(frozen=True)
@@ -211,8 +271,13 @@ def signature(normalized: str) -> tuple[str, int, bool] | None:
     return m.group(1), len(m.group(2)), bool(m.group(3))
 
 
-def _discipline_prefix(prefix: str) -> bool:
-    return prefix in PREFIX_TO_DISCIPLINE
+def _own_prefixes(pages: list[Page]) -> set[str]:
+    """The letters this set's sheets carry: the table's, and a pair it does not list on
+    MIN_OWN_PREFIX or more of them (VA San Diego's AE, SF, SJ, after the National CAD Standard)."""
+    used = Counter(sig[0] for p in pages if p.sheet_number and (sig := signature(normalize(p.sheet_number))))
+    return set(PREFIX_TO_DISCIPLINE) | {
+        k for k, n in used.items() if len(k) == 2 and n >= MIN_OWN_PREFIX and prefix_discipline(k)
+    }
 
 
 def page_label(page: Page) -> str:
@@ -346,7 +411,12 @@ _KEYWORD_REF = re.compile(
 )
 
 
-_SERIES_AFTER = re.compile(r"\s+SERIES\b")
+# "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981),
+# "REFER TO M200 SHEETS" is M201N, M202N ... (8595)
+_SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+(?:SERIES|SHEETS)\b|['\u2019]S\b")
+_SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})\s+SERIES\b")
+# "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
+_LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
 
 def sheet_references(text: str) -> list[tuple[str, int, int]]:
@@ -370,6 +440,13 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
             if _SERIES_AFTER.match(upper, m.end()):
                 continue
             found.append((token, m.start(), m.end()))
+            if pattern is _KEYWORD_REF:
+                end = m.end()
+                while (n := _LIST_NEXT.match(upper, end)) and n.start(1) not in seen:
+                    seen.add(n.start(1))
+                    end = n.end()
+                    if not _SERIES_AFTER.match(upper, end):
+                        found.append((n.group(1), n.start(1), end))
     return found
 
 
@@ -384,11 +461,12 @@ _STACKED_CALLOUT = re.compile(r"(?m)^[ \t]*\d{1,2}[ \t]*\n[ \t]*" + _SHEET_TOKEN
 def stacked_references(text: str) -> list[tuple[str, int, int]]:
     """(token, start, end) of every stacked detail callout. Pure."""
     # A bare token ("L5", "F2A") under a number is a tag or a mark; a sheet a
-    # callout points at is written with a dot or a hyphen.
+    # callout points at is written with a dot or a hyphen, or two letters and three digits
+    # (VA San Diego: "17" over "AE630", a sheet never issued; bidder RFI 8417922).
     return [
         (m.group(1), m.start(1), m.end(1))
         for m in _STACKED_CALLOUT.finditer(text.upper())
-        if "." in m.group(1) or "-" in m.group(1)
+        if "." in m.group(1) or "-" in m.group(1) or re.match(r"[A-Z]{2}\d{3}", m.group(1))
     ]
 
 
@@ -449,6 +527,7 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
     for chunk in chunks:
         by_page.setdefault(chunk.page_id, []).append(chunk)
     listed: set[str] = set()
+    letters = _own_prefixes(pages)
     found = False
     for page_id, page_chunks in by_page.items():
         if not any(_INDEX_HEADING.search(c.text.upper()) for c in page_chunks):
@@ -465,7 +544,7 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
                 sig = signature(ref)
                 if m.start(1) in pointed:
                     continue
-                if sig and _discipline_prefix(sig[0]):
+                if sig and sig[0] in letters:
                     tokens.add(ref)
         if len(tokens) >= MIN_INDEX_ENTRIES:
             found = True
@@ -483,12 +562,85 @@ _LEGEND_LABEL = re.compile(
 )
 
 
+def set_incomplete(pages: list[Page], chunks: list[Chunk], discipline: str) -> bool:
+    """Whether the sheet index lists a sheet of this discipline that was not uploaded, so
+    nothing may be called absent from its drawings."""
+    known = {normalize(n) for p in pages for n in (p.sheet_number, *(p.region_text or "").split()) if n}
+    # An index page's other text holds tokens like "S1"; a sheet has as many digits as the set's own,
+    # and may be listed without its package suffix (S4010 for S4010-1).
+    shapes = {s[:2] for p in pages if p.discipline == discipline and p.sheet_number and (s := signature(normalize(p.sheet_number)))}
+    return any(signature(ref) and signature(ref)[:2] in shapes and not any(k.startswith(ref) for k in known)
+               for ref in sheet_index(pages, chunks) or ())
+
+
 def _line_at(text: str, start: int, end: int) -> str:
     return text[text.rfind("\n", 0, start) + 1 : (text.find("\n", end) + 1 or len(text) + 1) - 1]
 
 
 _PACKAGE_SUFFIX = re.compile(r"-(\d{1,2})$")
 _PACKAGE_AFTER = re.compile(r"-(\d{1,2})(?![\d.])")
+
+
+# "SEE H/DS1", "SHEET S1 FOR FOOTING SCHEDULE", "PER DETAIL D/DS3": a pointer word leads the reference, so a
+# short token is a sheet and not a mark. "SEE DETAILS A/DS1 AND B/DS1" lists on.
+_SHORT_SHEET = r"([A-Z]{1,2}-?\d{1,2})(?![\w/-]|\.\d)"
+_SHORT_REF = re.compile(
+    r"\b(?:SEE|REFER(?:ENCE)?(?:\s+TO)?|REF\.?|PER|DETAILS?|DET\.?)\s+(?:[A-Z]+\s+){0,2}(?:\d{1,2}|[A-Z])\s*/\s*"
+    # On one line: "REMOVED PER STRUC." over "SHEETS" over the next keynote's tag, "D5" (VA San Diego AE100B).
+    + _SHORT_SHEET + r"|\bSHEETS?[ \t]+" + _SHORT_SHEET
+)
+_SHORT_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:\d{1,2}|[A-Z])\s*/\s*" + _SHORT_SHEET)
+# Different short sheet numbers a set must point at before they are a leftover numbering. Over 18 sets
+# no other has more than two (a series name and another project's sheet).
+MIN_OLD_NUMBERS = 3
+
+
+def old_numbering(pages: list[Page], chunks: list[Chunk]) -> list[Finding]:
+    """Notes that still name the set's sheets by an earlier, shorter numbering: Madison 9740 (S101, S501 ...)
+    says "SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE", "REFER TO 8/DA4". One finding for the whole set. Pure."""
+    by_page = {p.id: p for p in pages}
+    known = {normalize(p.sheet_number) for p in pages if p.sheet_number}
+    # A number the title-block step could not file ("Dwg of SP1") is still in its box.
+    boxes = {normalize(w) for p in pages for w in (p.region_text or "").split()}
+    fewest: dict[str, int] = {}  # discipline -> digits of its shortest sheet number
+    for sig in filter(None, map(signature, known)):
+        d = prefix_discipline(sig[0])
+        fewest[d] = min(sig[1], fewest.get(d, 99))
+    hits: dict[str, list[dict]] = {}
+    for chunk in chunks:
+        page = by_page.get(chunk.page_id)
+        if page is None or chunk.ocr:
+            continue
+        upper = _upper(chunk.text)
+        for m in _SHORT_REF.finditer(upper):
+            found = [(m[1] or m[2], m.start(), m.end())]
+            while n := _SHORT_NEXT.match(upper, found[-1][2]):
+                found.append((n[1], n.start(1), n.end()))
+            for token, start, end in found:
+                ref = normalize(token)
+                sig = signature(ref)
+                if ref in known or ref in boxes or not sig or sig[1] >= fewest.get(prefix_discipline(sig[0]), 0):
+                    continue
+                hits.setdefault(ref, []).append(_evidence(page, chunk, _quote(chunk.text, start, end), term=token))
+    if len(hits) < MIN_OLD_NUMBERS:
+        return []
+    names = ", ".join(sorted(hits))
+    # One place per old number first, so the evidence shows as many of them as it can.
+    evidence = _one_per_page_first([e for _, es in sorted(hits.items()) for e in es[:1]]
+                                   + [e for _, es in sorted(hits.items()) for e in es[1:]])
+    where = _where(evidence)
+    return [Finding(
+        check_type="dangling_reference",
+        fingerprint=fingerprint("dangling_reference", "old-numbering"),
+        confidence="high",
+        subject=f"Notes refer to sheets by numbers the set does not use ({names})",
+        question=(
+            f"Notes on {where} send the reader to sheets {names}, but no sheet in the set has these numbers; its sheets "
+            f"are numbered like {evidence[0]['sheetNumber']}. They look like an earlier sheet numbering. Please correct these references to the sheets and details issued."
+        ),
+        evidence=evidence,
+        facts={"missingSheet": names, "referencedFrom": where},
+    )]
 
 
 def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
@@ -537,20 +689,32 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         sig = signature(normalize(p.sheet_number))
         if sig:
             marks_by_prefix.setdefault(sig[0], set()).update(c for c in ".-" if c in p.sheet_number)
+    letters = _own_prefixes(pages)
     index_pages = index_page_ids(chunks)
-    title_block_text = " ".join(normalize(p.region_text or "") for p in pages)
+    # Per word, so a reference must stand alone: "S400" is not in "S4000-1".
+    title_block_text = " ".join(normalize(w) for p in pages for w in (p.region_text or "").split())
     unread = sum(1 for p in pages if not p.sheet_number)
     # A set numbering its package after the sheet (9361's "A1007-A-1", phase 1):
     # "SEE SHEET A0010-2" points into phase 2, another package's set.
     packages = {m[1] for p in live if (m := _PACKAGE_SUFFIX.search(p.sheet_number))}
+    # Each sheet's number as a VALUE, package suffix off: "S010" is S0010 with a
+    # zero dropped, not an old number (9361 writes both).
+    by_value = {
+        (m[1], int(m[2]), m[3])
+        for p in live
+        if (m := _SIGNATURE.match(normalize(_PACKAGE_SUFFIX.sub("", p.sheet_number))))
+    }
 
     by_page = {p.id: p for p in pages}
     hits: dict[str, list[dict]] = {}
     raw_form: dict[str, str] = {}
     off_pattern: set[str] = set()
     older_set: set[str] = set()
+    renumbered: set[str] = set()
     examples = 0
 
+    # "ON T-600" over "SERIES", another column's words between them, beside a whole "T-600 SERIES" (7528).
+    series = {normalize(m[1]) for c in chunks for m in _SERIES_NAME.finditer(c.text.upper())}
     ocr_only = 0
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
@@ -569,26 +733,53 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         for token, start, end, stacked in refs:
             ref = normalize(token)
             sig = signature(ref)
-            if sig is None or ref in known:
+            if sig is None or ref in known or ref in series:
                 continue
             prefix, digits, trailing = sig
             if prefix in dotted and "." not in token:
                 continue
-            if stacked and not any(c in token for c in marks_by_prefix.get(prefix, ".-")):
+            # A letter no sheet of the set carries is a table row under its row
+            # number ("5" over "FS-110", a 110-inch screen: 9610).
+            if stacked and not (any(c in token for c in marks_by_prefix.get(prefix, ""))
+                                or (not marks_by_prefix.get(prefix, ".") and token.isalnum())):
+                continue
+            # A set that never writes a dot in this letter's sheets does not
+            # start now: "[F/P-0.25]W/30" is a code formula (9610), and
+            # "S521.00" is S-521 under its old number, found by the others (8981).
+            if "." in token and "." not in marks_by_prefix.get(prefix, "."):
                 continue
             # The shape guard: "5/C3" is a column mark in a set numbered
             # S-101, not a missing sheet C3 — the DIGIT COUNT is what tells a
             # sheet from a mark. A trailing letter that differs ("S-501" in a
             # set numbered S-101P) is weaker evidence rather than none: it may
             # be a sheet from another package. It is kept, and marked low.
-            if digits not in digit_counts or not _discipline_prefix(prefix):
+            if prefix not in letters:
+                continue
+            # A pointer at a sheet of a letter the set uses, numbered with 3+
+            # digits but unlike its sheets, is an OLD sheet number: 9361's
+            # details say "PER 15/S410" and "SEE S400" in a set numbered
+            # S4000-1. Too long for a mark (C3), so kept, as medium.
+            old_number = (
+                not stacked and digits >= 3 and prefix in digits_by_prefix
+                and digits not in digits_by_prefix[prefix]
+            )
+            if digits not in digit_counts and not old_number:
+                continue
+            # "SEE COLUMN SCHEDULE ON S-301.0": the sheet was split into S-301.1 to S-301.5 (7952).
+            split = re.compile(re.escape(token.upper()[:-1]) + r"[1-9]") if re.search(r"\d\.0$", token) else None
+            if split and sum(bool(split.fullmatch((p.sheet_number or "").upper())) for p in live) >= 2:
                 continue
             # When the set HAS sheets of this prefix, the reference must be
             # numbered like them: JETRIGHT numbers its electrical sheets E2.01,
             # and "MECHANICAL DRAWING E2" matched only because the cover sheet
             # is T1.
-            if prefix in digits_by_prefix and digits not in digits_by_prefix[prefix]:
+            if prefix in digits_by_prefix and digits not in digits_by_prefix[prefix] and not old_number:
                 continue
+            if old_number:
+                m = _SIGNATURE.match(ref)
+                if (m[1], int(m[2]), m[3]) in by_value:
+                    continue
+                renumbered.add(ref)
             if (digits, trailing) not in shapes:
                 off_pattern.add(ref)
             package = _PACKAGE_AFTER.match(chunk.text.upper(), end)
@@ -596,7 +787,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
                 off_pattern.add(ref)
             # The sheet may be in the set with its number misread by the
             # classifier; its title block text would still carry it.
-            if ref in title_block_text:
+            if re.search(rf"(?<![A-Z0-9]){ref}(?!\d)", title_block_text):
                 continue
             # One mention as a sheet of an older dated set speaks for every mention.
             if _DATED_SET.search(_line_at(chunk.text, start, end).upper()):
@@ -638,13 +829,15 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     for ref in not_uploaded:
         hits.pop(ref)
 
-    findings: list[Finding] = []
+    findings = old_numbering(pages, chunks)
     for ref, seen in sorted(hits.items()):
         evidence = _one_per_page_first(seen)
         token = raw_form[ref]
         prefix = signature(ref)[0]
-        discipline = PREFIX_TO_DISCIPLINE[prefix].replace("_", " ")
-        if ref in off_pattern:
+        discipline = (prefix_discipline(prefix) or "other").replace("_", " ")
+        if ref in renumbered:
+            confidence = "medium"
+        elif ref in off_pattern:
             # Right digits, different suffix from every sheet in the set:
             # plausibly another package's sheet rather than a missing one.
             confidence = "low"
@@ -659,7 +852,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         where = _where(evidence)
         subject = f"Sheet {token} referenced but not in the drawing set"
         question = (
-            f"{where} references sheet {token}, but sheet {token} is not listed in the "
+            f"{where} {'reference' if ' and ' in where else 'references'} sheet {token}, but sheet {token} is not listed in the "
             f"sheet index of the drawing set issued for this project. Please issue sheet "
             f"{token} or confirm the correct sheet reference."
         )
@@ -795,6 +988,8 @@ _FASTENER_AFTER = re.compile(
     r"|^(?:\s*\d+)?(?:\s*\d+/\d+)?\s*X\s*\d"
     # ...or a sheet-metal gauge or a galvanized coating: "G90 GALV.", "16 GA."
     r"|^\W{0,3}(?:GA\.?\b|GAUGE\b|GAGE\b|GALV|COATING\b)"
+    # ...or a NEMA locking receptacle: "L16-30R" (7528), no luminaire L16.
+    r"|^-\d{2}[RP]\b"
 )
 
 # A mark-shaped token in a FIRE-RATING LISTING is a listing number, not a drawn
@@ -875,6 +1070,17 @@ _GRADE_AFTER = re.compile(
 _MARK_TOKEN = re.compile(r"(?<![\w./-])([A-Z]{1,3}-?\d{1,4}[A-Z]?)(?![\w/])")
 
 
+# "L1, L2 = LENGTH OF SPANS", "L1 AND L2 ARE SPAN LENGTHS" (7952's slab and beam details): a
+# length's symbol, no lintel missing from the lintel schedule.
+_LENGTH_SYMBOLS = re.compile(
+    r"\b([A-Z]\d(?:\s*(?:,|AND|&)\s*[A-Z]\d)*)\s*(?:=|ARE|IS)\s+(?:THE\s+)?(?:CLEAR\s+)?(?:SPAN\s+)?LENGTHS?\b")
+
+
+def length_symbols(texts) -> set[str]:
+    """The symbols a note defines as lengths. Pure."""
+    return {s for t in texts for m in _LENGTH_SYMBOLS.finditer(t.upper()) for s in re.findall(r"[A-Z]\d", m.group(1))}
+
+
 def catalogue_ids(texts) -> set[str]:
     """Every mark-shaped token (normalized) the project prints as a
     manufacturer's model or a material grade somewhere. Pure."""
@@ -945,6 +1151,9 @@ def title_names_family(title: str, family: str) -> bool:
     """
     words = [w.strip(".,:()") for w in title.upper().split()]
     words = [w for w in words if w and w not in _TITLE_FILLER]
+    # "MASONRY WALL REINFORCING SCHEDULE" schedules walls.
+    if len(words) > 1 and words[-1] in ("REINFORCING", "REINFORCEMENT", "REINF"):
+        words.pop()
     if not words:
         return False
     if len(family) == 1:
@@ -955,6 +1164,8 @@ def title_names_family(title: str, family: str) -> bool:
         # and a word, not an abbreviation: a CMU SCHEDULE is not a schedule of
         # C (column) marks.
         return words[-1][0] == family and len(words[-1]) >= 4
+    if family == "EP" and any(w.startswith("EMBED") for w in words):
+        return True  # "EMBED SCHEDULE": the PLATE of an embed plate goes unsaid (9361's EP1-1 .. EP13-1)
     initials = "".join(w[0] for w in words)
     if family in initials:
         return True
@@ -967,7 +1178,10 @@ def title_names_family(title: str, family: str) -> bool:
     return False
 
 
+# "W6 STAIR COLUMN" is a steel section, not wall mark W6 (Navy tower S-435).
+_STEEL_AFTER = re.compile(r"\s+(?:[A-Z]+\s+){0,2}(?:COLUMNS?|BEAMS?|POSTS?|GIRDERS?)\b")
 _EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
+_EXISTING_BEFORE = re.compile(r"(?:\((?:E|EX|EXIST(?:ING)?)\)|\bEXISTING)[ \t]*\Z")
 
 
 _MARK_RANGE = re.compile(r"\b([A-Z]{1,4})(-?)(\d{1,3})\s*(?:THRU|THROUGH|TO)\s*([A-Z]{1,4})-?(\d{1,3})\b")
@@ -979,7 +1193,9 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
     PC) over at least MIN_SCHEDULE_MARKS of its marks. Shared by the two schedule checks."""
     sheet_keys = {normalize(p.sheet_number) for p in pages if p.sheet_number}
     sheet_numbers = {p.sheet_number.upper() for p in pages if p.sheet_number}
-    callout_ids = detail_ids(c.text for c in chunks)
+    # None: on every sheet
+    callout_ids: dict[str | None, set[str]] = {None: detail_ids(c.text for c in chunks) | length_symbols(c.text for c in chunks)}
+    discipline_of = {p.id: p.discipline for p in pages}
     # ...and beside one of THIS set's sheet numbers when they carry no dot: Ops writes
     # detail E4 of A503 as "E4" over "A503", which read as equipment E4 missing from a schedule.
     undotted = sorted((n for n in sheet_numbers if "." not in n), key=len, reverse=True)
@@ -987,7 +1203,11 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
         # A second callout may sit between ("E3 C1 A503": two callouts over one sheet number).
         beside = re.compile(rf"(?<![\w./-])([A-Z]\d{{1,2}})(?=(?:\s+[A-Z]\d{{1,2}})?\s*/?\s*"
                             rf"(?:{'|'.join(map(re.escape, undotted))})(?![\w.]))")
-        callout_ids |= {m.group(1) for c in chunks for m in beside.finditer(c.text.upper())}
+        # Kept per discipline: a window tag W3 beside "A-511" on the architect's plan says nothing
+        # about the masonry wall W3 on the engineer's (Navy tower).
+        for c in chunks:
+            for m in beside.finditer(c.text.upper()):
+                callout_ids.setdefault(discipline_of.get(c.page_id), set()).add(m.group(1))
     # On the plan side and the schedule side alike: a grade listed in a
     # schedule's notes is not one of its rows either.
     catalogue = catalogue_ids(c.text for c in chunks)
@@ -1009,12 +1229,8 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
     # continuation is still found. The cost is a check that is blind on a plan
     # sheet which carries its own schedule — a missed finding, which is the
     # direction an error here is allowed to fall.
-    schedule_pages: dict[str, set[str]] = {}
-    schedule_chunk: dict[str, Chunk] = {}
-    schedule_name: dict[str, str] = {}
-    dotted: dict[str, bool] = {}
-    schedule_text: dict[str, list[str]] = {}
-    schedule_body: dict[str, set[str]] = {}
+    # (family, heading chunk, title, the chunks of its rows, whether it stands alone as a schedule)
+    entries: list[tuple[str, Chunk, str, list[Chunk], bool]] = []
     on_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
         on_page.setdefault(chunk.page_id, []).append(chunk)
@@ -1042,39 +1258,114 @@ def _mark_schedules(pages: list[Page], chunks: list[Chunk]):
                 families.setdefault(family, set()).update(marks)
         has_mark_column = any(_MARK_COLUMN.search(c.text.upper()) for c in body)
         for family, marks in families.items():
-            # One listed mark is a schedule only as a row under a MARK column, and only for a
-            # family of two or more letters: 9361's masonry wall schedule lists MW-1 alone, and
-            # MW-2 on five framing plans had no row (bidder Q 02.27).
-            if len(marks) < MIN_SCHEDULE_MARKS and not (has_mark_column and len(family) >= 2):
-                continue
             # The schedule must be a heading, and a heading about THIS family.
             named = [t for t in titles if title_names_family(t, family)]
             if not named:
                 continue
-            schedule_pages.setdefault(family, set()).add(chunk.page_id)
-            schedule_chunk.setdefault(family, chunk)
-            schedule_name.setdefault(family, named[0])
-            dotted[family] = dotted.get(family, False) or any(_writes_dotted(family, c.text) for c in body)
-            schedule_text.setdefault(family, []).extend(c.text.upper() for c in body)
-            schedule_body.setdefault(family, set()).update(c.id for c in body)
-    return (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body,
-            marks_of, indexes, sheet_keys, sheet_numbers, callout_ids)
+            # One listed mark is a schedule only as a row under a MARK column, and only for a
+            # family of two or more letters: 9361's masonry wall schedule lists MW-1 alone, and
+            # MW-2 on five framing plans had no row (bidder Q 02.27).
+            alone = len(marks) >= MIN_SCHEDULE_MARKS or (has_mark_column and len(family) >= 2)
+            entries.append((family, chunk, named[0], body, alone))
+    return entries, marks_of, indexes, sheet_keys, sheet_numbers, callout_ids
+
+
+def _merge_schedules(entries):
+    """The schedules of each family as one: its pages, first heading, name, whether marks carry a
+    dot, the text and the chunks of its rows."""
+    schedule_pages: dict[str, set[str]] = {}
+    schedule_chunk: dict[str, Chunk] = {}
+    schedule_name: dict[str, str] = {}
+    dotted: dict[str, bool] = {}
+    schedule_text: dict[str, list[str]] = {}
+    schedule_body: dict[str, set[str]] = {}
+    for family, chunk, name, body, alone in entries:
+        if not alone:
+            continue
+        schedule_pages.setdefault(family, set()).add(chunk.page_id)
+        schedule_chunk.setdefault(family, chunk)
+        schedule_name.setdefault(family, name)
+        dotted[family] = dotted.get(family, False) or any(_writes_dotted(family, c.text) for c in body)
+        schedule_text.setdefault(family, []).extend(c.text.upper() for c in body)
+        schedule_body.setdefault(family, set()).update(c.id for c in body)
+    # A schedule too short to stand alone still lists its row: the Navy tower set has one louver
+    # schedule per building, and L5 is the only row of A-612's.
+    for family, chunk, _, _, alone in entries:
+        if not alone and family in schedule_pages:
+            schedule_pages[family].add(chunk.page_id)
+    return schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body
+
+
+def _by_kind(entries, by_page: dict[str, Page]) -> list[list]:
+    """The entries in layers holding one KIND of schedule per family. W is a wall on the structural
+    sheets and a window on the architect's (Navy tower), and read as one family the window
+    schedule's W3 hid a masonry wall W3 its own schedule lacks. Two schedules are one kind when
+    they are the same discipline's (or none was read) or their titles share a word."""
+    kinds: dict[str, list[list]] = {}
+    for entry in entries:
+        family, chunk, name = entry[:3]
+        own = by_page[chunk.page_id].discipline if chunk.page_id in by_page else None
+        words = set(name.split()) - _TITLE_FILLER
+        same = [k for k in kinds.setdefault(family, [])
+                if any(own is None or d is None or d == own or words & w for d, w, _ in k)]
+        merged = [x for k in same for x in k] + [(own, words, entry)]
+        kinds[family] = [k for k in kinds[family] if k not in same] + [merged]
+    layers: list[list] = []
+    for groups in kinds.values():
+        # By discipline name, never by read order: the layer is part of a finding's fingerprint.
+        for i, group in enumerate(sorted(groups, key=lambda k: min(d or "" for d, _, _ in k))):
+            if i == len(layers):
+                layers.append([])
+            layers[i].extend(e for _, _, e in group)
+    return layers
 
 
 def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     notes: list[str] = []
     by_page = {p.id: p for p in pages}
-    (schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, _,
-     marks_of, indexes, sheet_keys, sheet_numbers, callout_ids) = _mark_schedules(pages, chunks)
-
-    if not schedule_pages:
+    entries, marks_of, indexes, _, sheet_numbers, callout_ids = _mark_schedules(pages, chunks)
+    if not any(e[4] for e in entries):
         notes.append(
             "Schedule check: no schedule found in this project's text (a heading "
             "naming a mark family, such as PILE CAP SCHEDULE for PC marks, with "
             "at least two of its marks), so no mark was checked."
         )
         return [], notes
+    findings: list[Finding] = []
+    for i, layer in enumerate(_by_kind(entries, by_page)):
+        findings += _marks_without_row(layer, i, by_page, chunks, marks_of, indexes, sheet_numbers, callout_ids)
+    return _cap("unscheduled_mark", findings, notes), notes
 
+
+_TABLE_MARK_COLUMN = re.compile(r"(?m)^\|\s*(?:[A-Z]+ ){0,3}MARK\s*\|")
+MIN_TAGS_BESIDE = 3
+
+
+def _tagged_beside(family: str, marks: set[str], chunk: Chunk, table: Chunk | None, page_chunks: list[Chunk]) -> set[str]:
+    """The marks this plan's own schedule leaves out: S-110 (Navy tower) tags masonry walls W3 over
+    and over beside a schedule of W1 and W2. Only against a schedule read as one table, a mark that
+    begins no table row on the sheet, and one printed MIN_TAGS_BESIDE times. Pure."""
+    if table is None or chunk is table:
+        return set()
+    out = set()
+    for mark in marks - set(table.identifiers):
+        pattern = _mark_pattern(mark)
+        texts = [c.text.upper() for c in page_chunks if not c.ocr]
+        row = re.compile(r"(?m)^\|\s*" + pattern.pattern + r"\s*\|")
+        if sum(len(pattern.findall(t)) for t in texts) >= MIN_TAGS_BESIDE and not any(row.search(t) for t in texts):
+            out.add(mark)
+    return out
+
+
+def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_numbers, callout_ids) -> list[Finding]:
+    """`unscheduled_marks` over one kind of schedule per family (`_by_kind`)."""
+    schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body = _merge_schedules(layer)
+    # A schedule read as one table under a MARK column states its rows exactly.
+    schedule_table = {(family, chunk.page_id): chunk for family, chunk, _, body, alone in layer
+                      if alone and chunk.text.lstrip().startswith("|") and _TABLE_MARK_COLUMN.search(chunk.text.upper())}
+    same_page: dict[str, list[Chunk]] = {}
+    for chunk in chunks:
+        same_page.setdefault(chunk.page_id, []).append(chunk)
     scheduled: dict[str, set[str]] = {}
     on_plans: dict[str, dict[str, list[tuple[Page, Chunk]]]] = {}
     for chunk in chunks:
@@ -1086,7 +1377,11 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                 continue
             if chunk.page_id in schedule_pages[family]:
                 # OCR-read schedule rows count: they can only SUPPRESS a finding.
-                scheduled.setdefault(family, set()).update(marks)
+                tagged = set() if chunk.ocr else _tagged_beside(family, marks, chunk, schedule_table.get((family, page.id)),
+                                                                same_page[page.id])
+                scheduled.setdefault(family, set()).update(marks - tagged)
+                for mark in tagged:
+                    on_plans.setdefault(family, {}).setdefault(mark, []).append((page, chunk))
             elif chunk.page_id in indexes:
                 # An index lists sheet titles ("UNIT PLAN - S1-S2A"); a mark in
                 # one is nobody's drawn element.
@@ -1119,6 +1414,13 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
     # schedule's vocabulary — S2.01 tags two F6.0 among some thirty F5.0,
     # F7.0, F8.0 and F11.0 footings.
     foreign: set[tuple[str, str]] = set()
+    # So is a sheet whose own table of something else lists them: the wind zones D1..D5 of a
+    # "COMPONENTS AND CLADDING SCHEDULE" (Navy pier AS003) are no doors.
+    for chunk in chunks:
+        if chunk.text.lstrip().startswith("|") and (titles := schedule_titles(chunk.text)):
+            for family, marks in marks_of(chunk).items():
+                if len(marks) >= MIN_SCHEDULE_MARKS and not any(title_names_family(t, family) for t in titles):
+                    foreign.add((family, chunk.page_id))
     for family, marks in on_plans.items():
         in_schedule = scheduled.get(family, set())
         per_page: dict[str, tuple[set[str], set[str]]] = {}
@@ -1154,20 +1456,20 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
         listed = [shown(m, schedule_text.get(family, [])) for m in sorted(in_schedule, key=lambda m: (len(m), m))]
 
         for mark, places in sorted(on_plans[family].items()):
-            if mark in in_schedule or _mark_parts(mark)[1:] not in shapes or mark in callout_ids:
+            if mark in in_schedule or _mark_parts(mark)[1:] not in shapes or mark in callout_ids[None]:
                 continue
             # C-15.E / C-15.S: the scheduled column C-15 with an eccentric step
             # or a slope within its height (UT Law's plan notes define both).
             if family == "C" and mark[-1] in "ES" and mark[:-1] in in_schedule:
                 continue
             pattern = _mark_pattern(mark, dotted.get(family, False))
-            # "P-8 (E)": existing equipment, which a schedule of new work never lists.
-            if any(_EXISTING_AFTER.match(u, h.end()) for u in (c.text.upper() for _, c in places)
+            # "P-8 (E)", "(E) SF4.3": existing work, which a schedule of new work never lists.
+            if any(_EXISTING_AFTER.match(u, h.end()) or _EXISTING_BEFORE.search(u[max(0, h.start() - 12) : h.start()]) for u in (c.text.upper() for _, c in places)
                    for h in pattern.finditer(u)):
                 continue
             evidence: list[dict] = []
             for page, chunk in places:
-                if (family, page.id) in foreign:
+                if (family, page.id) in foreign or mark in callout_ids.get(page.discipline, ()):
                     continue
                 # A schedule speaks for its own discipline's sheets: a footing
                 # schedule says nothing about F10 on an architectural sheet.
@@ -1182,6 +1484,9 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                      and not part_of_other_label(upper, h.start(), h.end())
                      and not referenced(upper, h.start())
                      and not legend_sample(upper, h.start(), h.end())
+                     # "P26-48L-500-WW-G2-AR-T3-UNV-DD": one field of a catalogue number (8595 EL002).
+                     and not (upper[: h.start()].endswith("-") and upper.startswith("-", h.end()))
+                     and not (family == "W" and _STEEL_AFTER.match(upper, h.end()))
                      # "WIND LOADS ON S0.0": the start of sheet S0.01, cut off.
                      and not ("." in h.group(0) and any(s.startswith(h.group(0)) for s in sheet_numbers))
                      # "FP3-1": sheet FP3-1 (Victaulic), not fire pump FP3.
@@ -1194,16 +1499,22 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                     # ("TYPE S-8 … SCREWS"); no quote means nothing to check.
                     continue
                 if len(evidence) < MAX_EVIDENCE:
-                    evidence.append(_evidence(page, chunk, _quote(chunk.text, hit.start(), hit.end()),
-                                              term=chunk.text[hit.start():hit.end()]))
+                    term = chunk.text[hit.start():hit.end()]
+                    quote = _quote(chunk.text, hit.start(), hit.end())
+                    # A plan whose linework was read as a table quotes as empty cells.
+                    evidence.append(_evidence(page, chunk, term if "| | |" in quote else quote, term=term))
             if not evidence:
                 continue
             printed = shown(mark, [c.text.upper() for _, c in places])
             distinct_places = {(e["documentId"], e["pageNumber"], e["chunkId"]) for e in evidence}
+            # The sheet's own schedule when it carries one (a set may have one per building).
+            beside = next((c for (f, pid), c in schedule_table.items()
+                           if f == family and by_page[pid].document_id == evidence[0]["documentId"]
+                           and by_page[pid].page_number == evidence[0]["pageNumber"]), None)
             evidence.append(
                 _evidence(
-                    schedule_page,
-                    schedule_chunk[family],
+                    by_page[beside.page_id] if beside else schedule_page,
+                    beside or schedule_chunk[family],
                     f"{title}: lists {', '.join(listed[:12])}{'…' if len(listed) > 12 else ''}",
                     role="context",
                     term=title,
@@ -1216,7 +1527,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             findings.append(
                 Finding(
                     check_type="unscheduled_mark",
-                    fingerprint=fingerprint("unscheduled_mark", mark),
+                    fingerprint=fingerprint("unscheduled_mark", mark, *([title] if index else [])),
                     confidence=confidence,
                     subject=f"{printed} has no entry in the {title.lower()}",
                     question=(
@@ -1234,7 +1545,7 @@ def unscheduled_marks(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                     },
                 )
             )
-    return _cap("unscheduled_mark", findings, notes), notes
+    return findings
 
 
 def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
@@ -1242,19 +1553,20 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     shown nowhere. 9358 S0.02 schedules base plates BP1-BP5 and defines a "BP(##)
     base plate call-out", and no plan or detail calls one out.
 
-    An absence, so only where the reading is trusted: another family scheduled on the
-    same sheet must be called out elsewhere (the plans' tags are readable text), and
+    An absence, so only where the reading is trusted: another family scheduled by
+    the same discipline must be called out elsewhere (the plans' tags are readable text), and
     any copy of a mark (OCR'd, "BP-2", "BP(2)") outside the schedule counts as a use."""
-    (schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body,
-     marks_of, indexes, *_rest) = _mark_schedules(pages, chunks)
+    entries, marks_of, indexes, *_rest = _mark_schedules(pages, chunks)
+    schedule_pages, schedule_chunk, schedule_name, _, schedule_text, schedule_body = _merge_schedules(entries)
     by_page = {p.id: p for p in pages}
     use = {f: re.compile(rf"(?<![A-Z0-9.]){re.escape(f)}\s*-?\s*\(?\s*\d") for f in schedule_pages}
 
     def speaks_for(family: str, chunk: Chunk) -> bool:
         # A schedule speaks for its own discipline's sheets: "BP 1" on a landscape plan is not a base plate.
         own = by_page[schedule_chunk[family].page_id].discipline
+        # A general sheet's speaks for the whole set (Madison 9289 GM2's heaters, tagged on M101).
         other = by_page[chunk.page_id].discipline if chunk.page_id in by_page else None
-        return not (own and other and other != own)
+        return not (own and other and other != own and own != "general")
 
     used = {f for f in schedule_pages
             if any(c.id not in schedule_body[f] and c.page_id not in indexes and speaks_for(f, c)
@@ -1262,8 +1574,13 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
     findings: list[Finding] = []
     for family in sorted(set(schedule_pages) - used):
         chunk = schedule_chunk[family]
-        sheet_mates = {f for f, ids in schedule_pages.items() if f != family and chunk.page_id in ids}
-        if not sheet_mates & used:
+        # Not only on the same sheet: 9361 S3003-1's thickened slab schedule (TS20) stands alone there.
+        own = by_page[chunk.page_id].discipline
+        if not any(chunk.page_id in schedule_pages[f] or (own and by_page[schedule_chunk[f].page_id].discipline == own)
+                   for f in used):
+            continue
+        # 7952's strip footings SF2-SF6: the foundation plan that tags them was not in the PDF.
+        if own and set_incomplete(pages, chunks, own):
             continue
         listed = sorted({m for c in chunks if c.id in schedule_body[family] for m in marks_of(c).get(family, ())},
                         key=lambda m: (len(m), m))
@@ -1275,9 +1592,9 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
             check_type="schedule_not_used",
             fingerprint=fingerprint("schedule_not_used", family),
             confidence="medium",
-            subject=f"{title.title()} on {sheet} lists {shown}, but no drawing calls them out",
-            question=(f"The {title} on {sheet} lists {shown}, but no plan or detail calls out any of them, "
-                      f"so the drawings do not show which element gets which. Please show the {family} marks "
+            subject=f"{title.title()} on {sheet} lists {shown}, but no drawing calls {'them' if len(listed) > 1 else 'it'} out",
+            question=(f"The {title} on {sheet} lists {shown}, but no plan or detail calls "
+                      f"{'out any of them' if len(listed) > 1 else 'it out'}, so the drawings do not show which element gets which. Please show the {family} marks "
                       "on the plans, or state where each one applies."),
             evidence=[_evidence(page, chunk, f"{title}: lists {shown}", term=title)],
             facts={"family": family, "schedule": title, "scheduledMarks": listed[:12], "sheet": sheet},
@@ -1291,6 +1608,8 @@ def schedules_never_used(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
 # information does not exist yet. LOW is a verification instruction: often a
 # genuine gap, often boilerplate telling the contractor to check dimensions,
 # so it is proposed but not pre-selected.
+_NO_REFERENCE = "reference never filled in"
+_VARIES = "different values, none printed"
 _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?D\.?(?![A-Z0-9]|\.[A-Z0-9])"), "high", "to be determined"),
     (re.compile(r"\bTO BE DETERMINED\b"), "high", "to be determined"),
@@ -1302,6 +1621,20 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?C\.?(?![A-Z0-9]|\.[A-Z0-9])"), "medium", "to be confirmed"),
     (re.compile(r"\?{2,}"), "medium", "unresolved"),
     (re.compile(r"\bPENDING (?:APPROVAL|CONFIRMATION|DESIGN|REVIEW|INFORMATION)\b"), "medium", "pending"),
+    # A length left as X's: EP9-1's anchor "BAR x XX\"" (9361 S4001-1), "MAXIMUM OF X'-XX\" OC"
+    # (9502 S800). Two X's in the inches at least: a legend's sample symbol is X'-X" (Ops S100, A001).
+    (re.compile(r"(?<![A-Z0-9'-])(?:X{1,3}'\s*-\s*)?XX+\"(?![A-Z0-9])"), "medium", "placeholder never filled in"),
+    # A pointer whose sheet was never typed in: "SEE X/SXXX FOR JOINT INFORMATION" (9358 S1.1A),
+    # "SEE __/S___" (S0.02), "CAP PLATE. SEE ______" (S8.10). Only after a pointer word: a legend's
+    # sample symbol prints X/SXXX alone. A pointer that names the sheet ("REFER TO X/S3000-1", 9361
+    # S2000-1, whose seven details have one on column footings) is answered by looking there.
+    (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAILS?\s+|SHEETS?\s+)?"
+                r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#+)|_{3,})"),
+     "medium", _NO_REFERENCE),
+    # Revit prints this where the tagged elements hold different values: "TSE = <varies>" on a
+    # slab, a footing schedule's size (Madison 9289 02 S101, 01 S101). Structural sheets only:
+    # an electrical schedule groups its circuits this way on purpose (9610 E602).
+    (re.compile(r"<\s*VARIES\s*>"), "medium", _VARIES),
 ]
 # "VERIFY IN FIELD" is not on this list on purpose. It is an instruction to the
 # contractor — take the measurement on site — and the contract makes that the
@@ -1312,13 +1645,18 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
 # CONTRACTOR".
 _OTHER_PARTY = re.compile(
     r"\b(?:CONTRACTOR|SUB-?CONTRACTOR|G\.?C\.?|FABRICATOR|SUPPLIER|MANUFACTURER|VENDOR|INSTALLER|"
-    r"SUBMITTALS?|SHOP\s+DRAWINGS?|DELEGATED|BY\s+OTHERS|IN\s+FIELD|ON\s+SITE|"
+    r"SUBMITTALS?|SHOP\s+DRAWINGS?|DELEGATED|BY\s+OTHERS|IN\s+(?:THE\s+)?FIELD|ON\s+SITE|"
     # Victaulic E0.1: "TO BE DETERMINED BY OWNER", "TBD … PROVIDE A $2,500 ALLOWANCE".
     r"OWNER|ALLOWANCES?|"
     # UT Law A1.02: "TO BE CONFIRMED AT LATER DATE BY FIELD TESTING IF FULL
     # ERRC SYSTEM IS REQUIRED" — settled by a test on site, not by a designer.
     r"FIELD\s+TEST(?:S|ING)?)\b"
 )
+# The note carries on under the marker: "TO BE DETERMINED BY" over "ARCHITECT IN THE FIELD",
+# "TO BE DETERMINED" over "WITH ARCHITECT/OWNER THROUGH SHOP DRAWING" (Madison 7662).
+_CARRIES_ON = re.compile(r"^[ \t]*(?:(?:BY|WITH)[ \t]*\n|\n[ \t]*(?=(?:BY|WITH|THROUGH|DURING)\b))([^.\n]+)")
+# TBD is also a model: Titus's plenum slot diffuser, beside its return, the TBR.
+_TITUS = re.compile(r"\bTITUS[\s|]+$")
 # An abbreviation legend's row ("TBD = TO BE DETERMINED") defines the marker; it
 # is not an open item.
 _ABBREV_DEFINITION = re.compile(
@@ -1328,15 +1666,18 @@ _ABBREV_DEFINITION = re.compile(
 # reprints UL text, "Width to be determined on the basis of protection
 # thickness and column size".
 _RULE_GIVEN = re.compile(
-    r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH)\b"
+    r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH|"
+    # "FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%" (VA San Diego SJ531)
+    r"(?:AT|AS|FROM)\s+THE\s+(?:GREATER|LESSER|LARGER|SMALLER)\s+OF)\b"
 )
 # "DETERMINED BY <what decides it>": Bartillon's Halton sheet, "VFD PHYSICAL DIMENSIONS TO BE
 # DETERMINED BY" over "MOTOR HORSEPOWER AND VOLTAGE." A BY at a line's end carries on onto the
 # next line. Still open when the BY names whoever designs it ("BY ARCHITECT", "BY STRUCTURAL");
 # another party (contractor, owner…) is `_OTHER_PARTY`'s.
 _DECIDED_BY = re.compile(r"^[ \t]*BY(?:[ \t]+([^.\n]+)|[ \t]*\n[ \t]*([^.\n]+))")
+# the geotechnical engineer decides from the soil found on site (Madison 9289 S301).
 _DESIGNER = re.compile(
-    r"\b(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"
+    r"\b(?<!GEOTECH )(?<!GEOTECHNICAL )(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"
     r"MECHANICAL|ELECTRICAL|PLUMBING|CIVIL|DESIGN)\b"
 )
 
@@ -1357,7 +1698,11 @@ _DEFINED = re.compile(r"((?:[A-Z]+\s+){2,5})\((T\.?B\.?[CD]\.?)\)")
 _RANK = {"high": 0, "medium": 1, "low": 2}
 # An abbreviation list prints the letters and their meaning on two lines
 # (Parks A001: "TBD" over "TO BE DETERMINED"); both halves are the definition.
-_ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
+_ABBREV_PAIR = re.compile(r"(?m)^[ \t]*T\.?B\.?[DC]\.?[ \t]*\n[ \t]*(?:=[ \t]*)?TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
+
+
+_TBD_LINE = re.compile(r"(?mi)^[ \t]*T\.?B\.?[DC]\.?[ \t]*$")
+_TBD_MEANT = re.compile(r"(?mi)^[ \t]*TO\s+BE\s+(?:DETERMINED|CONFIRMED)\.?[ \t]*$")
 
 
 def defined_acronyms(texts) -> set[str]:
@@ -1369,6 +1714,31 @@ def defined_acronyms(texts) -> set[str]:
             if "".join(w[0] for w in m.group(1).split()[-3:]) == letters:
                 out.add(letters)
     return out
+
+
+# "B/ FTG ELEV. NOTED THUS [±XX'-XX\"]", "[ x'-xx\" ] INDICATES BOTTOM OF FOOTING" (River Bend S1.1),
+# "SUBSCRIPT (XX\")" (8981 A-002): the X's stand for a value the plan prints.
+# "OFFSET COLUMNS ARE DESIGNATED AS B(-X'-X\")-5(X'-XX\")" (7952's column schedules).
+_SAMPLE_BEFORE = re.compile(r"\b(?:THUS|SUBSCRIPT|SUFFIX|SYMBOL)\W*$|\bDESIGNATED AS\b[^\n]{0,24}$")
+# Revit's unfilled bar text, printed for a column another contract builds ("#X@XX\"" over "24\" DIA. / N.I.C.", 7952).
+_BLANK_BARS = re.compile(r"#X\s*@\s*$")
+_NOT_IN_CONTRACT = re.compile(r"\bN\.\s?I\.\s?C\b|\bNOT IN CONTRACT\b")
+_SAMPLE_AFTER = re.compile(r"\W*\b(?:INDICATES?|DENOTES?|REPRESENTS?)\b")
+_LEGEND_HEADING = re.compile(r"(?m)^[^\n]{0,40}\b(?:LEGEND|SYMBOLS)\b[ \t]*:?[ \t]*$")
+
+
+def legend_symbol(upper: str, start: int, end: int) -> bool:
+    """Whether a length left as X's is a legend's sample: a line holding only an abbreviation and
+    the X's, with the abbreviation spelled out beside it ("TOF XX'-XX\"" over "TOP OF FOOTING
+    ELEVATION FROM"; the Navy sets' plan legends). On a plan nothing spells it out. Pure."""
+    a, b = upper.rfind("\n", 0, start) + 1, upper.find("\n", end)
+    line = upper[a : b if b != -1 else len(upper)]
+    if upper[start:end].endswith('XX"') and (
+        _SAMPLE_BEFORE.search(upper[max(0, start - 40) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
+    ):
+        return True
+    m = re.fullmatch(r"\s*([A-Z]{2,4})\s*X{1,3}'\s*-\s*XX+\"\s*", line)
+    return bool(m) and bool(re.search(r"\b" + r"\s+".join(f"{ch}[A-Z]+" for ch in m.group(1)) + r"\b", upper))
 
 
 def open_items(text: str) -> list[tuple[int, int, str, str]]:
@@ -1397,6 +1767,11 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     handed_off = 0
     ruled = 0
     acronyms = defined_acronyms(c.text for c in chunks)
+    # Letters in one column, meanings in another (8595 G001): both lines alone on one sheet are its glossary.
+    glossaries = {c.page_id for c in chunks if _TBD_LINE.search(c.text)} & {
+        c.page_id for c in chunks if _TBD_MEANT.search(c.text)}
+    legends = {c.page_id for c in chunks if _LEGEND_HEADING.search(_upper(c.text))}
+    nic = {c.page_id for c in chunks if _NOT_IN_CONTRACT.search(_upper(c.text))}
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
         if page is None:
@@ -1406,12 +1781,19 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
         for start, end, confidence, meaning in open_items(chunk.text):
             if upper[start:end].replace(".", "") in acronyms:
                 continue
-            if any(a <= start and end <= b for a, b in defined):
+            if meaning == _VARIES and page.discipline != "structural":
+                continue
+            if any(a <= start and end <= b for a, b in defined) or legend_symbol(upper, start, end):
+                continue
+            if chunk.page_id in nic and _BLANK_BARS.search(upper[max(0, start - 6) : start]):
+                continue
+            if _TITUS.search(upper[max(0, start - 30) : start]):
                 continue
             if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
                 handed_off += 1
                 continue
-            if _OTHER_PARTY.search(_sentence(chunk.text, start, end).upper()):
+            carried = _CARRIES_ON.match(upper[end:])
+            if _OTHER_PARTY.search(_sentence(upper, start, end) + " " + (carried.group(1) if carried else "")):
                 handed_off += 1
                 continue
             if _rule_follows(upper[end : end + 80]):
@@ -1427,7 +1809,24 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             # ACHIEVED BY on G2.01, eight rows of it). Alone it says nothing,
             # and every bare "TBD" in the project would group as one finding,
             # so it is named — and grouped — by the table it sits in.
-            table = _table_title(chunk.text) if key == normalize(chunk.text[start:end]) else None
+            bare = key == normalize(chunk.text[start:end])
+            if bare and chunk.page_id in glossaries:
+                continue
+            # Inches alone on a sheet with a legend are its sample (8981's life
+            # safety plans: XX" over XX", required and provided egress width).
+            if bare and re.fullmatch(r'X+"', upper[start:end]) and chunk.page_id in legends:
+                continue
+            if bare and meaning == _NO_REFERENCE:
+                # 9361 L1.1 prints "SEE X/CXXX" on the line under what it is about.
+                above = chunk.text[:start].rstrip().rpartition("\n")[2].strip()
+                quote = f"{above} {quote}".strip()
+                key, bare = normalize(quote), False
+            if bare and meaning == _VARIES:  # a schedule's cell: name the schedule it is under
+                heads = [ln.strip() for ln in chunk.text[:start].split("\n") if _TABLE_WORD.search(ln.upper())]
+                if heads:
+                    quote = f"{heads[-1]}: {quote}"
+                    key, bare = normalize(quote), False
+            table = _table_title(chunk.text) if bare else None
             if table:
                 key = f"{key}|{normalize(table)}"
             entry = grouped.setdefault(
@@ -1446,7 +1845,14 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
     for key, entry in sorted(grouped.items(), key=lambda kv: (_RANK[kv[1]["confidence"]], kv[0])):
         quote, where = entry["quote"], _where(entry["evidence"])
         short = quote if len(quote) <= 60 else quote[:57] + "…"
+        if entry["meaning"] == _NO_REFERENCE and len(quote) > 60:
+            at = open_items(quote)[0][0]  # the pointer itself, not the words before it
+            short = "…" + quote[at : at + 57] if at else short
         ask = "Please provide the missing information, or confirm when it will be issued."
+        if entry["meaning"] == _NO_REFERENCE:
+            ask = "The detail or sheet it points to was never filled in. Please give the reference, or provide the detail."
+        if entry["meaning"] == _VARIES:
+            ask = "It prints in place of a value, so none is given. Please give the value for each element it covers."
         facts = {"note": quote, "meaning": entry["meaning"], "shownOn": where}
         if entry["table"]:
             table, cells = entry["table"], entry["cells"]
@@ -1552,6 +1958,10 @@ _UNIT_NOUN = {
 # or two lines under it ("UP TO\nRTU-3\n80MBH"). A schedule row runs further,
 # and is cut at the next tag anyway.
 RATING_WINDOW_CHARS = 40
+# "SET @ 0.5 GPM" is a balancing valve's setting printed near the tag (Madison 9086 P202: FD-1, a floor drain).
+_VALVE_SETTING = re.compile(r"\bSET\s*(?:@|AT|TO)\s*$")
+# "4\" ST TO RD-3" over "4\" ST (125GPM)": the flow of the pipe printed there, not of the drain (7528).
+_PIPE_FLOW = re.compile(r"\d\s*[\"”]\s*[A-Z-]{1,6}\s*\(\s*$")
 _NECK_SIZE = re.compile(r"\d{1,2}\s*\"?\s*[ØΦ]|(?<![\d/])\d{1,2}\s*[X/]\s*\d{1,2}(?![\d/])")
 # Words that make two ratings of one unit two different QUANTITIES of one piece
 # of equipment: "RTU-3 HEATING INPUT 100 MBH" on one sheet and "RTU-3 HEATING
@@ -1616,6 +2026,8 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     tags = list(_TAG.finditer(upper))
     out = []
     for i, m in enumerate(tags):
+        if upper[: m.start()].rstrip()[-1:] in ('"', "”"):
+            continue  # "4\"FCO-2": a fitting of its pipe size, and the flow near it is the pipe's
         stop = min(m.end() + RATING_WINDOW_CHARS, tags[i + 1].start() if i + 1 < len(tags) else len(upper))
         window = upper[m.end() : stop]
         by_unit: dict[str, list[re.Match]] = {}
@@ -1626,6 +2038,8 @@ def tag_ratings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             if len(found) != 1:
                 continue
             r = found[0]
+            if _VALVE_SETTING.search(window[: r.start()]) or _PIPE_FLOW.search(window[: r.start()]):
+                continue
             try:
                 value = _rating_value(r.group(1))
             except (ValueError, ZeroDivisionError):
@@ -1789,6 +2203,54 @@ def run_all(
         found, said = deferral_loops.deferral_loops(pages, chunks)
         findings.extend(found)
         notes.extend(said)
+    if wanted("stair_gap"):
+        import stairs
+
+        found, said = stairs.stair_gaps(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("concrete_item_no_detail"):
+        import no_detail
+
+        found, said = no_detail.items_without_detail(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("datum_conflict"):
+        import datums
+
+        found, said = datums.datum_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("roof_plan_missing"):
+        import roof_plans
+
+        found, said = roof_plans.missing_roof_plans(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("schedule_missing"):
+        import missing_schedules
+
+        found, said = missing_schedules.missing_schedules(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("design_delegated_drawn"):
+        import pits
+
+        found, said = pits.delegated_and_drawn(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("pit_base_missing"):
+        import pits
+
+        found, said = pits.pits_with_no_base(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("expansion_joint_no_floor"):
+        import expansion_joints
+
+        found, said = expansion_joints.joints_with_no_floor(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
     if wanted("pit_depth_conflict"):
         import pit_depths
 
@@ -1811,6 +2273,12 @@ def run_all(
         import level_elevations
 
         found, said = level_elevations.level_elevation_conflicts(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("footing_top_at_slab"):
+        import footing_tops
+
+        found, said = footing_tops.footing_tops_at_slab(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

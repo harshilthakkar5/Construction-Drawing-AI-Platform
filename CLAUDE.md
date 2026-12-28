@@ -475,7 +475,9 @@ Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), 
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
 still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
 it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
-stored as plumbing sheet P2. There is NO content-based
+stored as plumbing sheet P2. Letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
+(or a model reported it): DS501 / GS002 are structural (a trade's own detail and general sheets), D101 is demolition, AR000 / EL121N take their
+first letter. Madison 9289's foundation details had been filed as electrical, after the sheet before them. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
 no region defined; the document pipeline no longer calls it. Editing the region bumps
 `sheet_regions.version`, and the pages to re-scrape are exactly those whose `pages.regionVersion`
@@ -487,7 +489,8 @@ discipline (two-letter prefixes win over single letters; mirrored in workers/src
 
 G → General | A → Architectural | S → Structural | C → Civil | L → Landscape | I → Interiors |
 M → Mechanical | H → HVAC | P → Plumbing | E → Electrical | F/FP → Fire Protection |
-FA → Fire Alarm | FS → Other (food service) | T → Telecommunications | IT → Information Technology | AV → Audio Visual |
+FA → Fire Alarm | AS / AD / AI → Architectural (site, demolition, interiors; AS is STRUCTURAL when two or more AS sheets are titled a
+foundation or framing plan, `classify.building_structural`: a Navy pier's building set) | FS → Other (food service) | T → Telecommunications | IT → Information Technology | AV → Audio Visual |
 X → Other/Special. Each page's discipline is stored on pages.discipline; there is ONE portion
 per discipline (FR-15) covering all its pages even when non-contiguous (startPage/endPage span
 them, start is the jump target). Chunks and page summaries group by pages.discipline (not page
@@ -2630,6 +2633,7 @@ false one is a question someone has to answer:
     (`classify.PREFIX_TO_DISCIPLINE`, not a second table), and it must not appear in any page's
     scraped title-block text (the sheet may be there with its number misread). A callout number
     must stand alone: without that lookbehind `ASTM A36/A572` is detail 36 on sheet A572.
+    In a set numbered with letter pairs the prefix table lacks (AE, SF: ≥ 3 sheets, `_own_prefixes`) those pairs count, stacked without a dot too (VA-SCI's AE630).
     A STACKED callout counts too ("1" on one line, "S8.13" on the next — Madison 9358's bidder RFI,
     Add. 2 Q7), never on the index page, and only when the sheet is written with the mark (dot or
     hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). A sheet named
@@ -2637,9 +2641,13 @@ false one is a question someone has to answer:
     DATED …") and is dropped everywhere; a callout within 60 characters of a legend label (DETAIL REFERENCE,
     MATCH LINE…) is a sample (8027 A001 "A1 / A112"). In a set
     writing every sheet of a letter with a dot, a token without one is not a sheet ("RUBBER SHEET /
-    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" names a run of sheets, never
+    S174 SMOKE"). Over every set here it adds S8.13 only. "S0000 SERIES SHEETS" (or "S400x-1 SERIES") names a run of sheets, never
     one (Madison 9361), and in a set numbering its package after the sheet ("A1007-A-1", phase 1) a reference
-    with another package digit ("A0010-2") is another package's sheet and is low.
+    with another package digit ("A0010-2") is another package's sheet and is low. A pointer at an OLD sheet number — 3+
+    digits, a letter the set uses, numbered unlike its sheets ("PER 15/S410" in a set of S4000-1) — is kept at medium;
+    one that is a set sheet with a zero dropped ("S010" = S0010) is that sheet. Over the six bid sets it adds S400,
+    S401, S410, S411 and A021, all on 9361. The title-block guard matches a WHOLE sheet number ("S400" is not in "S4000-1"),
+    and a sheet LISTED after a pointed one is pointed at too ("ON S400 AND S401", `_LIST_NEXT`).
     Confidence: high when other sheets of that discipline are in the set, medium when some pages
     have no sheet number read (one of them may be it), low when the whole discipline is absent
     (probably not uploaded) or the suffix differs from every sheet ("S-501" in a set numbered
@@ -2651,6 +2659,8 @@ false one is a question someone has to answer:
     a project with no index uploaded, goes to the notes ("upload the cover sheet") and never
     becomes a candidate. A full scan of eleven client sheets proposed A5.14 and A3.31 — ramp
     sections and an enlarged plan that are part of the set and were simply not in the upload.
+    Notes that still use an earlier, shorter numbering ("SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE" in a set of S101s: Madison
+    9740) are ONE finding (`old_numbering`): three or more different numbers led by a pointer word. No other of 18 sets has more than two.
   * `unscheduled_mark` — PC4 on a plan, and a PILE CAP SCHEDULE listing PC1..PC3. Marks come from
     `chunk_identifiers` (the one identifier definition), never a re-derived regex. A family needs
     two scheduled marks before it counts as a schedule; the SCHEDULE PAGE counts, not just the
@@ -2715,7 +2725,11 @@ false one is a question someone has to answer:
     under 72 DPI, full of text, mostly unreadable). One finding per sheet asking for a legible copy;
     no value is ever read off it. E0.05 is that case, which is why CF-2 is still not compared.
   * `open_item_note` — TBD / TO BE DETERMINED / TO BE CONFIRMED (high), TBC / ??? / PENDING …
-    (medium). Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
+    (medium), `<varies>` on a STRUCTURAL sheet (Revit prints it in place of a value: 9289's tank slab `TSE = <varies>`), and a length left as X's (`XX"`, `X'-XX"`; two X's in the inches at least, since a legend's
+    sample symbol is `X'-X"`): over every local set exactly 9361 EP9-1, 9361 S2010-1 dowels and 9502 S800's
+    control joints, all real. A POINTER whose sheet was never typed in ("SEE X/SXXX FOR JOINT INFORMATION", "SEE ______"; only after
+    SEE/REFER TO/PER, and never one naming the sheet, "X/S3000-1", since looking there answers it) asks for the reference: 9358 S1.1A, S0.02
+    and S8.10, 9361 S2010-1 and L1.1, all real. Grouped by the NOTE, so a TBD in the general notes of forty sheets is one finding
     with up to five evidence locations. VERIFY IN FIELD is NOT an open item: field verification is
     the contractor's contractual duty, not a question for the designer. Nor is a note that hands
     the item to another party (`_OTHER_PARTY`, read on the note's own sentence: BY CONTRACTOR,
@@ -2728,6 +2742,11 @@ false one is a question someone has to answer:
     BE CONFIRMED" is a colour (8027 E300). Offsets come from `_upper`, a same-length uppercase: "ﬂ" uppercases to two letters and moved every
     quote after it (A-764 quoted a Braille line). A table is named by a line saying SCHEDULE/LEGEND/TABLE
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
+  First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
+    checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven; a 383-sheet VA
+    hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
+    turned on the sheet). Quote 32%, the twelve unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2735,14 +2754,19 @@ false one is a question someone has to answer:
     printed at, read once per `MAP_VERSION` (~1 s a page) and saved on `pages.detailMap`. A sheet is
     trusted only with ≥ `MIN_TITLED` (3) titles read, and a number printed ≥ `LARGE_SHARE` of its
     detail numbers' size is a title the reader missed, never a missing detail. A sheet not in the set
-    is `dangling_reference`'s. Linked to library U-07. Its reverse is a review HINT, never a finding
+    is `dangling_reference`'s. Linked to library U-07, and by default to CE-06-03 and CE-04-11 (slab thickenings, thickened
+    edges). It also reads a NOTE that says what it wants and points at a detail of something else (`wrong_details`: 9361's
+    "THICKENED STAIR FOOTING PER 5/S3002-1", a BASEMENT WALL SECTION; the stair footing is 5/S3003-1): note and title share no
+    word, two subject words each, and another detail carries ≥ 2 and over half of the note's. No shared word alone is noise
+    (71 of 129 such notes on the garage); with the last rule it fires 3 times over the six bid sets, all real. 9361's
+    `S3002-1` numbers and bubble titles without a scale line (`own_titles`) are read since `MAP_VERSION` 3. Its reverse is a review HINT, never a finding
     (`detail_map.unpointed_hint`, `rfi_review.unpointed_detail_aids`): titled details on a reviewed sheet that no
     symbol in the set points to, when the set points to at least half that sheet's details (TYP/plan/elevation/
     schedule titles skipped; only once every live page is in the map — nothing is read for it). Madison S8.10 details
     1 and 2 (bidder Q5, "where do these apply?"); as an RFI it was ~1 real sheet in 20 (Madison 7, UT Law 12, Denver 1).
     Reasoning and verification are told such a problem is WHERE the detail applies: the first paid run (Madison S8.10,
     anchor bolts) used the hint but asked 2/S8.10's rod embedment instead. Measured before shipping: 2 on Leland
-    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), and a number BESIDE the
+    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), "21B/AE644" is view B of a titled detail 21 (VA-SCI), and a number BESIDE the
     sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
     needed, ran ~1,350 tokens, and at that length saves 7–10% on a whole-library run and costs more
@@ -2801,6 +2825,18 @@ false one is a question someone has to answer:
     Silent on all five bid sets (only 8027's architect prints a thickness, and S101 prints both); positive case is
     a test. Linked to CE-06-01-Q01. 9358's walk-in recess (bidder Q3, 8" on FS4 vs 7" on FS7) stays with the AI
     review: FS7's 7" exists only as OCR text, read "T".
+  * `trench_drain_missing` (`workers/src/trench_drains.py`, PDF) — a trench drain a PLUMBING plan tags (TD-1) and draws (two capped parallel
+    lines, ≥ 8 ft, so never a shower channel) that no structural or architectural slab plan draws at the same place by grid names (`place`: one
+    shared line one way is enough when three agree the other way; scales may differ). 9782 Ops Add. 5 Q11: nine runs down the garage aisles on
+    P101B1/B2, only a dashed slope line on S101B/A101B. "(E)" and a structural plan naming trench drains are silent. The wash bays' drains agree
+    there, as do 8027's and Parks'. Medium. Linked to FL04, CE-05-03, CE-06-06; `every=`. It needs the plumbing sheets in the project.
+  * `floor_finish_conflict` (`workers/src/floor_finishes.py`, PDF) — a concrete floor finish at a door transition (two codes either side of one
+    symbol) that no room it can see (no wall crossed) has in the room finish schedule's FLOOR column. 9782 Ops Add. 2 Q21-22: rooms 153 and 159.
+    One finding per plan and schedule. A room number printed outside its own door is left alone. Exempt from the interiors scope topic, since only
+    a finish plan shows where the concrete finish goes. Medium. Linked to CE-11-06. Its only finding over the eight bid sets.
+  * `existing_wall_new_footing` (`workers/src/existing_walls.py`, PDF) — a bare EXISTING label whose leader ends at a wall carrying a mark of the
+    new wall footing schedule (9502 S200 along EK, W24; bidder Q33), unless its elevations are printed as existing (EX TF). Medium. Linked to
+    CE-04-04 and CE-04-08; `every=`. Its only finding over the eight bid sets.
   * `element_value_conflict` (`workers/src/two_values.py`, text) — one concrete element given two values on two sheets,
     the commonest real concrete RFI (Port Authority PAT-784.219's bidders: trench drain 4000 psi on S100 and 5000 on
     C706, housekeeping pads 6" against 4"). Reads three values: concrete STRENGTH right beside an element's name
@@ -2808,13 +2844,24 @@ false one is a question someone has to answer:
     MIN/MAX never), housekeeping/equipment PAD thickness, and INSULATION under or at the edge of a slab. A sheet
     printing two values for one element, or three values in all, says nothing; a pad or insulation needs two
     DISCIPLINES (one engineer's 4" vault pad and 6" mezzanine pads on 9782 Ops S101A/S201 are two pads). OCR never.
+    The FINISH of exposed block walls too: 9740 S102 glazed, A101 burnished (structural and architectural sheets only; CE-07-06, CE-07-11).
+    A site retaining wall's MATERIAL too: CONCRETE RETAINING WALL sent to civil against civil's MODULAR / BLOCK one (9086 A101 / C500, bidder
+    question 14; its only one over 15 sets), answering only retaining wall elements (CE-04-12, CE-10-07).
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
-    CE-09-03-Q02, CE-10-01-Q02.
+    CE-09-03-Q02, CE-10-01-Q02, and by default to the elements CE-01-04 and CE-02-03 (their questions start unticked) and CE-04-06: a MAT's
+    strength and thickness are read too (inches or feet). One DISCIPLINE printing two pads, mats or insulations has several, not only one sheet.
+    Under the slab it reads the vapor retarder (mil), granular base and mud slab too (CE-02-01, -02, -04), only with the slab on grade named
+    beside them, never a roof's or walk's, never a minimum; the six sets agree (Ops: 10 mil on 7 A and 3 S sheets), so it is silent there.
+    CE-01-07-Q01 runs `missing_detail`, and vaults / below-grade rooms (CE-05-06) the basement wall checks.
     Slab ON METAL DECK too (CE-08-08-Q01): a note giving the deck and the concrete over it or the TOTAL ("3\" CONCRETE
     ON TOP OF 1.5VL20 FOR A TOTAL OF 4.5\"", 9358 S1.2A); a note whose concrete plus deck is not its own total is raised
     alone, and two disciplines giving one deck two totals is a conflict. "6\" SLAB ON 1 1/2\" DECK" never counts: some
     mean the total, some the concrete over the flutes.
-  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text) — one named floor level marked at two heights
+  * `footing_top_at_slab` (`workers/src/footing_tops.py`, text) — a plan printing one footing top (TOF) as high as the slab it prints
+    (TOP OF SLAB / T/SLAB), with ≥ 2 other tops, more of them, below it; the section sheet it points to is cited when its tops differ.
+    Navy tower bidder Q23 (S-120 "TOF 100'-0\"" against D3/S-320's 97'-2"). Medium. Its only finding over the eight bid sets. Linked to F02
+    and CE-04-04.
+  * `level_elevation_conflict` (`workers/src/level_elevations.py`, text; a head whose height is printed ABOVE its name is not read, 7662) — one named floor level marked at two heights
     on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
     just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
     alone on the next line or after EL./=; a sheet giving two heights (split level), three heights in all, 10 ft or
@@ -2851,10 +2898,112 @@ false one is a question someone has to answer:
     weight does not move it). Same within 2". S200 reads both walls 16", which its own 1'-4" dimensions print. Low
     confidence, linked to F02, `every=` in a review. Over every local set (8 projects) only S200 cuts walls with both
     materials, and it fires once there.
+  * `slab_opening_conflict` (`workers/src/slab_openings.py`, PDF) — an opening the architectural plan dimensions that the
+    same floor's structural plan leaves out, or draws 3" or more another size (UT Law RFIs 005/006 are this kind). The
+    architect's opening is a box with both diagonals AND a length printed with OPNG / OPENING that measures one of its
+    sides: a crossed box alone may be a duct, a skylight or a shaft that starts on this floor. The sheets must be one
+    floor ("7TH FLR"; a structural "P2 FLR" is the architect's "2ND FLR" only when structure has no level 2), one scale,
+    and line up by grid names, and at least one other opening must agree. Pale grey lines on the structural sheet are the
+    architect's background and never count as drawn. `_grid` reads ring bubbles even when one curve bubble on the page made
+    `grid.styled_systems` skip them (garage A101x). One finding per opening across floors. Linked to O01, `every=` in a
+    review. Fires twice over the six bid sets, both on 9361 and real: the shaft beside stair 05, absent from S1002-B ..
+    S1006-B, and an opening at 7/D drawn 4'-0" against a dimensioned 3'-5 1/2". Floors are read from the title-block text
+    only, so a set whose box holds just the sheet number is silent.
+  * `wall_layout_conflict` (`workers/src/wall_layout.py`, PDF) — a wall the structural plan draws that the architect's plan does not:
+    two capped lengths of one wall facing each other across a 2.5-12 ft doorway, each running back into a wall both draw, where the
+    architect has no wall-weight line. Madison 9782 Parks bidder Q51: S100 draws one across LOCKERS 103, A101 none. One length alone is a
+    pilaster and a foundation wall runs on under doors, so neither counts. Sheets are lined up by their WALLS (Parks numbers its grids one
+    step apart): walls of one length and thickness vote, 3x the next shift, and 60% of structure's wall length must land. Any architectural
+    plan that draws the wall silences it. Medium. Fires once over the six bid sets. Linked to C02, CE-04-08, CE-07-03/06/11; `every=`.
+  * `wall_thickness_conflict` (`workers/src/section_thickness.py`, PDF) — a structural plan draws a wall one thickness and the section cut
+    through it dimensions another (≥ 3"). Madison 9502 bidder Q32: 2/S800's stoop wall is 8", S200 draws both stoops 12"; and 4/S802's gym
+    wall is 2'-0" on a plan drawing and printing 1'-8". The section's length must sit on a level dimension line whose ticks measure it true
+    at the printed scale and whose ends run on as wall faces; the plan is measured along the symbol's own cut line, unbroken lines only,
+    any run of neighbours (a ledge) counting. SIM is skipped. Medium. Those two are its only findings over the six bid sets. Linked to C02,
+    CE-04-08, CE-07-03/06/11; `every=` (the section's sheet).
+  * `footing_without_piles` (`workers/src/footing_piles.py`, PDF) — a column footing with a printed load (KIPS, not KLF) and no pile
+    dot in it, on a plan where ≥ 80% of ≥ 5 loaded footings have one. Madison 8027 bidder Q6: S002's footing at 10/A. A footing is a
+    dashed outline with four corners round a grid crossing; a load belongs to the nearest one, which leaves stoops out. Read only when the
+    sheet's stored text prints a load and PILE/PIER. Medium. Its only finding over the six bid sets, and the only sheet it can read there.
+    Linked to F01, F04 and the elements CE-03-01..05, CE-04-01.
+  * `footing_removal_narrow` (`workers/src/footing_removal.py`, PDF) — the demolition plan removes a slab strip ≥ 6" narrower than the new
+    footing on the same centre line. Madison 9782 Parks bidder Q50: AD101's 2'-8" strips under S100's 4'-0" wall footings. A strip wider
+    than its footing is working room and says nothing. Parks numbers its two grids one line apart, so the sheets are never lined up by names
+    across disciplines: demolition plan → the architect's floor plan by name, floor plan → structure by walls (`wall_layout.shift`). A
+    footing with no removal at all is not read. Medium, one finding per pair of plans, linked to F02 and CE-04-04; `every=` in a review.
+    Only Parks has both plans to scale, and it fires once there.
+  * `slab_recess_not_structural` (`workers/src/slab_recess.py`, PDF text and grids) — the first floor plan labels a recessed slab inside its
+    grid and the foundation plan, at the same place by grid name, prints no recess, step or height within 1 ft of its own slab level.
+    Silent when any structural note takes up recesses (unless the label says SEE STRUCTURAL), when the set names a basement, and for a
+    keynote list. Upper floors are not read. Medium, linked to FL03, CE-06-02, CE-06-07; `every=` in a review. Silent on all six bid
+    sets (9358 A1.1B / S1.1B agree); it fires on them with structure's T/SLAB hidden, and in its test. Precision elsewhere unmeasured.
+  * `schedule_blank_cell` (`workers/src/schedule_blanks.py`, PDF) — one structural schedule row leaves blank a column all the other rows (≥ 4)
+    fill, a dash counting as filled. 9782 Ops S002: LL4's live and snow load. Cells come from the ruled lines crossing the row, so a merged
+    cell is never blank and a stroke fills one; two blanks make a column optional; remarks, detail, location and reinforcing columns are
+    skipped. In `SHEET_CODE_CHECKS`, so every By element review runs it. Medium. One finding over the six bid sets (10 tables read).
+    `unscheduled_mark` keeps one KIND of schedule per family apart (`_by_kind`: the architect's window W3 hid the Navy tower's masonry wall
+    W3), reads a sheet's own schedule row by row when it is one table under a MARK column (`_tagged_beside`, ≥ 3 tags), counts a one-row
+    schedule on another sheet (one louver schedule per building), and skips a sheet whose other table lists the letters (wind zones D1-D5).
+    `open_item_note` skips a legend's sample, its letters spelled out beside it (`legend_symbol`: "TOF XX'-XX\"").
+    `title_names_family` also reads an EMBED SCHEDULE as the schedule of EP marks, and CE-12-01 / CE-12-02 run `unscheduled_mark`.
+  * `concrete_item_no_detail` (`workers/src/no_detail.py`, text) — bollards, equipment / generator / dumpster pads, pole, flagpole and sign
+    bases a sheet calls for and NO sheet sizes (9358 M301 "REFER TO ARCHITECTURAL PLANS FOR HOUSEKEEPING PAD DETAILS", AS1.1 "SEE MEP AND
+    CIVIL"). Any structural mention, a size beside it, a detail title or a pointer to a detail answers it; OCR text answers, never raises; silent
+    unless every S and A sheet's text was read. A finding answers only its own item's element (`mark_is_element`). Medium. Four over the
+    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read. A slab the architect calls THICKENED and sends to structure is one of them (7528 A-521); a pad sized WITH APPROVED SHOP DRAWINGS is not.
+  * `datum_conflict` (`workers/src/datums.py`, text) — the project's floor tied to two civil elevations: 9502 P201 "ARCHITECTURAL FFE: 0.00' /
+    CIVIL FFE: 862.00'" beside A100's 100'-0" = 862.00'. Two SHEETS measuring from 0 and 100 is a convention, one sheet doing both is not. Medium,
+    CE-01-03. Its only finding over the eight sets. Both are `SET_CODE_CHECKS`: kept whatever sheets the review read.
+  * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
+    STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both
+    silent), or a flight that does not add up (A3.5 "16 RISERS @ 7" = 9'-7""; allows 1/8" a riser). Pan and precast stairs are the
+    supplier's; a discipline with a sheet under 400 characters of text is never called silent. Medium. Both 9358 findings are real, none
+    on the other five sets. CE-09-01 and CE-09-02 run it.
+  * Retaining walls (CE-04-12, CE-10-07) and basement walls (CE-04-09) run the wall checks by default; `schedule_blank_cell` also reads a
+    schedule with its marks along the top (`across`, gated on a "… MARK" label: 9361 S3002-1), and `_MARK_COLUMN` accepts up to three words
+    before MARK. All silent on the six bid sets. Do not compare T/W minus T/FTG with a "max retained height": RW-1 has 7'-0" of wall and
+    about 3'-0" of fill.
+  * `schedule_missing` (`workers/src/missing_schedules.py`, text, `SHEET_CODE_CHECKS`) — a structural detail leaves a column, footing, pier, pile, beam,
+    wall or lintel size to a schedule no sheet has: Madison 8981 S-541 "(SEE COLUMN SCHEDULE)" eleven times, S-501 "FOOTING REINFORCING (SEE SCHEDULE)"
+    (added by Addendum 2). A mark legend's sample is skipped; silent without a sheet index, or when a structural sheet it lists is not uploaded or not read.
+    Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
+  * `parapet_not_structural` (`workers/src/parapets.py`, PDF) — an architectural detail titled a parapet draws CMU standing on metal deck and
+    no structural sheet mentions a parapet beyond typical notes and load tables. Navy tower bidder Q30/Q31 (A-522 A1, C2, C4). One finding per
+    detail sheet, citing the framing plans of the floors the details are called out on. Medium. CE-07-08; `every=`.
+  * `section_extent_unclear` (`workers/src/section_extents.py`, PDF) — one straight foundation wall cut ≥ 40 ft apart by two different sections
+    of one sheet with the SAME title. 9361 bidder Q30 (4 and 5/S3002-1 on S1000-B). The wall must be drawn unbroken from cut to cut with no other
+    wall ending against it (`drawn_solid`, read off the picture): `section_cuts.read_runs` breaks a wall into other pieces when one symbol's fill
+    renders differently, so its pieces only say where a wall lies. Medium. F02, CE-04-08, CE-04-09, CE-05-06; `every=`.
+  * `opening_wider_than_lintels` (`workers/src/wide_openings.py`, PDF) — curtain wall / storefront types wider than the largest range in a
+    structural lintel schedule, brick on the exterior elevations, and no structural sheet mentioning glazing. Navy tower bidder Q53 (43'-8 1/2"
+    against 12'-0"). LOW. O01, CE-07-05; `every=`.
+  * `roof_plan_missing` (`workers/src/roof_plans.py`, text, `SET_CODE_CHECKS`) — roof deck (RD-1) in the deck schedule and marked on a plan, a sheet
+    index in the set, and no line anywhere saying ROOF PLAN. 9361 bidder Q8. Medium. CE-08-08, CE-08-14. These four raise one finding each over
+    the eight bid sets, all on the bidders' own questions, so their precision on other sets is unmeasured.
+  * `empty_tag` (`workers/src/empty_tags.py`, PDF) — a tag symbol on an architectural or structural plan with nothing written in it. The sheet's own tag
+    shapes are learned from the white masks a CAD export draws (8+ of one shape, one label with a digit in each); an empty one must have every edge drawn
+    and a blank picture inside, since bare masks also hide lines. Madison 7528 bidder Q8 (A-104, rooms 1003/1007). High. It learns a shape on ~420 of 610
+    plans over 17 sets and raises that one only. CE-07-03/06/11.
+  * `design_delegated_drawn` and `pit_base_missing` (`workers/src/pits.py`, text) — a note leaving a concrete item's design to the contractor beside a detail
+    giving its thickness and bars; a pit, tank or vault detailed off the structural sheets with nothing said about what is under its slab. 7528 AS-003's
+    fire test pit, bidder Q38 and Q34. CE-05-05. `expansion_joint_no_floor` (`workers/src/expansion_joints.py`, text) — a wall expansion joint detail titled
+    at a grid line that no floor detail or structural sheet mentions (7528 A-551, bidder Q44). CE-01-06. All three medium and `SET_CODE_CHECKS`; each fires
+    once over 17 sets, on the bidders' own question.
+  * `wall_top_missing` (`workers/src/wall_tops.py`, PDF) — a detail sheet sends the top of wall to the grading plan, a civil / landscape plan calls out
+    more such walls than all of those plans print TW elevations. Madison 8595 (Add. 4: L500, L100 four walls, L200 two tops). A count, never a match of wall to
+    top. Medium. CE-04-12, CE-10-07, CE-10-08; `every=`. Its only finding over 13 sets. Foundation walls with no T/W beside them are NOT checked: tried,
+    and a general note, a top round the corner or tops at doors answered them.
+  * `topping_conflict` (`workers/src/toppings.py`, text + PDF) — a concrete topping the architect refers to structural, with another
+    thickness than every one structure prints, or called gypsum where structure has only concrete. 9361 A0000-1 dimensions its split slab
+    topping 4", the framing plans say 3 1/2"; 9782 Ops A308 says 3" GYPCRETE, S002 3" bonded concrete. Without "SEE / REFER TO STRUCTURAL"
+    in the architect's note nothing counts: it may be another topping. A thickness that is only a dimension is read by following the note's
+    leader to its layer, and must be true at a standard scale. Medium. Those two are its only findings over the six bid sets. Linked to
+    CE-08-17 and CE-11-07; `every=` in a review, which keeps a finding when either side's sheet is read. CE-07-09's ledges are `deferral_loop`'s.
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
-    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04.
+    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04. A BOXED tag (mark over its length, "PC2" / "31'-0\"") with a
+    dash there counts too: structural plans, one letter family set-wide, ≥ 20 with a length and ≤ 4 dashes. VA-SCI's PC1/PC2 is its only finding over 19 sets.
   * `pier_off_grid` and `pier_above_grade_beam` (`workers/src/pier_geometry.py`, foundation plans only) — Denver
     RFI 001 Q2 and Q3. Piers are RINGS 1'-6"–5'-0" across at the printed scale (a dashed circle of short pieces or
     curves; each piece votes for a centre one radius along its normal; a ring with a word inside is a section
@@ -2936,6 +3085,11 @@ false one is a question someone has to answer:
     A grid is kept per SHEET, so `MAX_SYSTEMS` (600) counts gridded sheets: at 80 the UT Law set
     (103 grids) dropped its architectural sheets when the structural set was uploaded first, and
     RFI 002 depended on upload order (e2e, Dec 2026).
+    A sheet drawn at another size than its title block prints is not compared either: when the lines two sheets
+    name ALIKE sit in one proportion at a ratio other than 1 (`rfi_grid.another_size`, ≥ 4 lines), the naming agrees.
+    9782 Ops S300 is 1" = 20' under a printed 1/8", and read "8 = 9, 11 = 16, 13 = 23.7" against P101B1.
+    `leader_target` takes one index of line ends built per PAGE (it was rebuilt for every bubble: over 6 minutes of
+    grid reading on Ops' plumbing sheets and not done, now under a minute, same answers on 818 bubbles).
     `align` refines the winning vote bin by trying the median of EACH of its three bins and
     keeping the best: one median over all three was pulled off a true offset sitting just past a
     bin edge (A1.01 against S2.01 at -27.3pt landed at -22.8, matched 2 lines instead of 17) and
@@ -2949,6 +3103,12 @@ false one is a question someone has to answer:
     sheet of several views keeps an axis whose every line is bubbled more than once at one position
     (`GridSystem.usable_axes`: A101's first-floor and mezzanine plans share the numbered lines). Five local sets: only
     the new A101/S200 finding (bidder Q51's likely cause); Parks' mechanical sheets join the plumbing dispute.
+    DIAMOND bubbles (`grid._diamond_bubbles`, `GRID_CACHE_VERSION` / `STYLED_VERSION` 11, `FACTS_VERSION` 10): Madison
+    9086's S sheets draw each as four 45-degree strokes. Wall and note tags are diamonds too, so a row counts only when
+    its names run in order and most have a line running ≥ 3 widths ACROSS it (`_line_runs`; grids 7-45, tag leaders
+    0.8-1.6). `1*` / `B.5*` are names (a second building's grid), never `1`. Over 15 sets only 9086 gains grids; its one
+    new finding is real (line 13 sits 4" apart on A101 and S101), and `grid_spacing` files the same distances on a
+    second pair of the same two disciplines as ONE finding.
 
 **The whole UT Law set (351 sheets, Oct 2025 issue) against the client's 17 RFIs.** Seven of the
 17 cite sheets this issue does not contain (A3.27–A3.35, issued later) and RFI 010 quotes a later
@@ -3100,6 +3260,7 @@ discovery by `maxInputTokens` into at most `maxBatches` calls (the rest is writt
 `coverage.omissions` and the run ends `partial`), then reasoning (text only, with a
 `needs_evidence` disposition that triggers a bounded project search logged in
 `coverage.searchLog`) and verification (only cited + searched evidence). The code's rules follow:
+a problem filed under no question of the run goes to the question of the observation it rests on (`_question_of`: Sonnet 5.6 copied the prompt's example id and numbered its problems C01..C05, and all five were dropped; the example is now one of the run's own ids, and a dropped problem is named in the notes with why),
 an evidence id the server did not issue is dropped, description-only or aid-only support is
 rejected, an evidence id the model wrote into prose is shown as its SHEET (`readable`: subject, question,
 why-flagged, set-asides, notes — lowercase `ev12` only, so a drawing's tag EV1 stays), a conflict needs two pages, and a question may not contain an identifier or ANY digit
@@ -3170,6 +3331,7 @@ match); never "does not show" where the other sheet draws a column-sized box in 
 only outlined (`_drawn_at`); boxes that overlap are one column, and a box inside the other is not a
 resize when the rest is another piece of its fill (a line cutting a pier's fill in two) or the bigger
 fill holds an outline of the other's size (a fill taking in a strip beside the column, `_outlined`).
+A filled POLYGON is a drawn box (a building turned on the sheet), and "does not show" needs a box of a size some lined-up column has.
 "Moved" keeps its own evidence and is not area-limited. Every disagreement is still returned
 (`reported=False`) and counted for `MAX_DIFF_SHARE` — filtering them first let A3.01 over A1.01,
 27 disagreements on 13 matches, through as a finding. Identical lines merge ("(at 2 places)").
@@ -3195,7 +3357,34 @@ text only, none of its BASE PLATE pieces, and RFI 005 (base plate sizes) was rai
 changes two of eight Victaulic elements (piers → S3.2, footing steps → S3.1) and none on Leland or UT Law.
 `unclaimed_absences` now drops an observed absence only when a proposal shares two words with THAT gap, not when its
 question has any proposal (the base plate gap sat under a question that raised only the piers' HOLD status); "not
-legible" is never an absence.
+legible" is never an absence. A detail nothing points to (`_NO_CALLOUT`: "No callout on A-424 to the A-541 pan stair details", navy-tower
+bidder Q25, had ended "no issue") goes too, in one extra slot after the absences, unless a proposal asks about THAT detail's callout
+(three quarters of its words and sheets: 9502's box curb was dropped because another proposal said the standard curb had no detail reference). A mark with no row in a
+schedule is never rebar because the schedule is titled "… REINFORCING SCHEDULE" (`_NO_ROW`), and a W mark on a MASONRY schedule is also the block wall
+elements' (`mark_is_element`). `_ask` checks for a cancel before EVERY call: a cancelled review paid for discovery's follow-up.
+A review also reads the sheet that ANSWERS it (Dec 2026: four of nine false Navy tower findings came from sheets never opened). The planner
+adds, By element, up to 2 sheets that call out a picked sheet's details about the element when no picked sheet does (`detailCallers`: A-403 for
+A-541's stair landing detail; 1 of 17 stored element reviews changes, +3% price). And a "needs evidence" search (`resolving_search`) reads pieces
+ON a sheet the search names first (it used to return the notes saying "SEE A-603", or the garage's sheet index), then ranks by how many DIFFERENT,
+rarer words a piece holds, two printed near each other counting again (`search_score`), never by how often one repeats: "fire-rated hatch size on
+architectural drawings" now finds A-123. A dimension is not in the text beside what it measures, so the best 2 sheets a search finds are looked at
+close up round the found words (`searched_closeups`, ≤ 6 a review, never a sheet already shown close up); on A-123 that picture holds the hatch's
+5'-1" x 3'-9". The first paid run (25 Dec) still missed four answers: the sheets a search NAMES are guesses (A-111, A-622 for A-123's hatch) and filled every place. Now they get two and other sheets the rest (four in all), words in brackets and the numbers of the project's sheets are never matched ("SEE A-105" is not A-105), the best spot is looked at first, a piece only discovery read is shown again (S-512's lintel schedule), and a re-check searches its `lookFor` even when the rejection names a sheet, often the problem's own. Replayed on that run's replies, all four reached verification. Re-run (one run, $0.31): 3 false findings instead of 5. The fire-rated hatch and lintel went; the N6 hatch stayed because its own note tag (an identifier match) took the free places before A-102, the roof hatch because A-102 draws its place and prints no length, and R10 because it points to mechanical drawings nobody uploaded. Both fixed since (re-run, $0.24: 1 false finding instead of 3; R10 went to "Drawings to add", the roof hatch was set aside, the N6 hatch stayed: a new wording of the search ranked the finish plans' "HATCH PATTERN" sheets A-801 / A-802 before A-102): a mark counts as one more rare word in the search, never as a pass to the front, and `left_to_missing_discipline` sets aside, before any search or verification, a missing value the cited notes leave to a discipline with no processed sheet in the project ("COORDINATE SIZE … WITH MECHANICAL"), as "Drawings to add" (Keep still files it). Over 108 stored problems it changes R10's three only. Then, for the N6 hatch: "key", "mark" and "tag" are not matched, "A4/A-546" is no mark A4, and a search looks first on the discipline the PROBLEM says its answer is left to (`left_to_disciplines`), since the AI words each search differently: 14 of 15 wordings of three such searches find the answering sheet (11 before the last two rules). Test a search change on several wordings, never the one that failed. Not re-run on a model.
+Whether that callout is noticed no longer depends on the AI: `rfi_review.detail_use_aids` (By element) lists a reviewed sheet's details about the
+element with the sheets that call each out, read from every page's STORED text (`detail_map.called_from`), and names the picked sheets of the same
+discipline that call out none (`use_hint`). Details numbered by sheet zone ("A4", Navy sets) are read by `zone_titles`, for this hint only. A hint, never a
+finding; quiet unless some sheet does call one out. Over 14 stored element reviews it speaks on 2 (navy-tower Q25 and one harmless).
+The verifier then set it aside as "called out on A-403, so not orphaned": a callout on ANOTHER sheet does not say which detail applies on this one, so
+`called_elsewhere` keeps such a rejection LOW, asking which details apply (`kept_for_callout`), unless the reason says where the sheet itself points.
+The next paid run set it aside in other words ("A-424 calls out details on A-543 and A-544", which are wall and slab edges), so where the app MEASURED
+the gap (`detail_use_aids`' silent sheets, `uncalled`) the wording no longer decides: only a callout to that detail sheet, a sheet that does not draw
+the element, a duplicate, the specs or the field settles it. A picked sheet calling out the element's details on another reviewed sheet is not silent.
+The fifth paid run dropped it earlier: discovery's wording ("called out on A-403 and not on A-424 or A-543") matched no pattern, so nothing was
+proposed. `measured_gap`: an observation naming a measured detail sheet and a silent sheet, about callouts and with a negation, is the gap
+whatever its words, stated in the app's own sentence. The measurement ALONE never raises (it also speaks of 9502's mezzanine plan S201, which
+draws no frost wall). And a detail nothing points to, on sheets read from pictures, is asked WHERE IT APPLIES (`applies_where`, LOW), never for
+grid dimensions (`placement_only` had rewritten 9502's box curb question).
+`review_aids._display_lines` reads text only: "dict" also decoded every picture (same lines on 54 pages, 2.7x faster).
 
 The planner reads a page's level with `pageLevel` (`rfiReviewRules.ts`): the title-block box first,
 then the scan's own `pages.level`. A box drawn tight round the sheet number (UT Law's structural box
@@ -3524,7 +3713,13 @@ catalogue ones, then runs the code checks the asked questions link to on the rev
 (`library_code_findings`: text checks project-wide kept only on reviewed pages, `element_marks` /
 `column_schedule` on the pages) and credits each finding to every question it answers
 (`code_checks_for`). Catalogue questions get their `RFI_QUESTION_CODE_CHECKS` the same way, so a
-targeted review of S2.30-B with F04 now runs the type-mark check. AI-only library answers cap at
+targeted review of S2.30-B with F04 now runs the type-mark check. `dangling_reference` joined the SHEET_CODE_CHECKS (92 of 120 elements skipped it by default, it hangs on U-07): on structural sheets only, unless a ticked U-07 asks for every sheet's (`asked`); and `unmarked_element` hangs on CE-07-01-Q01, Columns' primary question. On the six bid sets' structural sheets they find S8.13, S400, S401, S410, S411 and the unmarked garage column, all real. MW (masonry wall) is a MARK_ELEMENTS family, answering block and bearing walls only, and those two elements (CE-07-06, CE-07-11) carry `unscheduled_mark`: the garage's MW-2 (bidder Q27) is the one finding over the six sets. Tilt-up panels (CE-07-07) run the same three wall checks, unproven: no set holds a tilt-up panel; a mark missing from a PANEL schedule is a panel's, never a pile's (both are marked P-1). An ELEMENT can carry code checks of its own (`codeChecks` in LINKS → `scope.library.element`, `rfi_review.linked_checks`): every review of it runs them whichever questions are ticked, and they answer no question's outcome. CE-04-08 (foundation / stem / frost walls) runs `wall_without_section`, `wall_material_conflict` and `footing_size_conflict`, since its default ticks are the universal questions, which link to none of them; over the six bid sets that is 6 findings, all on 9502 (Q26/Q27, Q35, Q36, Q38 among them). Three more
+(`SHEET_CODE_CHECKS`: `open_item_note`, `deferral_loop`, `schedule_not_used`; since then also `missing_detail`) are about a SHEET, not a question, so every
+By element review runs them (credited to `SHEET_CREDIT`, never to a question's outcome) and keeps a finding only when it
+touches a structural sheet and is not about an out-of-scope topic (9361's `#5 DOWELS AT xx"` is rebar). Until Dec 2026 only
+the hidden project scan ran them. `schedule_not_used` trusts the absence when any schedule of the same DISCIPLINE is called
+out (9361's thickened slab schedule, TS20, stands alone on S3003-1 and no plan prints TS20). Over the six bid sets that is 9 findings, all judged real; `undefined_tag` and
+`door_not_on_plan` (architectural), `tag_value_conflict` and `illegible_schedule` stay scan-only. AI-only library answers cap at
 medium; a project's own question saves as checkType `custom`. Phase 5: chat → review. SHARED_RULES
 asks for one final `RFI: …` line when the cited chunks show a problem; `takeRfiSuggestion` takes it
 off the displayed answer into `messages.content.rfiSuggestion`, and `POST /rfis/generated/from-chat`
@@ -3643,7 +3838,7 @@ line 5pt below Ops S2's "BL" bubble is not a jog). 8027 S102's A, 8.1 and 13 sat
 lines and A-B read 4'-11" against the 2'-11 1/2" both sheets print — a false `grid_spacing` finding.
 Over 1,287 local pages it moves lines on 7 sheets (8027 S101-S104, Ops S2 x2, Victaulic A-series
 14.6/14.7), each checked on the picture to be a bubble jogged onto its own line (`GRID_CACHE_VERSION` 9,
-`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). Bubbles are
+`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). A leader leads AWAY from its bubble: the white mask behind a label (its box and one diagonal) moved line 10 of 7952 by 1'-9" (`STYLED_VERSION` 12, `FACTS_VERSION` 11). Whole numbers on BOTH axes are detail numbers, no grid (`GridSystem.usable_axes`). Bubbles are
 still GROUPED by printed position — grouping by the moved one chained A3.01's dense secondaries
 into false axes and hid RFI 002. And a line with two names (S2.105/S2.106 bubble one line 2.3 at
 one end and 2.4 at the other) matched the architectural 2.3 to "2.4"; `rfi_grid._match` now lets
@@ -3980,7 +4175,8 @@ large PDF. Each page thread opens its OWN `fitz.Document` (a shared one is not t
 PyMuPDF does NOT release the GIL: measured, page THREADS took turns on the CPU work and a document
 took the sum of its pages' CPU time. So each page now runs in its own spawned process
 (`PAGE_PROCESSES`, default on; `_page_in_process`, which opens the PDF once per process and sends
-its timings and vision tally back to the parent, which keeps progress and counting). Measured on 36-60
+its timings and vision tally back to the parent, which keeps progress and counting). An error MuPDF raises cannot be pickled, so the page process
+re-raises it as text; one picture it cannot decode (Madison 8595) no longer fails the page (`page_ocr.image_infos`). Measured on 36-60
 UT Law S sheets, 4 at once, Google faked: quick pass 59 s → 21 s, full pass with a 7 s Google answer
 116 s → 101 s (75 s at 8). A page process kept ~400 MB after six sheets until it hands memory back
 after each page (`store_shrink` + `malloc_trim`): ~140 MB more per page in flight than a thread.

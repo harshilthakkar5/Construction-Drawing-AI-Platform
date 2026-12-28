@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 10
+STYLED_VERSION = 12
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
@@ -244,7 +244,9 @@ SIZE_TOL_PT = 2.0
 # A letter-and-number name is a line too: Leland South Congress names its main
 # lines A1 .. A8 and B1 .. B7 (secondaries A4.4, B1.5) against AA .. BK — the
 # old pattern took "A4.4" and refused "A2", so every main line was dropped.
-STYLED_LABEL = re.compile(r"\d+(?:\.\d+)?|[A-Z]{1,2}\d*(?:\.\d+)?")
+# A star marks a second building's lines (9086 names one building's 1* .. 10* and
+# A* .. D*, the other's 3 .. 13 and A .. G): it is part of the name, 1* is not 1.
+STYLED_LABEL = re.compile(r"(?:\d+(?:\.\d+)?|[A-Z]{1,2}\d*(?:\.\d+)?)\*?")
 
 
 def _colour_name(rgb) -> str:
@@ -310,7 +312,19 @@ def _segments(page: fitz.Page, to_display) -> list[tuple[float, float, float, fl
     return out
 
 
-def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, float]]) -> tuple[float | None, float | None]:
+def _ends_index(segments) -> dict[tuple[int, int], list[int]]:
+    """Which lines end in each LEADER_JOIN_PT cell. Built once a page: a dense sheet
+    has a hundred thousand lines, and reading them all again for every bend, then
+    for every bubble, took minutes (9782 S101A, then its plumbing sheets)."""
+    ends: dict[tuple[int, int], list[int]] = {}
+    for i, t in enumerate(segments):
+        for x, y in {(t[0], t[1]), (t[2], t[3])}:
+            ends.setdefault((int(x // LEADER_JOIN_PT), int(y // LEADER_JOIN_PT)), []).append(i)
+    return ends
+
+
+def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, float]],
+                  ends: dict | None = None) -> tuple[float | None, float | None]:
     """Where a bubble's KINKED leader lands: (x of the line it runs to, or None;
     y of the line it runs to, or None). Pure, on display-space segments.
 
@@ -342,6 +356,17 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
             return (t[0], t[1])
         return None
 
+    ends = _ends_index(segments) if ends is None else ends
+
+    def within(x0, y0, x1, y1):
+        """The lines with an end in these cells, in drawing order."""
+        cells = ((i, j) for i in range(int(x0 // LEADER_JOIN_PT) - 1, int(x1 // LEADER_JOIN_PT) + 2)
+                 for j in range(int(y0 // LEADER_JOIN_PT) - 1, int(y1 // LEADER_JOIN_PT) + 2))
+        return [segments[k] for k in sorted({k for c in cells for k in ends.get(c, ())})]
+
+    def touching(here):
+        return within(*here, *here)
+
     def carries_on(stub, start, end) -> bool:
         """The stub's own line runs on straight past its end (dashes included):
         it is the grid line itself, met by a dimension line (Ops S-sheet "BL"
@@ -361,8 +386,10 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
 
     # The drafter's diagonal first; a square jog only when no diagonal leader
     # exists, so a bubble the diagonal rule already placed never moves.
+    reach = radius + LEADER_TOUCH_PT
+    stubs = within(cx - reach, cy - reach, cx + reach, cy + reach)
     for allow_jog in (False, True):
-        for stub in segments:
+        for stub in stubs:
             if not (vertical(stub) or horizontal(stub)):
                 continue
             for start, end in (((stub[0], stub[1]), (stub[2], stub[3])), ((stub[2], stub[3]), (stub[0], stub[1]))):
@@ -373,15 +400,17 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
                 # than the bubble: a grid line's own solid run ends where a
                 # dimension line crosses it, and that crossing is not a leader.
                 short = dist(end) - radius <= bubble.width
-                diagonals = [(t, joined(end, t)) for t in segments if t is not stub]
+                diagonals = [(t, joined(end, t)) for t in touching(end) if t is not stub]
                 for diag, bend in diagonals:
-                    if bend is None:
+                    # A leader leads AWAY; the white mask behind a label (its box and one
+                    # diagonal, 7952 PA-100.5's bubble 10) turns back.
+                    if bend is None or dist(bend) <= dist(end):
                         continue
                     jog = (allow_jog and short and (vertical(diag) if horizontal(stub) else horizontal(diag))
                            and not carries_on(stub, start, end))
                     if (vertical(diag) or horizontal(diag)) and not jog:
                         continue
-                    for last in segments:
+                    for last in touching(bend):
                         if last is stub or last is diag:
                             continue
                         tip = joined(bend, last)
@@ -406,8 +435,8 @@ def _line_at(label: str, printed: float, found, on_line, index: int) -> float:
     return printed
 
 
-def _on_line(shown: fitz.Rect, x: float, y: float, segments) -> tuple[float, float]:
-    lx, ly = leader_target(shown, segments)
+def _on_line(shown: fitz.Rect, x: float, y: float, segments, ends) -> tuple[float, float]:
+    lx, ly = leader_target(shown, segments, ends)
     return (x if lx is None else lx), (y if ly is None else ly)
 
 
@@ -511,6 +540,94 @@ def _ring_bubbles(page: fitz.Page, words) -> list[tuple[str, fitz.Rect, str]]:
     return out
 
 
+# A bubble drawn as a DIAMOND: 9086's structural plans (S100-S102) and its starred
+# grid are four 45-degree strokes, each its own drawing, so there is no curve to see.
+DIAMOND_TOL_PT = 1.0
+# How far a grid line runs from its diamond, in diamond widths. Over 15 sets the grids run
+# 7 to 45 and a wall tag's leader 0.8 to 1.6 (V, W, X in a row, tagging three walls).
+DIAMOND_LINE_WIDTHS = 3.0
+
+
+def _line_runs(bubble: fitz.Rect, vertical_row: bool, segments) -> bool:
+    """Whether a straight line, solid or dashed, runs from this bubble at right
+    angles to its row for DIAMOND_LINE_WIDTHS bubble widths. Pure."""
+    along, across = (0, 1) if vertical_row else (1, 0)
+    c, size = centre(bubble), bubble.width
+    pieces = [(t[along] - c[along], t[along + 2] - c[along]) for t in segments
+              if abs(t[across] - c[across]) <= 0.6 and abs(t[across + 2] - c[across]) <= 0.6]
+    for way in (1, -1):
+        end = size / 2
+        for near, far in sorted((min(a * way, b * way), max(a * way, b * way)) for a, b in pieces):
+            if near <= end + size:  # a dash's gap, or a dimension line's tick
+                end = max(end, far)
+        if end >= size * (0.5 + DIAMOND_LINE_WIDTHS):
+            return True
+    return False
+
+
+def _diamond_bubbles(page: fitz.Page, words, drawings, to_display) -> list[tuple[str, fitz.Rect, str]]:
+    """(label, unrotated rect, colour) for each grid label alone in a diamond.
+
+    Keynotes and window tags are diamonds too, so a diamond counts only in a row
+    (`bubble_rows`) whose names run in order, at least half with a long line leaving
+    ACROSS it (`_line_runs`).
+    """
+    labels = [w for w in words if STYLED_LABEL.fullmatch(w[4])]
+    # Each 45-degree stroke is a side of the diamond left or right of it: file it under both centres.
+    sides: dict[tuple[int, int], list[tuple[float, float, float, tuple[bool, bool], str]]] = {}
+    for drawing in drawings:
+        colour = None
+        for item in drawing["items"]:
+            if item[0] == "l":
+                strokes = [(item[1], item[2])]
+            elif item[0] == "qu":
+                ul, ur, ll, lr = item[1]
+                strokes = [(ul, ur), (ur, lr), (lr, ll), (ll, ul)]
+            else:
+                continue
+            for (ax, ay), (bx, by) in strokes:
+                half = abs(ax - bx)
+                if not STYLED_MIN_PT / 2 < half < STYLED_MAX_PT / 2 or abs(half - abs(ay - by)) > DIAMOND_TOL_PT:
+                    continue
+                colour = colour or _colour_name(drawing.get("color") or drawing.get("fill"))
+                for cx, cy in ((ax, by), (bx, ay)):
+                    quadrant = ((ax + bx) / 2 > cx, (ay + by) / 2 > cy)
+                    sides.setdefault((int(cx // STYLED_MAX_PT), int(cy // STYLED_MAX_PT)), []).append(
+                        (cx, cy, half, quadrant, colour))
+    found: list[tuple[str, fitz.Rect, str]] = []
+    for w in labels:
+        x, y = (w[0] + w[2]) / 2, (w[1] + w[3]) / 2
+        gx, gy = int(x // STYLED_MAX_PT), int(y // STYLED_MAX_PT)
+        near = [s for i in (-1, 0, 1) for j in (-1, 0, 1) for s in sides.get((gx + i, gy + j), ())
+                if abs(s[0] - x) + abs(s[1] - y) < s[2] / 2]
+        for cx, cy, half, _, colour in near:
+            if len({s[3] for s in near if max(abs(s[0] - cx), abs(s[1] - cy), abs(s[2] - half)) <= DIAMOND_TOL_PT}) < 4:
+                continue
+            inside = [v for v in words if abs((v[0] + v[2]) / 2 - cx) + abs((v[1] + v[3]) / 2 - cy) < half]
+            if len(inside) == 1:
+                found.append((w[4], fitz.Rect(cx - half, cy - half, cx + half, cy + half), colour))
+                break
+    if len(found) < BUBBLE_ROW_MIN:
+        return []
+    segments = _segments(page, to_display)
+    shown = [fitz.Rect(rect * to_display).normalize() for _, rect, _ in found]
+    name = {tuple(r): f[0] for f, r in zip(found, shown)}
+    kept = set()
+    for vertical, row in bubble_rows(shown):
+        row = [tuple(r) for r in sorted(row, key=lambda r: r.y0 if vertical else r.x0)]
+        # Two plans stacked on one sheet repeat the names along one row (S100): each run is its own grid end.
+        runs: list[list[tuple]] = [[]]
+        for r in row:
+            if name[r] in {name[o] for o in runs[-1]}:
+                runs.append([])
+            runs[-1].append(r)
+        for run in runs:
+            if (len(run) >= MIN_AXIS and in_order([name[r].rstrip("*") for r in run])
+                    and sum(_line_runs(fitz.Rect(r), vertical, segments) for r in run) * 2 >= len(run)):
+                kept.update(run)
+    return [f for f, r in zip(found, shown) if tuple(r) in kept]
+
+
 def styled_systems(page: fitz.Page) -> list[dict]:
     """`_styled_systems`, reused for a page already read — by this worker or,
     through Redis, any other (page_memo). Untagged pages are read every time."""
@@ -567,6 +684,9 @@ def _styled_systems(page: fitz.Page) -> list[dict]:
         for label, rect, colour in _ring_bubbles(page, words):
             shown = rect * to_display
             by_colour.setdefault(colour, []).append((label, *centre(shown), shown, rect.width))
+    for label, rect, colour in _diamond_bubbles(page, words, drawings, to_display):
+        shown = rect * to_display
+        by_colour.setdefault(f"{colour} diamond", []).append((label, *centre(shown), shown, rect.width))
     if any(by_colour.values()):
         for label, rect, colour in _building_line_boxes(words, drawings):
             shown = rect * to_display
@@ -606,9 +726,9 @@ def _building_line_boxes(words, drawings) -> list[tuple[str, fitz.Rect, str]]:
             box = fitz.Rect(parts[0]["rect"])
             for d in parts[1:]:
                 box |= fitz.Rect(d["rect"])
-        if not (STYLED_MIN_PT < box.width < STYLED_MAX_PT
-                and BUBBLE_ASPECT[0] < box.width / box.height < BUBBLE_ASPECT[1]
-                and box.contains(label)):
+        if not (box.contains(label)  # first: a box that holds the label has a height to divide by
+                and STYLED_MIN_PT < box.width < STYLED_MAX_PT
+                and BUBBLE_ASPECT[0] < box.width / box.height < BUBBLE_ASPECT[1]):
             continue
         if sum(1 for o in words if box.contains(fitz.Point((o[0] + o[2]) / 2, (o[1] + o[3]) / 2))) != 1:
             continue
@@ -638,9 +758,10 @@ def _systems_from(page: fitz.Page, by_colour: dict[str, list[tuple[str, float, f
     on_line: dict[tuple[str, float, float], tuple[float, float]] = {}
     if any(by_colour.values()):
         segments = _segments(page, to_display)
+        ends = _ends_index(segments)
         for found in by_colour.values():
             for label, x, y, shown, _ in found:
-                on_line[(label, x, y)] = _on_line(shown, x, y, segments)
+                on_line[(label, x, y)] = _on_line(shown, x, y, segments, ends)
 
     # Sizes are CLUSTERED per colour, never bucketed: one drafter's bubble is
     # one size give or take the stroke (26.9 beside 27.0), and a fixed bucket

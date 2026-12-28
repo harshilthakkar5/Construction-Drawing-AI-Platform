@@ -351,6 +351,7 @@ def test_whole_sheets_open_the_message_in_one_order_with_labels_no_review_owns()
 def test_the_cache_mark_is_sent_only_when_asked_and_reaches_the_transport(monkeypatch):
     import llm
     sent = []
+    monkeypatch.setattr(rfi_review, "_status", lambda run_id: "running")
     monkeypatch.setattr(llm, "complete", lambda system, prompt, **kw: sent.append((prompt, kw)) or llm.Reply(
         text="{}", stop_reason="end_turn", model="stub", input_tokens=1, output_tokens=1))
     run = {"id": "r1", "projectId": "p", "limits": {}}

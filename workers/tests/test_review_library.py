@@ -395,6 +395,10 @@ def test_mark_families_do_not_answer_the_wrong_element():
     wall_footings = {"name": "Continuous / strip / wall footings"}
     assert rr.credited(mark("WF-2"), linked, wall_footings) == ["Q"]
     assert rr.credited(mark("W-1"), linked, wall_footings) == []
+    for name, answers in (("Bearing / interior concrete walls", True), ("Grouted CMU cells / bond beams (if in scope)", True),
+                          ("Foundation / stem / frost walls", False), ("Shear walls / core walls", False),
+                          ("Continuous / strip / wall footings", False), ("Columns", False)):
+        assert bool(rr.credited(mark("MW-2"), linked, {"name": name})) == answers, name
     assert rr.credited(mark("C-4"), linked, {"name": "Columns"}) == ["Q"]
     assert rr.credited(mark("C-4"), linked, {"name": "Column blockouts / diamonds"}) == []
     assert rr.credited(mark("C-4"), linked, {"name": "Drop panels / shear caps / column capitals"}) == []
@@ -746,6 +750,62 @@ def test_an_absence_is_dropped_only_by_a_proposal_about_the_same_gap():
     assert rr.unclaimed_absences([dict(seen[0], statement="Base plate dimensions are not legible.")], hold) == []
 
 
+def test_a_detail_nothing_points_to_is_asked_about_not_passed():
+    """Navy tower bidder Q25: discovery wrote that A-424 has no callout to the A-541 stair
+    details, and the callout question ended "no issue"."""
+    stair = {"checkId": "CE-09-02-U-07", "element": "Stair section callouts", "location": "A-424", "evidenceIds": ["ev49"],
+             "statement": "A-424 callouts to A1 and A2 on A-543 correspond to titled details. No callout on A-424 to the "
+                          "A-541 pan stair details C3, A2 or A4 is seen."}
+    fill = [{"checkId": "CE-09-02-Q01", "element": "Concrete fill in metal pan stair treads", "issue": "A-541 stair details give no trade for the fill."}]
+    [got] = rr.unclaimed_absences([stair], fill)
+    assert got["checkId"] == "CE-09-02-U-07" and "where that detail applies" in got["why"] and got["confidence"] == "low"
+    # Two more real bidder questions, in discovery's own words (Madison 9358 Q5, 9502 Q13).
+    for said in ("The hold down anchor 2/S8.10 has no referencing symbol found in the set.",
+                 'C600 has a "6\" BOX CURB" detail. No C301 callout uses it.',
+                 "C301 has no callout pointing to the box curb.",
+                 'C600 has a \'6" BOX CURB\' detail. No box curb callout was seen on the C301 site plan.',
+                 "The C301 curb callouts carry no detail number or sheet reference."):
+        assert len(rr.unclaimed_absences([dict(stair, statement=said)], fill)) == 1, said
+    # A proposal about the callout covers it; callouts that resolve say nothing is missing.
+    assert rr.unclaimed_absences([stair], [{"checkId": "X", "issue": "A-424 has no callout to the A-541 stair details."}]) == []
+    # One that only mentions callouts does not (9502's curb review asked about curb height).
+    assert len(rr.unclaimed_absences([stair], [{"checkId": "X", "issue": "C301 callouts give only curb type and width."}])) == 1
+    # Nor does one about ANOTHER detail's callout: Q13's second paid run, in both stages' own words.
+    box = {"checkId": "CE-10-02-U-07", "element": '6" box curb detail', "location": "C600", "evidenceIds": ["ev52", "ev61"],
+           "statement": "C600 has a '6\" BOX CURB' detail. No box curb callout was seen on the C301 site plan."}
+    curbs = [{"checkId": "CE-10-02-U-07", "element": "18\" curb and gutter callouts", "issue": "C301 calls out 18\" mountable, 18\" reject and "
+              "18\" standard curb and gutter with no detail references. The only 18\" detail identified on C601 by these names is titled "
+              "'18\" REJECT MOUNTABLE CONCRETE CURB & GUTTER'. No C600 or C601 detail is titled 18\" standard curb and gutter."}]
+    assert [c["element"] for c in rr.unclaimed_absences([box], curbs)] == ['6" box curb detail']
+    assert rr.unclaimed_absences([box], [{"checkId": "X", "issue": "The box curb detail on C600 has no callout on C301."}]) == []
+    for fine in ("A3/S-312 refers to D4/S-512, which exists.", "The code check found no missing referenced sheet or detail.",
+                 "No revision symbol is shown."):
+        assert rr.unclaimed_absences([dict(stair, statement=fine)], []) == [], fine
+    # It takes no slot from the absences already sent, and comes after them.
+    got = rr.unclaimed_absences([stair, *RFI_002_OBSERVATIONS], [])
+    assert [c["checkId"] for c in got] == ["CE-03-01-Q05", "F04", "Q-wall", "CE-09-02-U-07"]
+
+
+def test_a_callout_gap_the_app_measured_is_asked_whatever_words_discovery_used():
+    """Navy tower bidder Q25, the 25 Dec paid run, in discovery's own words: no pattern matched and it was dropped."""
+    seen = {"checkId": "CE-09-02-U-07", "element": "metal pan stair details A2, A4, C3 on A-541", "location": "A-424 and A-543",
+            "statement": "The server's callout index found A2, A4 and C3 of A-541 called out on A-403 and not on A-424 or A-543. "
+                         "The A-424 sheet shows stair callouts to A-542, A-543 and A-544.", "evidenceIds": ["ev74", "ev49"]}
+    measured = {"A-541": ["A-424", "A-543"]}
+    [got] = rr.unclaimed_absences([seen], [], measured, "metal pan stairs")
+    claim = "No callout to the A-541 details for metal pan stairs was found on A-424 or A-543."
+    assert got["issue"].startswith(claim) and "where that detail applies" in got["why"]
+    # The rejection that lost it twice is overruled, and the question it becomes is the app's own sentence.
+    reject = {"decision": "reject", "basis": "other", "answeredBy": [], "reason": "A-424 calls out details on A-543 and A-544."}
+    assert rr.called_elsewhere(reject, got, measured)
+    assert rr.kept_for_callout(got, reject)["question"].startswith(claim)
+    # Not measured, already asked, a sheet that does not draw it, or no gap noted: nothing.
+    assert rr.unclaimed_absences([seen], []) == []
+    assert rr.unclaimed_absences([seen], [{"checkId": "X", "element": "metal pan stairs", "issue": claim}], measured, "metal pan stairs") == []
+    for fine in ("S201 does not show a frost wall, and 1/S800 is not called out there.", "S201 calls out 1/S800.", "S800 is a detail sheet."):
+        assert rr.unclaimed_absences([dict(seen, statement=fine)], [], {"S800": ["S201"]}) == [], fine
+
+
 # --- a placement claim is judged on the run's close-ups of its sheet (Leland RFI 002) ------
 
 
@@ -852,3 +912,46 @@ def test_drawing_slots_become_drawing_close_ups_and_text_pieces_stay():
     knot = fitz.Point(800, 550)
     assert any(fitz.Rect(c.bbox["x"], c.bbox["y"], c.bbox["x"] + c.bbox["width"], c.bbox["y"] + c.bbox["height"]).contains(knot)
                for c in crops[1:])
+
+
+def test_a_callout_on_another_sheet_does_not_settle_which_detail_applies_here():
+    """The paid navy-tower stairs run, bidder Q25: the missing callout was proposed, and set aside on this reason."""
+    problem = {"element": "metal pan stair details A2, A4, C3 on A-541", "location": "A-424", "why": "Seen once.",
+               "issue": "No callout to A2, A4 or C3 of A-541 was found on A-424. The server index reports they are called out on A-403."}
+    said = lambda reason: {"decision": "reject", "basis": "other", "answeredBy": [], "reason": reason, "subject": "", "question": ""}
+    reason = ("The cited server index states that A2, A4 and C3 of A-541 are called out on A-403, so the details are not orphaned. "
+              "Not repeating those callouts on A-424 is not by itself a gap.")
+    assert rr.called_elsewhere(said(reason), problem)
+    kept = rr.kept_for_callout(problem, said(reason))
+    assert (kept["decision"], kept["confidence"]) == ("keep", "low")
+    assert kept["question"] == "No callout to A2, A4 or C3 of A-541 was found on A-424. Please confirm which details apply there."
+
+    # An answer about the sheet itself, a duplicate, or another kind of problem stands.
+    for stands in ("A-424 calls out A1/A-543 for this stair; A2 is called out on A-403.", "They are called out on A-424 at the landing.",
+                   "Duplicate of problem 2; called out on A-403.", "The specifications govern; called out on A-403.", "The stair is typical."):
+        assert not rr.called_elsewhere(said(stands), problem), stands
+    assert not rr.called_elsewhere(said(reason), dict(problem, issue="The pan stair fill thickness is not given."))
+    assert not rr.called_elsewhere(dict(said(reason), decision="keep"), problem)
+
+
+def test_a_callout_gap_the_app_measured_is_not_settled_by_other_details():
+    """The next paid stairs run, bidder Q25 again: set aside on the details A-424 does call out, wall and
+    slab edges at the stair. The app had read every sheet's callouts, so the wording does not decide."""
+    problem = {"element": "Stair section callouts", "location": "A-424", "why": "",
+               "issue": "A-424 callouts point to details on A-542, A-543 and A-544. No callout to the pan stair details A2, A4 or C3 on "
+                        "A-541 was found on A-424; the server index reports those are called out on A-403."}
+    said = lambda reason: {"decision": "reject", "basis": "other", "answeredBy": [], "reason": reason, "subject": "", "question": ""}
+    reason = ("A-424 calls out details on A-543 and A-544 at the stair, including B3/A-543 at the landing, and A-543 carries steel pan "
+              "stair construction. The evidence does not show that the A-541 details are needed at this stair.")
+    measured = {"A-541": ["A-424"]}
+    assert rr.called_elsewhere(said(reason), problem, measured)
+    assert rr.kept_for_callout(problem, said(reason))["confidence"] == "low"
+    # A detail drawn on another sheet than the claim names says where it is drawn.
+    box = {"element": '6" box curb detail', "location": "C600", "issue": "C600 has a detail. No box curb callout was seen on the C301 site plan."}
+    assert rr.kept_for_callout(box, said("It might be used on sheets not shown."))["question"] == (
+        "No box curb callout was seen on the C301 site plan (C600). Please confirm which details apply there, or that this detail is not used.")
+    # Not measured, or measured for other sheets: the reason stands as before.
+    assert not rr.called_elsewhere(said(reason), problem) and not rr.called_elsewhere(said(reason), problem, {"A-541": ["A-301"]})
+    for stands in ("A-424 calls out C3/A-541 at the top landing.", "They are called out on A-424 at the landing.",
+                   "A-424 does not show a metal pan stair.", "Duplicate of problem 2.", "The specifications govern."):
+        assert not rr.called_elsewhere(said(stands), problem, measured), stands

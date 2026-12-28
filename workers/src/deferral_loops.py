@@ -46,7 +46,7 @@ def _words(upper: str, m: re.Match) -> tuple[set[str], set[str], int, int]:
     """(value words, element words, clause start, clause end) of one pointer:
     up to 5 words after its FOR and 4 before it, back to punctuation or a number."""
     after = _AFTER.match(upper, m.end())
-    tail = re.split(r"\bSEE\b|[.,;:()]|\d", after[1])[0] if after else ""
+    tail = re.split(r"\bSEE\b|\s-\s|[.,;:()]|\d", after[1])[0] if after else ""
     head = re.split(r"[.,;:()]|\d", upper[max(0, m.start() - 60):m.start()])[-1]
     words = {_stem(w) for w in re.findall(r"[A-Z]{3,}", head)[-4:] + re.findall(r"[A-Z]{3,}", tail)[:5]} - _STOP
     end = m.end()  # the quote ends at the value it asks for ("… FOR LEDGE ELEVATIONS"), not the next note

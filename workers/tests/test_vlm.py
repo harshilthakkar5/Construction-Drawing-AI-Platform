@@ -752,6 +752,10 @@ class TestCropAlignment:
     def test_an_index_outside_the_batch_is_discarded(self):
         assert vlm.parse_crop_batch("7. 2/B: footing F9, column HSS8X8X3/8", ["2/B"]) == {}
 
+    def test_a_starred_grid_name_is_not_lost_to_markup(self):
+        got = vlm.parse_crop_batch("1. 1*/B.5*: footing F9, column HSS8X8X3/8", ["1*/B.5*"])
+        assert list(got) == ["1*/B.5*"]
+
     def test_an_index_answered_twice_discards_BOTH_answers(self):
         """Not the second one — both. Two answers for one image means neither
         can be trusted, and keeping either is choosing a wrong placement at

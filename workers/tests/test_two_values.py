@@ -118,3 +118,57 @@ def test_deck_slab_totals_disagreeing_between_disciplines():
         ("S-001", "structural", "3 1/4\" LW CONCRETE ON 3\" COMPOSITE DECK (6 1/4\" TOTAL)"),
         ("S-201", "structural", "6 1/2\" TOTAL SLAB ON 3\" COMPOSITE DECK"),
     ) == []
+
+
+def test_a_mat_is_read_in_inches_or_feet_and_one_engineers_two_thicknesses_are_two_zones():
+    found = _run(("S100", "structural", "60\" THICK MAT FOUNDATION\n#9 BOTTOM BARS"),
+                 ("A301", "architectural", "4'-0\" CONCRETE MAT SLAB, SEE STRUCTURAL"))
+    assert [f.facts["values"] for f in found] == [["4'-0\"", '60"']]
+    # 9361 S1000-A prints both; two plans of one engineer printing one each are the same thing.
+    assert _run(("S100A", "structural", "60\" THICK MAT FOUNDATION"), ("S100B", "structural", "84\" THICK MAT FOUNDATION"),
+                ("A301", "architectural", "84\" THICK MAT FOUNDATION")) == []
+
+
+def test_the_layers_under_the_slab():
+    # 9782 Ops prints both sides like this, and they agree.
+    arch = "INSULATED SLAB ON GRADE\nOVER 10 MIL VAPOR\nBARRIER, SEE STRUCTURAL"
+    plan = "9\" CONCRETE SLAB-ON-GROUND W/\n6X6 WWF ON {} MIL POLYETHYLENE\nVAPOR BARRIER ON {}\" COMPACTED\nGRANULAR BASE"
+    assert _run(("S101B", "structural", plan.format(10, 6)), ("A307", "architectural", arch)) == []
+    found = _run(("S101B", "structural", plan.format(15, 6)), ("A307", "architectural", arch))
+    assert [f.facts["values"] for f in found] == [["10 mil", "15 mil"]]
+    assert found[0].subject == "Vapor retarder under the slab thickness: 10 mil on A307, 15 mil on S101B"
+    # The base and a mud slab, between two disciplines only.
+    detail = "4\" CONCRETE SLAB\nON GRADE\n6\" GRANULAR FILL\nVAPOR BARRIER"
+    assert [f.facts["values"] for f in _run(("S101", "structural", plan.format(10, 4)), ("A341", "architectural", detail))] == [['4"', '6"']]
+    assert _run(("S101", "structural", plan.format(10, 4)), ("S102", "structural", detail)) == []
+    assert len(_run(("S201", "structural", "3\" MUD SLAB"), ("A501", "architectural", "2\" CONCRETE MUD MAT, SEE WATERPROOFING"))) == 1
+
+
+def test_a_roofs_retarder_a_walks_base_and_a_minimum_are_not_the_slabs():
+    assert readings("POLYISOCYANURATE INSULATION\n15 MIL VAPOR BARRIER\nCLT DECK; SEE STRUCTURAL") == []
+    assert readings("4\" CONCRETE SIDEWALK SLAB ON 6\" CRUSHED STONE BASE") == []
+    assert readings("A 10-MIL. (MIN.) POLYETHYLENE VAPOR BARRIER UNDER ALL SLABS ON GRADE") == []
+    assert readings("SLAB ON GROUND ON A MINIMUM OF 6\" OF CRUSHED STONE OR GRANULAR FILL") == []
+
+
+def test_a_concrete_retaining_wall_the_civil_drawings_build_of_block():
+    # Madison 9086: bidders asked "What are the retaining walls built from?".
+    arch = "SLOPED CONCRETE\nRETAINING WALL - SEE\nCIVIL AND STRUCTURAL"
+    (f,) = _run(("A101", "architectural", arch), ("C500", "civil", "MODULAR RETAINING WALL\nPAVEMENT SECTIONS"))
+    assert f.subject == "Retaining walls material: CONCRETE on A101, MODULAR on C500"
+    # Not sent to civil, or being removed: another wall may be meant. A block wall is one wall, not two.
+    for other in ("CONCRETE RETAINING WALL", "REMOVE CONCRETE RETAINING WALL, SEE CIVIL",
+                  "CONCRETE BLOCK RETAINING WALL, SEE CIVIL", "RETAINING WALL - SEE CIVIL"):
+        assert _run(("A101", "architectural", other), ("C500", "civil", "MODULAR RETAINING WALL")) == []
+
+
+def test_the_finish_of_exposed_block_walls():
+    """Madison 9740: S102 calls for glazed block, A101 for burnished."""
+    s = ("S102", "structural", "ALL CMU SURFACES EXPOSED TO VIEW ARE GLAZED FACE.\n8\" CMU WALL - GLAZED")
+    a = ("A101", "architectural", "ALL CMU SURFACES EXPOSED TO VIEW SHALL BE BURNISHED FACED UNITS.")
+    found = _run(s, a)
+    assert [f.facts["values"] for f in found] == [["GLAZED", "BURNISHED"]]
+    # The architect uses both, a glazed door in block is no finish, and a cover sheet's legend calls for none.
+    assert _run(s, a, ("A102", "architectural", "GLAZED CMU")) == []
+    assert _run(a, ("S1", "structural", "GLAZED HOLLOW METAL JAMB @ MASONRY")) == []
+    assert _run(a, ("G001", "general", "GLAZED CMU")) == []

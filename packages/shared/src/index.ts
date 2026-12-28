@@ -1353,8 +1353,8 @@ export const RFI_CHECK_LABELS = {
   twin_column_cap: "Pier cap carrying two columns with no detail called out",
   // workers/src/cap_tags.py: a pile cap cut by a "pile cap" section with no cap tag, on a plan that tags caps.
   untagged_pile_cap: "Pile cap drawn with no tag or size",
-  // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24.
-  missing_detail: "Detail referenced but not on its sheet",
+  // workers/src/detail_map.py: "SEE 24/S4.02" where S4.02 has no detail 24, or where it details something else.
+  missing_detail: "Detail reference that leads to no detail, or to the wrong one",
   // workers/src/tag_lengths.py: "DP24B" once where the sheet's other copies say "DP24B-8'".
   tag_missing_length: "Tag printed without its length",
   // workers/src/undefined_tags.py: TA-01 drawn where TA-02, TA-03 ... are named and it is not.
@@ -1365,18 +1365,65 @@ export const RFI_CHECK_LABELS = {
   deferral_loop: "Two drawings each refer to the other for one value",
   // workers/src/pit_depths.py: a sump or elevator pit given one depth by plumbing, another by structural.
   pit_depth_conflict: "Pit given two different depths",
+  stair_gap: "Concrete steps with no detail, or risers that do not add up",
+  // workers/src/no_detail.py: concrete bollards on Parks A101 and no footing for them on any sheet.
+  concrete_item_no_detail: "Concrete item with no detail or size",
+  // workers/src/datums.py: 100'-0" = 862.00' on one sheet, 0.00' = 862.00' on another.
+  datum_conflict: "Project elevation tied to the site two ways",
   // workers/src/sog_thickness.py: an architectural section's slab on grade thickness no structural drawing gives.
   slab_thickness_conflict: "Slab on grade thickness differs from structural",
   // workers/src/two_values.py: one concrete element (strength, pad, insulation) given two values on two sheets.
   element_value_conflict: "Element given two different values",
   // workers/src/level_elevations.py: one named floor level marked at two heights on two sheets.
   level_elevation_conflict: "Level marked at two different elevations",
+  // workers/src/footing_tops.py: a footing top printed as high as the slab on the same plan.
+  footing_top_at_slab: "Top of footing as high as the slab",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
   wall_without_section: "Foundation wall with no section cut through it",
   // workers/src/wall_materials.py: a CMU-wall section cut through walls drawn like the ones a concrete-wall section cuts.
   wall_material_conflict: "CMU and concrete wall sections on walls drawn alike",
+  // workers/src/slab_openings.py: an opening the architect dimensions "OPNG" that the same floor's structural plan does not draw so.
+  slab_opening_conflict: "Slab opening missing or another size on the structural plan",
+  // workers/src/section_thickness.py
+  wall_thickness_conflict: "Wall drawn one thickness on the plan and dimensioned another in its section",
+  // workers/src/footing_piles.py
+  footing_without_piles: "Loaded column footing drawn with no pile, where the others have them",
+  // workers/src/footing_removal.py
+  footing_removal_narrow: "Slab removal narrower than the new footing on it",
+  // workers/src/slab_recess.py
+  slab_recess_not_structural: "Recessed slab the architect labels, not on the foundation plan",
+  // workers/src/schedule_blanks.py
+  schedule_blank_cell: "Schedule cell left blank where every other row fills it",
+  // workers/src/toppings.py
+  topping_conflict: "Concrete topping the architect and structural give differently",
+  // workers/src/trench_drains.py
+  trench_drain_missing: "Trench drain on the plumbing plan only",
+  // workers/src/existing_walls.py
+  existing_wall_new_footing: "Wall labeled existing with a new footing mark",
+  // workers/src/floor_finishes.py
+  floor_finish_conflict: "Concrete floor finish differs between plan and schedule",
+  // workers/src/parapets.py
+  parapet_not_structural: "CMU parapet missing from the structural drawings",
+  // workers/src/section_extents.py
+  section_extent_unclear: "Two sections cut one wall, with no extent shown",
+  // workers/src/wall_tops.py
+  wall_top_missing: "Site walls with no top elevation on the grading plan",
+  // workers/src/wide_openings.py
+  opening_wider_than_lintels: "Brick over glazing wider than any scheduled lintel",
+  // workers/src/roof_plans.py
+  roof_plan_missing: "Roof deck called out with no roof plan",
+  schedule_missing: "Schedule referred to that the set does not have",
+  // workers/src/pits.py: 7528 AS-003's fire test pit.
+  design_delegated_drawn: "Design left to the contractor on a detail that gives it",
+  pit_base_missing: "Concrete pit with nothing shown under its slab",
+  // workers/src/expansion_joints.py
+  expansion_joint_no_floor: "Expansion joint in the walls, not shown in the floor",
+  // workers/src/empty_tags.py
+  empty_tag: "Tag on a plan with nothing written in it",
+  // workers/src/wall_layout.py
+  wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
   pier_off_grid: "Pier drawn off its grid line with no dimension",
   // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
@@ -2376,7 +2423,7 @@ export interface RfiReviewRunDto {
   /** "By element" runs: the library element and the questions asked, in their
    * words; their outcomes sit in `checkResults` under the question ids. */
   library?: {
-    element: { id: string; name: string; variants: string; attributes: string; triggers: string };
+    element: { id: string; name: string; variants: string; attributes: string; triggers: string; codeChecks?: string[] };
     questions: { id: string; text: string; category: string | null; source: string; codeChecks: string[] }[];
   } | null;
   chunkCount: number;
@@ -2638,6 +2685,8 @@ export interface RfiLibraryFile {
     triggers: string;
     active: boolean;
     catalogue: RfiReviewCheckId[];
+    /** Code checks every review of this element runs, whichever questions are ticked. */
+    codeChecks?: RfiCheckType[];
   }[];
   questions: {
     id: string;
@@ -2700,6 +2749,7 @@ export interface RfiLibraryElementDto {
   attributes: string;
   triggers: string;
   catalogue: RfiReviewCheckId[];
+  codeChecks?: RfiCheckType[];
   questions: RfiLibraryQuestionDto[];
 }
 /** GET /projects/:id/rfis/library — active items only, in review order. */
@@ -3172,14 +3222,18 @@ export function libraryCatalogueIds(
  */
 export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly RfiCheckType[]>> = {
   G01: ["grid_mismatch", "grid_spacing"],
-  F01: ["schedule_plan_loop"],
-  F02: ["schedule_plan_loop", "footing_size_conflict", "wall_without_section", "wall_material_conflict"],
+  F01: ["schedule_plan_loop", "footing_without_piles"],
+  F02: ["schedule_plan_loop", "footing_size_conflict", "footing_top_at_slab", "wall_without_section", "wall_material_conflict", "footing_removal_narrow", "section_extent_unclear"],
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
-    "pier_off_grid", "pier_above_grade_beam"],
+    "pier_off_grid", "pier_above_grade_beam", "footing_without_piles"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
+  C02: ["wall_layout_conflict", "wall_thickness_conflict"],
   B01: ["schedule_plan_loop"],
   B03: ["pier_above_grade_beam"],
   C03: ["column_mismatch", "pier_off_grid"],
+  FL03: ["slab_recess_not_structural"],
+  FL04: ["trench_drain_missing"],
+  O01: ["slab_opening_conflict", "opening_wider_than_lintels"],
 };
 
 /** The whole-project text checks — run when `projectChecks` is ticked. */
@@ -3202,12 +3256,37 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "door_not_on_plan",
   "deferral_loop",
   "pit_depth_conflict",
+  "stair_gap",
+  "concrete_item_no_detail",
+  "datum_conflict",
   "slab_thickness_conflict",
   "element_value_conflict",
   "level_elevation_conflict",
+  "footing_top_at_slab",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",
+  "slab_opening_conflict",
+  "wall_layout_conflict",
+  "wall_thickness_conflict",
+  "footing_without_piles",
+  "footing_removal_narrow",
+  "slab_recess_not_structural",
+  "schedule_blank_cell",
+  "topping_conflict",
+  "trench_drain_missing",
+  "existing_wall_new_footing",
+  "floor_finish_conflict",
+  "parapet_not_structural",
+  "section_extent_unclear",
+  "wall_top_missing",
+  "opening_wider_than_lintels",
+  "roof_plan_missing",
+  "schedule_missing",
+  "design_delegated_drawn",
+  "pit_base_missing",
+  "expansion_joint_no_floor",
+  "empty_tag",
   "pier_off_grid",
   "pier_above_grade_beam",
   "pilaster_width",

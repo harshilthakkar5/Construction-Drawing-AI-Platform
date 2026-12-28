@@ -103,3 +103,11 @@ def test_a_bare_scale_marks_a_title_only_beside_a_detail_number():
     page.insert_text((300, 200), "INSULATION - 072100", fontsize=7)  # a note inside a detail
     page.insert_text((300, 212), "1/2\" = 1'-0\"", fontsize=7)
     assert [(n, t) for n, t, _ in review_aids.detail_titles(review_aids._display_lines(page))] == [("4", "Section at Pier")]
+
+
+def test_a_schedule_named_in_a_legend_note_is_not_an_untagged_cap():
+    """VA San Diego SF101A: "INDICATES PILE CAP MARK SEE SCHED 1/SJ301"."""
+    doc = _set(tag_near_both=True)
+    doc[0].insert_text((900, 600), "PILE CAP MARK SEE SCHED 3/S3.100", fontsize=8)
+    every = [_row("S1.101", 1), _row("S3.100", 2)]
+    assert ct.findings(every[:1], [], lambda d, p: doc[p - 1], every=every)[0] == []

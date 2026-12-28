@@ -61,7 +61,7 @@ describe.skipIf(!url)("review routes against a real database", () => {
     );
     const pageId = randomUUID();
     await prisma.$executeRawUnsafe(
-      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber") VALUES ($1, $2, 1, 1, 'S2.105')`,
+      `INSERT INTO pages (id, "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "fullyProcessed") VALUES ($1, $2, 1, 1, 'S2.105', true)`,
       pageId,
       documentId,
     );

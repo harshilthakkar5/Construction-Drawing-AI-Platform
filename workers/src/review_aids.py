@@ -206,7 +206,8 @@ def _display_lines(page) -> list[tuple[str, object, bool]]:
 
     m = page.rotation_matrix
     out = []
-    for block in page.get_text("dict")["blocks"]:
+    # Text only: "dict" also decodes every picture, 1-3 s a sheet on a raster-heavy set, for the same lines.
+    for block in page.get_text("dict", flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]:
         for line in block.get("lines", []):
             text = " ".join(s["text"] for s in line["spans"]).strip()
             if not text:
@@ -232,7 +233,7 @@ def detail_titles(lines) -> list[tuple[str | None, str, object]]:
             continue
         under = [bare for s, bare in scales if -15 <= s.y0 - box.y1 <= 40 and s.x0 < box.x1 and s.x1 > box.x0]
         if under:
-            number = next((t for t, r, _ in lines if re.fullmatch(r"\d{1,2}", t) and 0 <= box.x0 - r.x1 <= 80
+            number = next((t.replace(" ", "") for t, r, _ in lines if re.fullmatch(r"\d ?\d?", t) and 0 <= box.x0 - r.x1 <= 80
                            and r.y0 < box.y1 + 30 and r.y1 > box.y0 - 10), None)
             # A bare ratio ("3/4\" = 1'-0\"", Revit) also sits under notes inside a detail: it marks a
             # title only with the detail number beside it.

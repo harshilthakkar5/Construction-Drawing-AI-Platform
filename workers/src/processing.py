@@ -22,6 +22,7 @@ import logging
 import math
 import multiprocessing
 import os
+import pickle
 import tempfile
 import threading
 import time
@@ -633,6 +634,12 @@ def _page_in_process(project_id, document_id, index, offset, mode) -> tuple:
     spend, times = DocumentSpend(), StepTimes()
     try:
         used_ocr, ocr_failed = _page_task(project_id, document_id, _child_pdf, index, offset, mode, spend, times)
+    except Exception as exc:
+        try:
+            pickle.dumps(exc)
+        except Exception:  # a MuPDF error cannot leave the process; the parent would see only "cannot pickle"
+            raise RuntimeError(f"{type(exc).__name__}: {exc}") from None
+        raise
     finally:
         # A page leaves MuPDF's cache and freed-but-kept memory behind: a page process
         # grew to ~400 MB over six sheets, and stays at ~120 MB with both handed back.

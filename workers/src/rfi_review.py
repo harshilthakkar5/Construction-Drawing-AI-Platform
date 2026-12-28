@@ -50,9 +50,11 @@ an RFI is kept out of scope altogether (rfi_sources).
 
 from __future__ import annotations
 
+import collections
 import hashlib
 import json
 import os
+import math
 import re
 import tempfile
 import contextvars
@@ -107,7 +109,7 @@ CROP_MIN_PT = 260.0
 
 # Bumped whenever a prompt below changes meaning; the diagnostic export also
 # records each prompt's sha256.
-PROMPT_VERSION = "review-2026-11-24.1"
+PROMPT_VERSION = "review-2026-12-24.1"
 
 MAX_OBSERVATIONS = 40
 MAX_CANDIDATES = 12
@@ -637,6 +639,51 @@ def unpointed_detail_aids(project_id: str, scope: dict, open_page) -> list[tuple
     return out
 
 
+def detail_use_aids(project_id: str, scope: dict, open_page) -> list[tuple[dict, str, list[str]]]:
+    """(detail sheet, hint, the picked sheets that call none of them out) saying where a reviewed
+    sheet's details about the library element are called out (detail_map.use_hint). By element only. Callouts come from the STORED text of
+    every live page, so nothing but the reviewed detail sheets is opened."""
+    import detail_map
+    import review_aids
+
+    words = element_title_words(((scope.get("library") or {}).get("element") or {}).get("name"))
+    picked = [(p["sheetNumber"], p.get("discipline")) for p in scope.get("pages", [])
+              if p.get("sheetNumber") and not p.get("drawnText")  # its callouts are not in the text
+              and str(p.get("role") or "").startswith(("target", "side:"))]
+    if not words or not picked:
+        return []
+    likely = _pages_whose_text(scope, "|".join(sorted({w for a in words for w in a})))
+    with db.connect() as conn:
+        rows = conn.execute(
+            'SELECT p."sheetNumber", p.text, p."sheetKind" FROM pages p JOIN documents d ON d.id = p."documentId" '
+            'WHERE d."projectId" = %s AND d."supersededAt" IS NULL', (project_id,)).fetchall()
+    # A detail sheet or a schedule draws no place of its own to point from.
+    no_place = {s for s, _, kind in rows if kind in ("detail", "schedule", "notes")}
+    picked = [(s, d) for s, d in picked if s not in no_place]
+    texts, titled = [r[:2] for r in rows], []
+    for p in scope.get("pages", []):
+        if not p.get("sheetNumber") or (p["documentId"], p["pageNumber"]) not in likely:
+            continue
+        page = open_page(p["documentId"], p["pageNumber"])
+        if page is None:
+            continue
+        lines = review_aids._display_lines(page)
+        details = (detail_map.zone_titles(lines) | detail_map.own_titles(lines, p["sheetNumber"])
+                   | {n: t for n, t, _ in review_aids.detail_titles(lines) if n})
+        titled.append((p, details))
+    # A sheet that calls out the element's details on ANOTHER sheet has its answer there.
+    pointing = {s for p, details in titled for sheets in
+                detail_map.element_callers(p["sheetNumber"], details, words, texts).values() for s in sheets}
+    out = []
+    for p, details in titled:
+        # An architectural plan does not call out the structural set's details.
+        same = [s for s, d in picked if d == p.get("discipline") and s not in pointing]
+        hint = detail_map.use_hint(p["sheetNumber"], details, words, texts, same)
+        if hint:
+            out.append((p, *hint))
+    return out
+
+
 def details_cut(scope: dict, open_page) -> dict[str, set[str]]:
     """Sheet -> the detail numbers the review's own pages call out on it, read
     from the project map (detail_map, saved per page; a page not yet mapped is
@@ -852,17 +899,38 @@ _TRUST_RULES = (
 # the sheets themselves). Grid naming and the column overlay run as G01 / C01.
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
-                    "pit_depth_conflict", "slab_thickness_conflict", "element_value_conflict",
-                    "level_elevation_conflict")
+                    "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
+                    "level_elevation_conflict", "footing_top_at_slab",
+                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing", "schedule_missing",
+                    "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
 # side of the gap, and "is there a plan for every level" cannot be answered by
-# the one to four sheets a review picked.
-SET_CODE_CHECKS = ("missing_plan_level",)
+# the one to four sheets a review picked. So with an item NO sheet details, and
+# the note tying the project's zero to civil's, a roof with no plan, a pit only the
+# architect draws, and a joint the floor never gets.
+SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_conflict", "roof_plan_missing",
+                   "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor")
+# Checks about a reviewed SHEET rather than any one question, so every "By element" review runs them
+# (SHEET_CREDIT stands where a question id would: no question's outcome claims them). Concrete work only:
+# over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
+# landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
+SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell",
+                     "missing_detail", "schedule_missing")
+SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
-                   "wall_without_section", "wall_material_conflict")
+                   "wall_without_section", "wall_material_conflict",
+                   "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
+                   "footing_without_piles",
+                   "footing_removal_narrow",
+                   "slab_recess_not_structural",
+                   "schedule_blank_cell",
+                   "topping_conflict",
+                   "trench_drain_missing", "existing_wall_new_footing", "floor_finish_conflict",
+                   "parapet_not_structural", "section_extent_unclear", "wall_top_missing", "opening_wider_than_lintels",
+                   "empty_tag")
 # Plain words for the prompt; the UI's own copy is RFI_CHECK_LABELS in @cdip/shared.
 CODE_CHECK_WORDS = {
     "dangling_reference": "a sheet referred to but not in the set",
@@ -873,20 +941,45 @@ CODE_CHECK_WORDS = {
     "undefined_tag": "a tag drawn that no label, legend or schedule on the drawings names",
     "door_not_on_plan": "a door in the door schedule that no floor plan tags",
     "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
+    "stair_gap": "concrete steps no sheet details, or stair risers that do not add up to the height given",
+    "concrete_item_no_detail": "bollards, equipment pads, pole bases and the like called for with no detail or size on any sheet",
+    "datum_conflict": "the project's floor elevation tied to two different civil elevations",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
-    "element_value_conflict": "one concrete element's strength, pad thickness, insulation or slab-on-deck thickness given two values",
+    "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) a retaining wall's material or a block wall's finish given two values",
     "level_elevation_conflict": "one named floor level marked at two different elevations on two sheets",
+    "footing_top_at_slab": "a footing top printed as high as the slab on the same plan",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",
     "twin_column_cap": "a pier cap carrying two columns with no detail called out",
     "untagged_pile_cap": "a pile cap drawn with no tag or size",
-    "missing_detail": "a detail referred to that its sheet does not have",
+    "missing_detail": "a detail referred to that its sheet does not have, or that is a detail of something else",
     "schedule_plan_loop": "a schedule and a plan pointing at each other for one value",
     "tag_missing_length": "one copy of a tag printed without the length its other copies give",
     "footing_size_conflict": "a footing detail sized differently from the schedule mark the plan gives it",
+    "parapet_not_structural": "a CMU parapet the architect details on metal deck that no structural drawing mentions",
+    "wall_top_missing": "site walls whose detail leaves the top elevation to a grading plan that gives fewer tops than walls",
+    "section_extent_unclear": "one foundation wall cut far apart by two different sections of the same name, with no extent shown",
+    "opening_wider_than_lintels": "brick over a glazed opening wider than any lintel structure schedules",
+    "roof_plan_missing": "roof deck called out in a set with no roof plan",
+    "schedule_missing": "a structural detail leaving a size to a schedule (column, footing, pier …) the set does not have",
+    "design_delegated_drawn": "a concrete item whose design a note leaves to the contractor while the detail gives its thickness and bars",
+    "pit_base_missing": "a concrete pit or tank detailed off the structural sheets with nothing shown under its slab",
+    "expansion_joint_no_floor": "a building expansion joint detailed in the walls that no drawing shows in the floor",
+    "empty_tag": "a wall or other tag symbol on a plan with nothing written in it",
     "wall_without_section": "a foundation wall with no section cut through it, on a plan that cuts most of its walls",
+    "trench_drain_missing": "a trench drain on the plumbing plan that neither the structural nor the architectural plan draws",
+    "existing_wall_new_footing": "a wall labelled existing that carries a new wall footing's mark",
+    "floor_finish_conflict": "a concrete floor finish the finish plan and the room finish schedule give differently",
+    "topping_conflict": "a concrete topping the architect refers to structural with another thickness or material than structural gives",
+    "schedule_blank_cell": "a schedule cell left blank where every other row fills that column",
+    "slab_recess_not_structural": "a recessed slab labelled on the first floor plan where the foundation plan gives no recess or slab level",
+    "footing_removal_narrow": "slab shown removed on the demolition plan narrower than the new footing on the same centre line",
+    "footing_without_piles": "a loaded column footing drawn with no pile on a plan that puts piles in the others",
+    "wall_thickness_conflict": "a wall the plan draws one thickness and the section cut through it dimensions another",
+    "wall_layout_conflict": "a wall with an opening the structural plan draws where the architectural plan draws none",
+    "slab_opening_conflict": "a slab opening the architectural plan dimensions that the structural plan of that floor leaves out or draws another size",
     "wall_material_conflict": "a CMU-wall section cut through walls the plan draws like the walls a concrete-wall section cuts",
     "pier_off_grid": "a round pier or column drawn a little off its grid line with no dimension",
     "pier_above_grade_beam": "a pier top above the bottom of the grade beam it carries",
@@ -949,6 +1042,17 @@ def code_checks_for(check_ids: list[str], library: dict[str, dict]) -> dict[str,
     return out
 
 
+def linked_checks(asked: list[str], library: dict[str, dict], scope: dict) -> dict[str, list[str]]:
+    """`code_checks_for`, plus what every By element review runs whichever questions were ticked: the sheet
+    checks and the ELEMENT's own. Those answer no question's outcome unless one links to them. Pure."""
+    linked = code_checks_for(asked, library)
+    if library:
+        element = (scope.get("library") or {}).get("element") or {}
+        for t in (*SHEET_CODE_CHECKS, *(element.get("codeChecks") or [])):
+            linked.setdefault(t, [SHEET_CREDIT])
+    return linked
+
+
 # A mark's letters → the element words they name, by drafting convention. A
 # library question is per element ("Is every anchor bolt tagged?"), so a pile
 # finding (P30-12) must not answer it; an unknown prefix answers no library
@@ -963,19 +1067,41 @@ MARK_ELEMENTS = (
     ("C", re.compile(r"\bcolumns?\b(?!\s*(?:blockouts?|capitals?|footings?))|pilaster", re.I)),
     ("SW", re.compile(r"\bwalls?\b(?!\s*footings?)", re.I)),
     ("W", re.compile(r"\bwalls?\b(?!\s*footings?)", re.I)),
+    # Masonry wall: block, or the bearing walls it is scheduled with; never a frost, basement or shear wall.
+    ("MW", re.compile(r"masonry|\bCMU\b|\bbearing\b.*\bwalls?\b(?!\s*footings?)", re.I)),
     ("B", re.compile(r"\bbeams?\b|girder", re.I)),
+    ("TS", re.compile(r"thicken", re.I)),
+    ("RW", re.compile(r"(?<!water-)\bretaining\b", re.I)),
+    ("EP", re.compile(r"\bembeds?\b", re.I)),
+    ("BP", re.compile(r"base plate|anchor (?:rod|bolt)", re.I)),
 )
+_PANEL = re.compile(r"tilt-?up", re.I)
 MARK_CHECKS = ("unmarked_element", "unscheduled_mark")
 
 
 def mark_is_element(finding, element: dict) -> bool:
-    """Whether a mark-shaped code finding is about THIS library element."""
+    """Whether a mark-shaped code finding, or an item with no detail, is about THIS library element."""
+    if finding.check_type == "concrete_item_no_detail":
+        import no_detail
+
+        return no_detail.is_about((finding.facts or {}).get("item", ""), element.get("name") or "")
+    if finding.check_type == "element_value_conflict":
+        if (finding.facts or {}).get("kind") == "finish":
+            return bool(dict(MARK_ELEMENTS)["MW"].search(element.get("name") or ""))
+        return ((finding.facts or {}).get("kind") == "wall") == ("retaining" in (element.get("name") or "").lower())
     if finding.check_type not in MARK_CHECKS:
         return True
     facts = finding.facts or {}
     mark = facts.get("mark") or next(iter(facts.get("examples") or []), "")
     letters = re.match(r"[A-Z]+", mark or "")
     words = dict(MARK_ELEMENTS).get(letters.group(0)) if letters else None
+    # A panel is marked P-1 like a pile: the schedule it is missing from says which.
+    schedule = (facts.get("schedule") or "").upper()
+    if re.search(r"\bPANEL", schedule):
+        words = _PANEL
+    # A block wall may be marked W3 instead of MW-3: its schedule says it is masonry (navy-tower S-110).
+    elif re.search(r"\bMASONRY|\bCMU\b", schedule) and dict(MARK_ELEMENTS)["MW"].search(element.get("name") or ""):
+        return True
     return bool(words and words.search(element.get("name") or ""))  # variants ("4-pile caps") over-match
 
 
@@ -1013,11 +1139,13 @@ def _sizes_columns(open_page, p: dict) -> bool:
         return False
 
 
-def library_code_findings(project_id: str, scope: dict, check_types: set[str], open_page) -> tuple[list, list[str]]:
+def library_code_findings(project_id: str, scope: dict, check_types: set[str], open_page, asked=()) -> tuple[list, list[str]]:
     """The code checks a review's questions link to, on the review's sheets
     only. Text checks read the whole project (a mark's schedule is usually on
     another sheet) and keep only findings standing on a reviewed page — except
-    SET_CODE_CHECKS, whose findings are about the set as a whole."""
+    SET_CODE_CHECKS, whose findings are about the set as a whole. The
+    SHEET_CODE_CHECKS must also touch a structural sheet and be in scope, unless
+    a ticked question (`asked`: U-07 wants every sheet's pointers) or the element links to them."""
     wanted = check_types & set(TEXT_CODE_CHECKS + PDF_CODE_CHECKS)
     if not wanted:
         return [], []
@@ -1026,10 +1154,16 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     on_mine = lambda f: any((e.get("documentId"), e.get("pageNumber")) in mine for e in f.evidence if e.get("role", "finding") == "finding")
     findings, notes = [], []
     text = wanted & set(TEXT_CODE_CHECKS)
+    own = {*asked, *(((scope.get("library") or {}).get("element") or {}).get("codeChecks") or [])}
+    structural = {(p.document_id, p.page_number) for p in pages if p.discipline == "structural"}
+    concrete = lambda f: (f.check_type not in SHEET_CODE_CHECKS or f.check_type in own
+                          or (any((e.get("documentId"), e.get("pageNumber")) in structural for e in f.evidence)
+                              and not out_of_scope_topic({"element": f.subject}, scope.get("outOfScope"))))
     if text:
         t = time.monotonic()
         found, more = rfi_checks.run_all(pages, chunks, None, only=text)
-        findings += [f for f in found if f.check_type in SET_CODE_CHECKS or on_mine(f)]
+        findings += [f for f in found if f.check_type in SET_CODE_CHECKS
+                     or (on_mine(f) and concrete(f))]
         notes += more
         log.info("rfi review: code checks %s took %.1fs", ", ".join(sorted(text)), time.monotonic() - t)
     reviewed = [p for p in pages if (p.document_id, p.page_number) in mine]
@@ -1047,6 +1181,22 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import footing_sizes
     import section_cuts
     import wall_materials
+    import slab_openings
+    import wall_layout
+    import section_thickness
+    import footing_piles
+    import footing_removal
+    import slab_recess
+    import schedule_blanks
+    import toppings
+    import trench_drains
+    import existing_walls
+    import floor_finishes
+    import parapets
+    import section_extents
+    import wall_tops
+    import wide_openings
+    import empty_tags
     for check_type, module in (("unmarked_element", element_marks), ("unsized_column", column_schedule),
                                ("twin_column_cap", pier_caps), ("untagged_pile_cap", cap_tags),
                                ("missing_detail", detail_map), ("schedule_plan_loop", schedule_loops),
@@ -1055,16 +1205,30 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("pilaster_width", pilaster_width), ("detail_location", detail_location),
                                ("deferred_at_grid", deferred_at_grid), ("footing_size_conflict", footing_sizes),
                                ("wall_without_section", section_cuts),
-                               ("wall_material_conflict", wall_materials)):
+                               ("wall_material_conflict", wall_materials), ("slab_opening_conflict", slab_openings),
+                               ("wall_layout_conflict", wall_layout),
+                               ("wall_thickness_conflict", section_thickness),
+                               ("footing_without_piles", footing_piles),
+                               ("footing_removal_narrow", footing_removal),
+                               ("slab_recess_not_structural", slab_recess),
+                               ("schedule_blank_cell", schedule_blanks), ("topping_conflict", toppings),
+                               ("trench_drain_missing", trench_drains),
+                               ("existing_wall_new_footing", existing_walls),
+                               ("floor_finish_conflict", floor_finishes), ("parapet_not_structural", parapets),
+                               ("section_extent_unclear", section_extents),
+                               ("wall_top_missing", wall_tops),
+                               ("opening_wider_than_lintels", wide_openings), ("empty_tag", empty_tags)):
         if check_type in wanted:
             try:
                 # These read the sheets a symbol points to, which need not be reviewed.
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
-                                                           wall_materials) else {}
+                                                           wall_materials, slab_openings, wall_layout, section_thickness, footing_removal, slab_recess,
+                                                           toppings, trench_drains, existing_walls, floor_finishes, parapets, section_extents, wall_tops,
+                                                           wide_openings) else {}
                 t = time.monotonic()
                 found, more = module.findings(reviewed, chunks, open_page, **extra)
-                findings += found
+                findings += filter(concrete, found)
                 notes += more
                 log.info("rfi review: code check %s took %.1fs (%d finding(s))", check_type, time.monotonic() - t, len(found))
             except Exception as exc:  # a check failing is a note, never a failed review
@@ -1172,12 +1336,22 @@ def out_of_scope_block(out_of_scope) -> str:
     )
 
 
+# A mark with no row in a schedule is about the mark, even in a "MASONRY WALL REINFORCING SCHEDULE"
+# (navy-tower S-110: wall W3 was set aside as rebar for the schedule's own name).
+_NO_ROW = re.compile(
+    r"\bno\s+(?:\S+\s+){0,3}?(?:entry|row)\b|\bnot\s+(?:listed|scheduled)\b"
+    r"|\b(?:rows?|entr(?:y|ies))\s+for\s+[^.;]{1,60}?\bonly\b|\blists?\s+only\b|\bonly\s+lists?\b", re.I)
+_REBAR_SCHEDULE = re.compile(r"\breinforc(?:ing|ement)\s+(?=(?:schedule|table)\b)", re.I)
+
+
 def out_of_scope_topic(candidate: dict, out_of_scope) -> str | None:
     """The out-of-scope topic a proposed problem is ABOUT: its element, or the first sentence of its
     issue (a later sentence may mention dowels in passing). Pure."""
     issue = str(candidate.get("issue") or "")
     first = re.split(r"(?<=[.;])\s", issue, maxsplit=1)[0]  # outside the f-string: Python 3.11 refuses a backslash there
     text = f"{candidate.get('element') or ''} {first}"
+    if _NO_ROW.search(text):
+        text = _REBAR_SCHEDULE.sub("", text)
     for t in _scope_topics(out_of_scope):
         if re.search(t["pattern"], text, re.I):
             return t["label"]
@@ -1288,7 +1462,8 @@ def without_out_of_scope_sheets(findings: list, oos_pages: dict) -> tuple[list, 
     """Code findings with no evidence on an out-of-scope sheet, and how many were left out. A missing
     detail ON a floor plan pointing AT an interior casework sheet touches that sheet. Pure."""
     keep = [f for f in findings
-            if not any((ev.get("documentId"), ev.get("pageNumber")) in oos_pages for ev in f.evidence or [])]
+            # A concrete floor finish is concrete work, and only a finish plan shows where it goes (CE-11-06).
+            if f.check_type == "floor_finish_conflict" or not any((ev.get("documentId"), ev.get("pageNumber")) in oos_pages for ev in f.evidence or [])]
     return keep, len(findings) - len(keep)
 
 
@@ -1338,6 +1513,8 @@ def reasoning_system(check_ids: list[str], catalogue: dict | None = None, out_of
         "Rules:\n"
         "- A conflict cites evidence from BOTH sources (different sheets or pages).\n"
         "- Cite only evidence ids that appear in the observations.\n"
+        "- `checkId` is the id of the question in scope the problem answers, exactly as written above. "
+        "Problems may share one; never number the problems.\n"
         "- `derivation` says how the problem follows from the observations; `impact` what goes wrong on "
         "site if it is not asked; `unresolvedReason` why the given evidence cannot settle it.\n"
         "- A gap from the plan (`source: plan`) names what the review could not be shown. When the "
@@ -1345,7 +1522,8 @@ def reasoning_system(check_ids: list[str], catalogue: dict | None = None, out_of
         "OPENING DIMENSIONS\") and an observed element needs that value, the documents cannot answer it: "
         "that is a `missing` problem, citing the note and the element.\n"
         f"- At most {MAX_CANDIDATES} problems; none is a valid answer.\n"
-        'Respond with ONLY JSON: {"candidates": [{"checkId": "C01", "kind": "conflict|missing|'
+        # A real id of THIS run: with a fixed "C01" here, Sonnet 5.6 numbered its problems C01..C05 and lost all five.
+        f'Respond with ONLY JSON: {{"candidates": [{{"checkId": "{check_ids[0]}", "kind": "conflict|missing|'
         'inconsistency|ambiguity", "disposition": "rfi|needs_evidence", "searchFor": "", "element": "...", '
         '"location": "...", "issue": "...", "whyClarificationRequired": "...", "derivation": "...", '
         '"impact": "...", "unresolvedReason": "...", "evidenceIds": ["ev3", "ev9"], '
@@ -1576,28 +1754,44 @@ def parse_observations(raw: str | None, known: set[str], checks: set[str]) -> tu
     return None if parsed is None else (parsed["observations"], parsed["dropped"])
 
 
-def parse_candidates(raw: str | None, known: set[str], checks: set[str]) -> tuple[list[dict], int] | None:
+def _question_of(evidence: list[str], observations, checks: set[str]) -> str | None:
+    """The question whose observation cites the evidence most like this problem's. Pure."""
+    cited = set(evidence)
+    shared = [(len(cited & set(o["evidenceIds"])) / len(cited | set(o["evidenceIds"])), o["checkId"])
+              for o in observations if o["checkId"] in checks and cited & set(o["evidenceIds"])]
+    return max(shared, key=lambda x: x[0])[1] if shared else None
+
+
+def parse_candidates(raw: str | None, known: set[str], checks: set[str], observations=()) -> tuple[list[dict], list[str]] | None:
+    """(problems, why each other one was dropped). A problem filed under no question of this run goes to
+    the question of the observation it rests on: the id is only a label, the evidence is the problem."""
     data = parse_json_object(raw)
     if data is None:
         return None
     items = data.get("candidates", [])
     if not isinstance(items, list):
         return None
-    out, dropped = [], 0
+    out, dropped = [], []
     for item in items[: MAX_CANDIDATES * 2]:
         if not isinstance(item, dict):
-            dropped += 1
+            dropped.append("not an object")
             continue
         evidence = _ids(item.get("evidenceIds"), known)
         issue = _text(item.get("issue"), 600)
-        if item.get("checkId") not in checks or item.get("kind") not in KINDS or not evidence or not issue:
-            dropped += 1
+        check_id = item.get("checkId")
+        if not isinstance(check_id, str) or check_id not in checks:
+            check_id = _question_of(evidence, observations, checks)
+        why = ("no issue written" if not issue else "no evidence from the observations" if not evidence
+               else "no known kind of problem" if item.get("kind") not in KINDS
+               else "no question of this review" if not check_id else None)
+        if why:
+            dropped.append(f"{why} ({_clip(issue, 160)})" if issue else why)
             continue
         disposition = _choice(item.get("disposition"), DISPOSITIONS, "rfi")
         search_for = _text(item.get("searchFor"), 160)
         out.append(
             {
-                "checkId": item["checkId"],
+                "checkId": check_id,
                 "kind": item["kind"],
                 "disposition": disposition if (disposition == "rfi" or search_for) else "rfi",
                 "searchFor": search_for,
@@ -2155,27 +2349,76 @@ _ABSENT = re.compile(
     r"|\bdoes\s+not\s+(?:show|give|state|dimension|locate)\b",
     re.I,
 )
+# A detail that is drawn while nothing points to it, or a callout naming no detail: "no callout on
+# A-424 to the A-541 stair details" (navy-tower bidder Q25) was recorded and ended "no issue".
+_NO_CALLOUT = re.compile(
+    r"\bno\s+(?:[\w-]+\s+){0,3}?(?:callouts?|symbols?|bubbles?)\s+(?:[\w/.-]+\s+){0,4}?"
+    r"(?:to|uses?|pointing|points?|referenc\w+|referring|found|cites?)\b"
+    # "No box curb callout was seen on the C301 site plan" (9502 bidder Q13, a second run).
+    r"|\bno\s+(?:[\w-]+\s+){0,3}?callouts?\s+(?:is|are|was|were)\s+(?:seen|found|shown|identified|located|noted)\s+(?:on|in)\b"
+    r"|\bno\s+referencing\s+(?:symbols?|callouts?|bubbles?)\b"
+    r"|\bcallouts?\s+(?:[\w/.-]+\s+){0,4}?carr(?:y|ies)\s+no\s+(?:detail|sheet)\b", re.I)
 # Placing an element before sizing it: those absences are the RFI's core.
 _PLACEMENT = re.compile(r"\b(?:dimension\w*|offsets?|locat\w*|centre\w*|center\w*|grid)\b", re.I)
 MAX_UNCLAIMED = 3
 
 
-def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[dict]:
+# Said of any callout, so no sign of which detail is meant.
+_CALLOUT_WORDS = {"callout", "detail", "reference", "referencing", "symbol", "bubble", "seen", "found", "see", "sheet", "plan", "section",
+                  "site", "none", "carry", "point", "pointing", "use", "titled"}
+
+
+def measured_gap(text: str, uncalled: dict[str, list[str]] | None, about: str = "") -> str:
+    """The gap the app itself measured (`detail_use_aids`: detail sheet -> picked sheets calling out none
+    of its details), as one plain sentence, when discovery wrote it down in ANY words; else "". Pure.
+    Navy tower bidder Q25 was noted by four runs in four wordings, and the last ("called out on A-403
+    and not on A-424 or A-543") slipped past `_NO_CALLOUT` and was dropped. The measurement alone is not
+    enough: it also speaks of 9502's mezzanine plan, which draws no frost wall."""
+    named = {s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text)}
+    if not re.search(r"\bcall(?:s|ed|ing)?[\s-]?outs?\b", text, re.I) or not re.search(r"\b(?:no|not|none|never|without)\b", text, re.I):
+        return ""
+    for sheet, silent in (uncalled or {}).items():
+        missing = [s for s in silent if s.upper() in named]
+        # "S201 does not show a frost wall": nothing there for a detail to apply to.
+        if sheet.upper() in named and missing and not any(_NOT_DRAWN.search(x) for x in _sentences(text)):
+            return f"No callout to the {sheet} details{f' for {about}' if about else ''} was found on {' or '.join(missing)}."
+    return ""
+
+
+def unclaimed_absences(observations: list[dict], proposed: list[dict], uncalled: dict[str, list[str]] | None = None,
+                       about_element: str = "") -> list[dict]:
     """Candidates made from discovery's own observations that a value needed to
     place or size an element is not given, where no proposal covers THAT gap — one
     sharing two of its words. Not per question: Victaulic RFI 005 was observed ("base
     plate dimensions are not given") in runs whose same question raised only the
     piers' HOLD status, and was dropped there. One per question, placement first,
-    then by how many observations say so. Pure."""
+    then by how many observations say so. One more, last, for a detail nothing
+    points to (`_NO_CALLOUT`, or `measured_gap`), unless a proposal already asks about THAT detail's callout: 9502's
+    box curb was dropped because another proposal said the standard curb had no detail reference. Pure."""
     # Stems, so a plural is not a second word: "pier" + "piers" once made "top of pier" cover
     # "the pier centre under the wall is not dimensioned" (Leland RFI 002).
     stems = lambda text: {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
                           for w in _content_words(text)}
     raised = [stems(f"{c.get('issue') or ''} {c.get('element') or ''}") for c in proposed]
     by_check: dict[str, list[dict]] = {}
+    unpointed: dict[str, list[dict]] = {}
+    # What a callout gap is about: its words and its sheets, not the detail numbers ("C3, A2 or A4").
+    named = lambda text: stems(re.sub(_SHEET_TOKEN, " ", text)) - _CALLOUT_WORDS | {
+        s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text) if not re.fullmatch(r"[A-Ka-k]\d{1,2}\.?", s)}
+    asked = [named(f"{c.get('issue') or ''} {c.get('element') or ''}") for c in proposed
+             if re.search(r"\bno\s+(?:\S+\s+){0,3}?(?:call[\s-]?outs?|detail\s+references?)\b", str(c.get("issue") or ""), re.I)]
     for o in observations:
         text = o.get("statement") or ""
         if not o.get("evidenceIds"):
+            continue
+        gap = "" if _NO_CALLOUT.search(text) else measured_gap(text, uncalled, about_element)
+        if gap:
+            text = f"{gap} {text}"
+            o = dict(o, statement=text)
+        if _NO_CALLOUT.search(text):
+            about = named(f"{_callout_claim({'issue': text})} {o.get('element') or ''}")
+            if not any(len(about & words) >= 0.75 * len(about) for words in asked):
+                unpointed.setdefault(o["checkId"], []).append(o)
             continue
         if _ABSENT.search(text) and (_GEOMETRY.search(text) or _PLACEMENT.search(text)):
             gap = stems(" ".join(s for s in re.split(r"(?<=[.!?])(?<!\b[A-Z]\.)\s+", text) if _ABSENT.search(s)) or text)
@@ -2184,14 +2427,19 @@ def unclaimed_absences(observations: list[dict], proposed: list[dict]) -> list[d
             by_check.setdefault(o["checkId"], []).append(o)
     ranked = sorted(by_check.items(), key=lambda kv: (
         not any(_PLACEMENT.search(o["statement"]) for o in kv[1]), -len(kv[1]), kv[0]))
+    ranked = ranked[:MAX_UNCLAIMED]
+    ranked += sorted(unpointed.items(), key=lambda kv: (-len(kv[1]), kv[0]))[:1]
     out = []
-    for check_id, obs in ranked[:MAX_UNCLAIMED]:
+    for check_id, obs in ranked:
         first = obs[0]
         out.append({
             "checkId": check_id, "kind": "missing", "disposition": "rfi", "searchFor": "",
             "element": first.get("element") or "", "location": first.get("location") or "",
             "issue": _clip(" ".join(o["statement"] for o in obs), 600),
-            "why": "Discovery recorded that a value needed to place or size this element is not given, and no other "
+            "why": "Discovery recorded that a detail is drawn and no callout points to it, or a callout names no detail. "
+                   "The question is where that detail applies, or which detail does."
+                   if obs is unpointed.get(check_id) else
+                   "Discovery recorded that a value needed to place or size this element is not given, and no other "
                    "proposal covered it.",
             "derivation": "", "impact": "", "unresolvedReason": "",
             "evidenceIds": list(dict.fromkeys(e for o in obs for e in o["evidenceIds"])),
@@ -2757,6 +3005,23 @@ def placement_only(candidate: dict, decision: dict) -> dict:
                 question=question, why=why, confidence="low", priority="normal")
 
 
+def applies_where(candidate: dict, decision: dict) -> dict:
+    """`absent_on_picture_sheets` about a detail nothing points to: the question is where that detail
+    applies, which grid lines do not answer. Pure. 9502 bidder Q13: verification asked "Where does the 6\" box
+    curb detail on C600 apply?", and `placement_only` turned it into "not dimensioned from the grid lines"."""
+    asked = f"{decision.get('subject') or ''} {decision.get('question') or ''}"
+    kept = dict(decision, confidence="low")
+    if not decision.get("question") or _ABSENT_MARK.search(asked):
+        element = (candidate.get("element") or "detail").strip().rstrip(".")
+        location = candidate.get("location") or ""
+        on = f" on {location}" if _SHEET_TOKEN.search(location) and location not in element else ""
+        kept.update(subject=_text(f"Where it applies: {element}", 120),
+                    question=f"Where does the {element}{on} apply, or is it not used?")
+    kept["why"] = (f"{decision.get('why') or candidate.get('why') or ''} These sheets were read from pictures, so a "
+                   "callout may have been missed: look at them before sending.").strip()
+    return kept
+
+
 def kept_for_placement(candidate: dict, decision: dict) -> dict:
     """The decision a `place_unanswered` rejection becomes: LOW, asking where
     each one is, worded from the issue's sentences about place (an issue often
@@ -2781,6 +3046,66 @@ def kept_for_placement(candidate: dict, decision: dict) -> dict:
     ).strip()
     return dict(decision, decision="keep", subject=decision.get("subject") or _text(candidate.get("element") or claim, 90),
                 question=question, why=why, confidence="low", priority="normal")
+
+
+# "Called out on A-403", "referenced from A-403": the sheets a rejection says call the detail out.
+_CALLED_ON = re.compile(r"\b(?:called\s+out|referenced|cited|used)\s+(?:on|from|at)\s+([\w.\-]+(?:(?:,\s*|\s+and\s+|\s*&\s*)[\w.\-]+)*)", re.I)
+# A sheet that does point somewhere: "A-424 calls out A1/A-543 for this stair".
+_POINTS = re.compile(r"\b(?:calls?\s+out|points?\s+to|refers?\s+to|references|directs?)\b", re.I)
+
+
+_NOT_DRAWN = re.compile(r"\b(?:does|do)\s+not\s+(?:draw|show|include|contain|have)\b(?!.*\bcall[\s-]?outs?\b)", re.I)
+
+
+def _callout_claim(candidate: dict) -> str:
+    """The sentences of a problem saying no callout to a detail was found, or "". Pure."""
+    return " ".join(s for s in _sentences(candidate.get("issue")) if _NO_CALLOUT.search(s))
+
+
+def called_elsewhere(decision: dict | None, candidate: dict, uncalled: dict[str, list[str]] | None = None) -> bool:
+    """A rejection of "no callout on THIS sheet to that detail" that does not say this sheet has
+    one: it says ANOTHER sheet does, or, when the app itself measured the gap, anything else. Pure. A callout on A-403 does not say which detail applies on A-424: navy-tower
+    bidder Q25 was set aside on "called out on A-403, so the details are not orphaned", and the
+    designer had to answer that the A-541 details apply. A reason saying where the sheet itself
+    points, or resting on a duplicate, the specs or the field, stands.
+
+    `uncalled` (detail sheet -> the picked sheets calling out none of its details titled for the
+    element, detail_use_aids) is read from every sheet's text, so the reason's wording no longer
+    decides: the next run set Q25 aside on "A-424 calls out details on A-543 and A-544", which are
+    wall and slab edges at the stair. Only a callout to THAT sheet answers it."""
+    claim = _callout_claim(candidate)
+    if not claim or not decision or decision.get("decision") != "reject":
+        return False
+    reason = decision.get("reason") or ""
+    if _SPEC_GOVERNED.search(reason) or _FIELD_DUTY.search(reason) or re.search(r"\bduplicat|\bcovered\s+by\s+problem\b", reason, re.I):
+        return False
+    named = lambda text: {s.upper().rstrip(".") for s in _SHEET_TOKEN.findall(text)}
+    about = named(claim)
+    callers = {s for m in _CALLED_ON.findall(reason) for s in named(m)}
+    measured = {s.upper(): {x.upper() for x in silent} for s, silent in (uncalled or {}).items()}
+    for sheet in about & set(measured):
+        silent = measured[sheet] & about
+        if silent and not callers & silent:
+            # A sheet that calls this one out after all, or does not draw the element, is an answer.
+            return not any(named(s) & silent and (_POINTS.search(s) and sheet in named(s) or _NOT_DRAWN.search(s))
+                           for s in _sentences(reason))
+    if any(_POINTS.search(s) and named(s) & about for s in _sentences(reason)):
+        return False
+    return bool(callers) and not callers & about
+
+
+def kept_for_callout(candidate: dict, decision: dict) -> dict:
+    """The decision a `called_elsewhere` rejection becomes: LOW, asking which detail applies. Pure."""
+    claim = _callout_claim(candidate)
+    # A detail nothing calls out ("No box curb callout was seen on C301", drawn on C600) may apply nowhere.
+    location = candidate.get("location") or ""
+    on = f" ({location})" if _SHEET_TOKEN.search(location) and not any(s in claim for s in _SHEET_TOKEN.findall(location)) else ""
+    where = ", or that this detail is not used" if on else ""
+    why = f"{decision.get('why') or candidate.get('why') or ''} Verification pointed to another sheet or detail, " \
+          "which does not say whether this one applies here."
+    return dict(decision, decision="keep", subject=_text(f"Which detail applies: {candidate.get('element') or claim}", 120),
+                question=f"{claim.rstrip('.')}{on}. Please confirm which details apply there{where}.",
+                why=why.strip(), confidence="low", priority="normal")
 
 
 def _implied_decision(item: dict) -> str:
@@ -3609,8 +3934,10 @@ def _ask(
                     run["id"][:8], stage, delay,
                 )
                 time.sleep(delay)
-                if _status(run["id"]) == "cancelled":
-                    raise Cancelled()
+            # Before every call, not only a retry: discovery asks follow-ups
+            # between checkpoints, and a cancelled review must not pay for one.
+            if _status(run["id"]) == "cancelled":
+                raise Cancelled()
             with usage_ledger.tagged(run["id"], stage, attempt + 1), diagnostics.call(
                 stage, attempt=attempt + 1, afterFailure=bool(delay), maxTokens=budget,
                 thinkingSetting=thinking_setting(run), provider=usage.provider, model=usage.model,
@@ -4300,37 +4627,157 @@ def discovery_batches(
     return kept, omitted
 
 
-def resolving_search(project_id: str, query: str, exclude: set[str], limit: int = RESOLVING_HITS) -> list[dict]:
+# Words that say WHERE to look, not what for: "fire-rated hatch size on architectural drawings" is a
+# search for a fire-rated hatch. Lexemes, as Postgres' `english` configuration stems them.
+_SEARCH_FILLER = frozenset(
+    "size locat dimens draw plan detail sheet note section show view see refer print state give valu "
+    "architectur structur civil mechan electr plumb area grid key mark tag".split())
+_SEARCH_DISCIPLINE = re.compile(r"\b(architectural|structural|civil|mechanical|electrical|plumbing)\b", re.I)
+SEARCH_NEAR_WORDS = 3
+
+
+def near_words(wanted: dict[str, int], found: dict[str, list[int]]) -> list[tuple[str, str]]:
+    """Neighbouring words of the search printed near each other in the text. Pure. `wanted`: lexeme ->
+    position in the search; `found`: lexeme -> positions in the text."""
+    order = sorted((w for w in wanted if w in found), key=lambda w: wanted[w])
+    return [(a, b) for a, b in zip(order, order[1:])
+            if any(abs(x - y) <= SEARCH_NEAR_WORDS for x in found[a] for y in found[b])]
+
+
+def search_score(wanted: dict[str, int], found: dict[str, list[int]], rarity: dict[str, float]) -> float:
+    """How well a piece of text answers a search. Pure. Each DIFFERENT word counts once, a rare one
+    more, and two neighbours of the search printed near each other count again ("FLOOR ACCESS HATCH"
+    against a finish plan's "FLOOR FINISH NOTES ... HATCH PATTERN"). Counting how OFTEN any word
+    occurs, as before, sent "fire-rated hatch size on architectural drawings" to three sheets that
+    only repeat the note, never to A-123, which dimensions the hatch."""
+    return (sum(rarity[w] for w in wanted if w in found)
+            + sum(min(rarity[a], rarity[b]) for a, b in near_words(wanted, found)))
+
+
+def resolving_search(project_id: str, query: str, exclude: set[str], limit: int = RESOLVING_HITS,
+                     left_to: frozenset[str] | set[str] = frozenset()) -> list[dict]:
     """Chunks of THIS project's analysable drawings that could settle a
-    "needs evidence" item: an exact identifier match first (the same
-    cdip_identifiers() definition the index uses), then full-text on the
-    same `english` configuration as chat retrieval. Only the drawings' own
-    words — never a description, never an excluded document."""
+    "needs evidence" item: pieces ON a sheet the search names first, then an exact
+    identifier match (the same cdip_identifiers() definition the index uses), then
+    the discipline the search names (or `left_to`, the ones the problem's own note
+    sends the reader to), then `search_score` on the same `english` configuration as chat
+    retrieval. Only the drawings' own words — never a description, never an
+    excluded document."""
+    # Sheets named ARE the place, never words to match: "SEE A-105" on three plans is not A-105.
+    asked = {rfi_checks.normalize(s) for s in named_sheets(query, project_sheets(project_id))}
+    # "A4/A-546" is detail A4 of a sheet named, no mark A4 either.
+    subject = re.sub(r"\b[A-Z]?\d{0,2}[A-Z]?\s*/\s*(?=[A-Z]{1,4}-?\d)", " ", query)
+    subject = _SHEET_TOKEN.sub(
+        lambda m: " " if rfi_checks.normalize(m.group().rstrip(".-")) in asked else m.group(), subject)
+    marks = subject
+    # Brackets say where the model would look: "(architectural ATC tower floor plans, A-111)" is a guess.
+    subject = re.sub(r"\([^()]*\)?", " ", subject)
     with db.connect() as conn:
+        lexemes = "SELECT lexeme, positions[1] FROM unnest(to_tsvector('english', %s))"
+        wanted = dict(conn.execute(lexemes, (subject,)).fetchall()) or dict(conn.execute(lexemes, (query,)).fetchall())
+        # "fire-rated" is stemmed to itself AND its parts: counted whole too, it beat the hatch.
+        words = {w: at for w, at in wanted.items()
+                 if len(w) > 1 and w not in _SEARCH_FILLER and not (w[0].isalpha() and "-" in w)} or wanted
         rows = conn.execute(
             """
-            WITH q AS (
-              SELECT to_tsquery('english', NULLIF(array_to_string(
-                       tsvector_to_array(to_tsvector('english', %(q)s)), ' | '), '')) AS tsq,
-                     cdip_identifiers(upper(%(q)s)) AS ids
-            )
             SELECT c.id, c.text, c.bbox, p."documentId", p."pageNumber", p."combinedPageNumber", p."sheetNumber",
-                   (EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id AND ci.identifier = ANY(q.ids)))::int AS exact,
-                   COALESCE(ts_rank(to_tsvector('english', c.text), q.tsq), 0) AS rank
+                   EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id
+                            AND ci.identifier = ANY(cdip_identifiers(upper(%(q)s))))::int AS exact,
+                   (SELECT jsonb_object_agg(lexeme, positions) FROM unnest(to_tsvector('english', c.text))
+                     WHERE lexeme = ANY(%(words)s::text[])) AS found,
+                   p.discipline
               FROM chunks c
               JOIN pages p ON p.id = c."pageId"
-              JOIN documents d ON d.id = p."documentId", q
+              JOIN documents d ON d.id = p."documentId"
              WHERE d."projectId" = %(project)s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
-               AND p."fullyProcessed" AND c.kind = 'text' AND NOT (c.id = ANY(%(exclude)s::text[]))
-               AND (EXISTS (SELECT 1 FROM chunk_identifiers ci WHERE ci."chunkId" = c.id AND ci.identifier = ANY(q.ids))
-                    OR (q.tsq IS NOT NULL AND to_tsvector('english', c.text) @@ q.tsq))
-             ORDER BY exact DESC, rank DESC, c.id
-             LIMIT %(limit)s
+               AND p."fullyProcessed" AND c.kind = 'text'
             """,
-            {"q": query, "project": project_id, "exclude": sorted(exclude), "limit": limit},
+            {"q": marks, "project": project_id, "words": sorted(words)},
         ).fetchall()
-    keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact", "rank")
-    return [dict(zip(keys, r)) for r in rows]
+    held = collections.Counter(w for r in rows for w in (r[8] or {}))
+    rarity = {w: math.log(1 + len(rows) / n) for w, n in held.items()}
+    # A mark ("N6", "P-36") is one more rare word, never a pass to the front: a key note's tag is printed on
+    # its own plan and on others for another note, and took the places of the sheet that answers (A-102).
+    marked = math.log(1 + len(rows) / max(1, sum(r[7] for r in rows)))
+    named = {d.lower() for d in _SEARCH_DISCIPLINE.findall(subject)} | left_to
+    # "A-603 window schedule" is answered on A-603, not by the notes on three plans that say SEE A-603.
+    keys = ("chunkId", "text", "bbox", "documentId", "pageNumber", "combinedPageNumber", "sheetNumber", "exact")
+    hits = [dict(zip(keys, r), exact=bool(r[6] and rfi_checks.normalize(r[6]) in asked),
+                 rank=search_score(words, r[8] or {}, rarity) + marked * r[7], named=r[9] in named,
+                 times=sum(len(at) for at in (r[8] or {}).values()),
+                 phrase=sorted({w for pair in near_words(words, r[8] or {}) for w in pair}))
+            for r in rows if r[0] not in exclude and (r[7] or r[8])]
+    hits.sort(key=lambda h: (-h["exact"], -h["named"], -h["rank"], -h["times"], h["chunkId"]))
+    # Two pieces of the sheets asked for, then one a sheet of the others. The sheets a search names are
+    # often guesses (A-111 and A-622 for a hatch dimensioned on A-123), and filling every place with
+    # them left no room for the sheet that answers, so such a search gets one place more.
+    taken: collections.Counter = collections.Counter()
+    for h in hits:
+        h["nth"] = taken[h["sheetNumber"]]
+        taken[h["sheetNumber"]] += 1
+    hits.sort(key=lambda h: (h["nth"] >= (2 if h["exact"] else 1), -h["exact"], h["nth"]))
+    guessed = [h for h in hits if h["exact"]]
+    return (guessed[:2] + [h for h in hits if not h["exact"]] + guessed[2:])[: limit + bool(guessed)]
+
+
+# A dimension is DRAWN beside what it measures, and the text layer keeps the two apart: A-123's "2 HR
+# RATED ACCESS HATCH" is one piece of text and its 5'-1" x 3'-9" another. So a sheet the search found
+# is also LOOKED at, close up, round the words it was found by.
+MAX_SEARCHED_CLOSEUPS = 6  # a review
+CLOSEUPS_PER_SEARCH = 2
+SEARCHED_WORDS_PT = 100.0
+
+
+def words_window(page, phrase: list[str]) -> fitz.Rect | None:
+    """A window (PLAN_WINDOW of the sheet a side, DISPLAY space) round where the words of `phrase`
+    (stemmed) are printed together; None when fewer than two of them are."""
+    spots = []
+    for x0, y0, x1, y1, text, *_ in page.get_text("words"):
+        plain = re.sub(r"[^a-z]", "", text.lower())
+        spots += [(w, fitz.Point((x0 + x1) / 2, (y0 + y1) / 2) * page.rotation_matrix)
+                  for w in phrase if plain.startswith(re.sub(r"[^a-z]", "", w) or "-")]
+    best, at = 1, None
+    for _, p in spots:
+        together = {w for w, q in spots if abs(p.x - q.x) + abs(p.y - q.y) <= SEARCHED_WORDS_PT}
+        if len(together) > best:
+            best, at = len(together), p
+    if at is None:
+        return None
+    w, h = page.rect.width * PLAN_WINDOW, page.rect.height * PLAN_WINDOW
+    # Kept whole at the sheet's edge, so the window is never cut thin.
+    x = min(max(at.x - w / 2, page.rect.x0), page.rect.x1 - w)
+    y = min(max(at.y - h / 2, page.rect.y0), page.rect.y1 - h)
+    return fitz.Rect(x, y, x + w, y + h)
+
+
+def searched_closeups(project_id: str, hits: list[dict], limit: int, seen: set[tuple] = frozenset()) -> list[dict]:
+    """hits whose words are printed together, with `image` and `imageBox` (unrotated) of that spot,
+    one a sheet, at most `limit`, never a sheet in `seen` ((document, page) already shown close up).
+    A failure costs the picture, never the review."""
+    chosen, sheets = [], set(seen)
+    for h in sorted(hits, key=lambda h: -h.get("rank", 0)):  # the best spot first, not the sheet guessed first
+        key = (h["documentId"], h["pageNumber"])
+        if h.get("phrase") and key not in sheets and len(chosen) < limit:
+            sheets.add(key)
+            chosen.append(h)
+    if not chosen:
+        return []
+    import vlm
+
+    out = []
+    try:
+        with _documents(project_id, sorted({h["documentId"] for h in chosen})) as open_page:
+            for h in chosen:
+                page = open_page(h["documentId"], h["pageNumber"])
+                window = words_window(page, h["phrase"]) if page is not None else None
+                if window is None:
+                    continue
+                box = fitz.Rect(window * page.derotation_matrix).normalize()
+                out.append(dict(h, image=vlm.render_crop(page, window, CROP_EDGE),
+                                imageBox={"x": box.x0, "y": box.y0, "width": box.width, "height": box.height}))
+    except Exception:
+        log.exception("rfi review: the close-ups of the searched sheets failed")
+    return out
 
 
 # A token that could be a sheet number in ANY numbering style: "A5.07",
@@ -4363,6 +4810,67 @@ def project_sheets(project_id: str) -> dict[str, str]:
             (project_id,),
         ).fetchall()
     return {rfi_checks.normalize(r[0]): r[0] for r in rows if rfi_checks.normalize(r[0])}
+
+
+# A value the drawings leave to a discipline nobody uploaded: S-113's opening R10, "COORDINATE SIZE AND
+# LOCATION OF OPENING WITH MECHANICAL", raised twice in a project with no mechanical sheet. Not uploaded
+# is not the same as not given (rfi_checks' rule for a missing sheet), so it is a drawing to add.
+_DISCIPLINE_WORDS = {
+    "architect": ("architectural",), "arch": ("architectural",), "structural": ("structural",), "struct": ("structural",),
+    "civil": ("civil",), "mechanical": ("mechanical", "hvac"), "mech": ("mechanical", "hvac"), "hvac": ("mechanical", "hvac"),
+    "electrical": ("electrical",), "elec": ("electrical",), "plumbing": ("plumbing",), "landscape": ("landscape",),
+    "mep": ("mechanical", "hvac", "electrical", "plumbing"),
+}
+_DISCIPLINE_WORD = r"(?:architect(?:ural)?|arch|structural|struct|civil|mechanical|mech|hvac|electrical|elec|plumbing|landscape|mep)\b\.?"
+_LEFT_TO_DISCIPLINE = re.compile(
+    r"\b(?:see|per|refer\w*|coordinat\w*|defer\w*|direct(?:s|ed|ing)?|sends?|sent|leaves?|left)\b"
+    r"(?:(?!\b(?:see|plans?|details?|sections?|schedules?)\b)[^.;]){0,80}?\b" + _DISCIPLINE_WORD
+    # The drawings themselves, or nothing more: never "see electrical vault detail".
+    + r"(?:\s+(?:drawings?|dwgs?\b\.?|plans?|sheets?)|(?=\s*(?:$|[.,;:'\"”)])))", re.I)
+
+
+def _discipline_words(spans: list[str]) -> list[str]:
+    words = [w.lower().rstrip(".") for s in spans for w in re.findall(r"\b" + _DISCIPLINE_WORD, s, re.I)]
+    return ["architect" if w.startswith("architect") else w for w in words]
+
+
+def left_to_disciplines(candidate: dict) -> set[str]:
+    """The disciplines a problem says its answer is left to ("to be coordinated with architectural"). Pure.
+    A search for it looks on their sheets first, whether or not the AI's search repeats the word: without
+    it S-110's hatch note N6 found the same note on S-131, never A-102, which sizes the hatch."""
+    text = f"{candidate.get('issue') or ''} {candidate.get('why') or ''}"
+    return {d for w in _discipline_words([m.group() for m in _LEFT_TO_DISCIPLINE.finditer(text)]) for d in _DISCIPLINE_WORDS[w]}
+
+
+def left_to_missing_discipline(candidate: dict, evidence: dict, disciplines: set[str]) -> str | None:
+    """The discipline ("mechanical") a missing value is left to when this project has none of its sheets to
+    read, or None. Pure. Only when the cited notes print it too, every discipline the pointer names is
+    absent, and nothing else is deferred ("T.O.C. SEE PLAN, weir SEE CIVIL" is still a question)."""
+    issue = candidate.get("issue") or ""
+    spans = [m.group() for m in _LEFT_TO_DISCIPLINE.finditer(issue)]
+    if candidate.get("kind") not in ("missing", "ambiguity") or not spans or not disciplines:
+        return None
+    words = _discipline_words(spans)
+    if any(disciplines & set(_DISCIPLINE_WORDS[w]) for w in words) or _DEFERS.search(_LEFT_TO_DISCIPLINE.sub(" ", issue)):
+        return None
+    printed = " ".join(evidence[e].text or "" for e in candidate["evidenceIds"] if e in evidence and evidence[e].kind == "text")
+    if not all(re.search(rf"\b{w[:4]}", printed, re.I) for w in words):
+        return None
+    return " and ".join(sorted({_DISCIPLINE_WORDS[w][0] if w != "mep" else "MEP" for w in words}))
+
+
+def readable_disciplines(project_id: str) -> set[str]:
+    """The disciplines this project has sheets of that a review can read. Empty when the read fails, which
+    turns the rule above off."""
+    try:
+        with db.connect() as conn:
+            return {r[0] for r in conn.execute(
+                """SELECT DISTINCT p.discipline::text FROM pages p JOIN documents d ON d.id = p."documentId"
+                    WHERE d."projectId" = %s AND d."supersededAt" IS NULL AND d."includeInRfiAnalysis"
+                      AND p."fullyProcessed" AND p.discipline IS NOT NULL""", (project_id,)).fetchall()}
+    except Exception as exc:  # noqa: BLE001 — a rule that only sets aside must never fail a review
+        log.warning("rfi review: could not read the project's disciplines (%s)", exc)
+        return set()
 
 
 def sheet_chunks(project_id: str, sheet: str, exclude: set[str], limit: int = NAMED_SHEET_CHUNKS) -> list[dict]:
@@ -5141,7 +5649,7 @@ def _prepare(run: dict):
     library = library_checks(scope)
     asked = check_ids + list(library)
     catalogue = {**CHECKS, **library}
-    linked = code_checks_for(asked, library)
+    linked = linked_checks(asked, library, scope)
     notes: list[str] = []
     steps = _Steps(run_id)
     planned = run.get("coverage") or {}
@@ -5181,12 +5689,14 @@ def _prepare(run: dict):
     index_aids: list[Evidence] = []
     # C03: every column-mark occurrence on each rendered page, measured.
     measured: dict[tuple[str, int], OccurrencePage] = {}
+    uncalled: dict[str, list[str]] = {}  # detail sheet -> picked sheets that call out none of its details (detail_use_aids)
     code_docs = {p["documentId"] for p in scope.get("pages", [])} if set(linked) & set(TEXT_CODE_CHECKS + PDF_CODE_CHECKS) else set()
     code_found: list = []
     with _documents(project_id, sorted({p["documentId"] for p in scope.get("pages", [])} | code_docs)) as open_page:
         # 1b. The code checks the asked questions link to, on these sheets.
         steps.done("the drawings' download")
-        code_found, code_notes = library_code_findings(project_id, scope, set(linked), open_page)
+        code_found, code_notes = library_code_findings(
+            project_id, scope, set(linked), open_page, {t for t, ids in linked.items() if ids != [SHEET_CREDIT]})
         steps.done("the code checks")
         notes += code_notes
         element = (scope.get("library") or {}).get("element") or {}
@@ -5254,6 +5764,13 @@ def _prepare(run: dict):
         except Exception:  # a hint is never worth a failed review
             log.exception("rfi review: the unpointed-detail hint failed")
             unpointed = []
+        try:
+            use = detail_use_aids(project_id, scope, open_page)
+            unpointed = unpointed + [(p, text) for p, text, _ in use]
+            uncalled = {p["sheetNumber"]: silent for p, _, silent in use}
+        except Exception:
+            log.exception("rfi review: the detail-use hint failed")
+        steps.done("the detail callouts")
         for p, text in unpointed:
             aids.append(_aid(f"ev{n}", p, text))
             n += 1
@@ -5380,6 +5897,7 @@ def _finish(p, discover) -> dict:
     notes, planned, search_log, omissions = p.notes, p.planned, p.search_log, p.omissions
     usage, max_input, max_batches = p.usage, p.max_input, p.max_batches
     grid_found, texts, aids, index_aids, measured = p.grid_found, p.texts, p.aids, p.index_aids, p.measured
+    uncalled = p.uncalled
     overlay, all_images, evidence, stored = p.overlay, p.all_images, p.evidence, p.stored
     element, schedule_sheets = p.element, p.schedule_sheets
     exact, already, checked, element_block = p.exact, p.already, p.checked, p.element_block
@@ -5452,7 +5970,7 @@ def _finish(p, discover) -> dict:
             "reasoning", reasoning_system(asked, catalogue, scope.get("outOfScope")),
             already + checked + f"<evidence_index>\n{index}\n</evidence_index>\n\n<observations>\n{json.dumps(observations, ensure_ascii=False)}\n</observations>"
             + (f"\n\n<gaps>\n{json.dumps(gaps, ensure_ascii=False)}\n</gaps>" if gaps else "") + drawn_text_block(scope),
-            lambda raw: parse_candidates(raw, {e for o in observations for e in o["evidenceIds"]}, set(asked)),
+            lambda raw: parse_candidates(raw, {e for o in observations for e in o["evidenceIds"]}, set(asked), observations),
             run=run, usage=usage,
         )
         # 4a. Values the code compares: the inventory's rows, source by source.
@@ -5461,7 +5979,8 @@ def _finish(p, discover) -> dict:
             c for c in value_conflicts(inventory)
             if not any(set(c["evidenceIds"]) <= s or s <= set(c["evidenceIds"]) for s in reasoned)
         ][: max(0, MAX_CANDIDATES - len(candidates))]
-        absent = unclaimed_absences(observations, candidates)[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
+        element_name = ((scope.get("library") or {}).get("element") or {}).get("name") or ""
+        absent = unclaimed_absences(observations, candidates, uncalled, element_name.lower())[: max(0, MAX_CANDIDATES - len(candidates) - len(by_values))]
         if absent:
             candidates += absent
             notes.append(f"Absences recorded by discovery and proposed by no one: {len(absent)} question(s) "
@@ -5472,28 +5991,57 @@ def _finish(p, discover) -> dict:
                          f"values ({'; '.join(c['issue'] for c in by_values[:3])[:400]}), sent to verification.")
         _set(run_id, reasoningOutput=json.dumps(candidates))
         if dropped:
-            notes.append(f"Reasoning: {dropped} proposed issue(s) dropped for citing evidence outside the observations or no issue at all.")
+            notes.append(f"Reasoning: {len(dropped)} proposed issue(s) dropped: {'; '.join(dropped)}.")
 
         # 4b. Needs-evidence: search the project for what would settle it.
         searches = 0
         next_id = max(int(e[2:]) for e in evidence) + 1 if evidence else 1
         in_scope = {ev.chunk_id for ev in evidence.values() if ev.chunk_id}
-        for candidate in candidates:
-            if candidate["disposition"] != "needs_evidence" or searches >= MAX_RESOLVING_SEARCHES:
-                continue
-            searches += 1
-            hits = resolving_search(project_id, candidate["searchFor"], in_scope)
-            search_log.append({"query": f"{candidate['checkId']}: {candidate['searchFor']}", "found": len(hits), "stage": "verification"})
-            for hit in hits:
+        looked: list[Evidence] = []
+
+        def gather(candidate: dict, hits: list[dict]) -> None:
+            """What a search found, as evidence: the text of each piece, and a close-up of the spot. A piece
+            the review already holds is shown again, not copied: verification sees only what is cited or searched."""
+            nonlocal next_id
+            held = {ev.chunk_id: ev.id for ev in evidence.values() if ev.chunk_id and ev.kind == "text"}
+            closeups = searched_closeups(
+                project_id, hits, min(CLOSEUPS_PER_SEARCH, MAX_SEARCHED_CLOSEUPS - len(looked)),
+                {(ev.document_id, ev.page_number) for ev in evidence.values() if ev.kind == "crop"})
+            for hit, image in [(h, None) for h in hits] + [(h, h["image"]) for h in closeups]:
+                if not image and hit["chunkId"] in held:
+                    if held[hit["chunkId"]] not in candidate["evidenceIds"] + candidate["searched"]:
+                        candidate["searched"].append(held[hit["chunkId"]])
+                    continue
                 ev = Evidence(
-                    id=f"ev{next_id}", kind="text", document_id=hit["documentId"], page_number=hit["pageNumber"],
-                    combined_page_number=hit["combinedPageNumber"], sheet_number=hit["sheetNumber"], side=None,
-                    bbox=hit["bbox"], chunk_id=hit["chunkId"], text=hit["text"] or "",
+                    id=f"ev{next_id}", kind="crop" if image else "text", document_id=hit["documentId"],
+                    page_number=hit["pageNumber"], combined_page_number=hit["combinedPageNumber"],
+                    sheet_number=hit["sheetNumber"], side=None, bbox=hit["imageBox"] if image else hit["bbox"],
+                    chunk_id=None if image else hit["chunkId"], text="" if image else hit["text"] or "", image=image,
                 )
                 next_id += 1
                 evidence[ev.id] = ev
-                in_scope.add(hit["chunkId"])
+                if image:
+                    looked.append(ev)
+                else:
+                    in_scope.add(hit["chunkId"])
                 candidate["searched"].append(ev.id)
+
+        def search(candidate: dict, query: str) -> list[dict]:
+            """The project's pieces for this search, all but the problem's own: a piece only DISCOVERY read
+            may hold the answer (S-512's lintel schedule, navy-tower)."""
+            own = {evidence[e].chunk_id for e in candidate["evidenceIds"] + candidate["searched"] if e in evidence}
+            return resolving_search(project_id, query, own, left_to=left_to_disciplines(candidate))
+
+        disciplines = readable_disciplines(project_id)
+        for candidate in candidates:
+            if candidate["disposition"] != "needs_evidence" or searches >= MAX_RESOLVING_SEARCHES:
+                continue
+            if left_to_missing_discipline(candidate, evidence, disciplines):
+                continue  # set aside below: no search finds a drawing nobody uploaded
+            searches += 1
+            hits = search(candidate, candidate["searchFor"])
+            search_log.append({"query": f"{candidate['checkId']}: {candidate['searchFor']}", "found": len(hits), "stage": "verification"})
+            gather(candidate, hits)
             if not hits:
                 candidate["why"] = f"{candidate['why']} The project was searched for \"{candidate['searchFor']}\" and nothing was found.".strip()
         _checkpoint(run_id, "verification", 70, run)
@@ -5518,6 +6066,20 @@ def _finish(p, discover) -> dict:
                 set_aside(candidate, f"About {topic.lower()}, which this project holds out of its scope (Settings, Project scope).",
                           "out of scope")
                 diagnostics.event("rejected_before_verification", candidate=candidate, reason=topic, rule="out_of_scope_topic")
+                continue
+            absent_set = left_to_missing_discipline(candidate, evidence, disciplines)
+            if absent_set:
+                reason = (f"The drawings leave this to the {absent_set} drawings, and this project has none to read. "
+                          "Upload or process them first: the answer may be there.")
+                set_aside(candidate, reason, "drawings not uploaded")
+                unsettled.append({"checkId": candidate["checkId"], "field": f"{absent_set} drawings",
+                                  "reason": f"{candidate['element'] or 'a value'} is left to them and none can be read"})
+                note = (f"Drawings to add: {candidate['element'] or 'a value'} is left to the {absent_set} drawings, "
+                        "and this project has none to read.")
+                if note not in notes:
+                    notes.append(note)
+                diagnostics.event("rejected_before_verification", candidate=candidate, reason=reason,
+                                  rule="left_to_missing_discipline")
                 continue
             answered = answered_by_column_schedule(candidate, schedule_sheets)
             if answered:
@@ -5641,6 +6203,12 @@ def _finish(p, discover) -> dict:
                                           rule="two details a plan cuts at one place show one element")
                         accept(moved, kept_decision)
                         continue
+                    if called_elsewhere(decision, candidate, uncalled):
+                        notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
+                        diagnostics.event("rejection_overruled", candidate=candidate, first=decision,
+                                          rule="a callout on another sheet does not say which detail applies here")
+                        accept(candidate, kept_for_callout(candidate, decision))
+                        continue
                     if len(recheck) < MAX_ELSEWHERE_CHECKS and contested(decision, shown, candidate, sheet_of):
                         recheck.append((candidate, decision))
                         diagnostics.event("rejection_contested", candidate=candidate, decision=decision,
@@ -5660,6 +6228,9 @@ def _finish(p, discover) -> dict:
                     notes.append(f"Kept {label} low: the drawings assign it to another party, so the question is "
                                  "its size and place, not who provides it.")
                     decision = kept_for_coordination(candidate, decision)
+                elif absent_on_picture_sheets(candidate, decision, evidence, drawn_sheets) and _callout_claim(candidate):
+                    notes.append(f"Kept {label} low: its sheets were read from pictures, so a callout may have been missed.")
+                    decision = applies_where(candidate, decision)
                 elif absent_on_picture_sheets(candidate, decision, evidence, drawn_sheets):
                     if not _ASKS_PLACE.search(f"{candidate.get('issue') or ''} {decision.get('subject') or ''}"):
                         set_aside(candidate, "It says a symbol is not shown on sheets read from pictures, where a "
@@ -5684,26 +6255,21 @@ def _finish(p, discover) -> dict:
                     named = named_sheets(f"{first['reason']} {first['lookFor']}", sheets)[:MAX_NAMED_SHEETS]
                     if named:
                         hits = [h for s in named for h in sheet_chunks(project_id, s, in_scope)]
-                        query = f"sheet {', '.join(named)}"
+                        query = f"sheet {', '.join(named)}" + (f"; {first['lookFor']}" if first["lookFor"] else "")
                         # Evidence from those sheets the review already holds.
                         candidate["searched"] += [
                             ev.id for ev in evidence.values()
                             if ev.sheet_number in named and ev.id not in candidate["evidenceIds"] + candidate["searched"]
                         ]
+                        # The sheet named is often the problem's own; what to look for is what settles it.
+                        if first["lookFor"]:
+                            got = {h["chunkId"] for h in hits}
+                            hits += [h for h in search(candidate, first["lookFor"]) if h["chunkId"] not in got]
                     else:
                         query = first["lookFor"] or first["reason"]
-                        hits = resolving_search(project_id, query, in_scope)
+                        hits = search(candidate, query)
                     search_log.append({"query": f"{candidate['checkId']} recheck: {query}", "found": len(hits), "stage": "verification"})
-                    for hit in hits:
-                        ev = Evidence(
-                            id=f"ev{next_id}", kind="text", document_id=hit["documentId"], page_number=hit["pageNumber"],
-                            combined_page_number=hit["combinedPageNumber"], sheet_number=hit["sheetNumber"], side=None,
-                            bbox=hit["bbox"], chunk_id=hit["chunkId"], text=hit["text"] or "",
-                        )
-                        next_id += 1
-                        evidence[ev.id] = ev
-                        in_scope.add(hit["chunkId"])
-                        candidate["searched"].append(ev.id)
+                    gather(candidate, hits)
                 again = [c for c, _ in recheck]
                 cited2 = with_page_aids(sorted({e for c in again for e in c["evidenceIds"] + c["searched"]}, key=lambda e: int(e[2:])), evidence)
                 problems2 = json.dumps(
@@ -5725,6 +6291,11 @@ def _finish(p, discover) -> dict:
                         # Kept only because the system pushed back on the first
                         # rejection: never more than medium.
                         accept(candidate, dict(decision, confidence="low" if decision["confidence"] == "low" else "medium"))
+                    elif called_elsewhere(decision, candidate, uncalled):
+                        notes.append(f"Kept {label} low: a callout on another sheet does not say which detail applies here.")
+                        diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
+                                          rule="a callout on another sheet does not say which detail applies here")
+                        accept(candidate, kept_for_callout(candidate, decision))
                     elif decision is not None and place_unanswered(decision, candidate):
                         notes.append(f"Kept {label} low: verification answered something other than where it is.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
@@ -5738,7 +6309,10 @@ def _finish(p, discover) -> dict:
                         notes.append(f"Kept {label}: verification said another drawing gives it, and could not show where.")
                         diagnostics.event("rejection_overruled", candidate=candidate, first=first, second=decision,
                                           rule="a value said to be on another drawing must be shown")
-                        accept(candidate, overruled(candidate, decision or first))
+                        accept(candidate, (kept_for_callout if _callout_claim(candidate) else overruled)(candidate, decision or first))
+        if looked:
+            _store_images(project_id, run_id, looked)
+            notes.append(f"Looked closer at {len(looked)} sheet(s) the search found: {', '.join(ev.where for ev in looked)}.")
         notes.append(f"Verification kept {len(kept)} of {len(candidates)} proposed issue(s).")
         if rejected:
             notes.append("Rejected: " + "; ".join(rejected[:10]) + ("…" if len(rejected) > 10 else ""))
@@ -5860,8 +6434,8 @@ def _finish(p, discover) -> dict:
     # is clean either — "no issue" would be a claim about dimensions nobody
     # looked for.
     unsettled += uncovered_occurrences(measured, covered)
-    if unsettled:
-        notes.append(f"C03: {len(unsettled)} column occurrence(s) need a person to confirm their location (see the C03 gaps).")
+    if columns := sum(g["checkId"] == "C03" and "location" in g["field"] for g in unsettled):
+        notes.append(f"C03: {columns} column occurrence(s) need a person to confirm their location (see the C03 gaps).")
     results = check_results(
         list(CHECKS) + list(library), asked, run.get("checkPlan") or {}, observations, gaps + unsettled, not_applicable, found_by_check,
         omitted=bool(unread), stopped=stopped, known=known,

@@ -432,7 +432,7 @@ class _ProcessEngine:
             if self._conn.poll(seconds):
                 return self._conn.recv()
         except (EOFError, OSError):
-            pass
+            self._proc.join(5)  # its pipe closes a moment before the process has ended
         code = self._proc.exitcode
         self.close()
         if code is None:

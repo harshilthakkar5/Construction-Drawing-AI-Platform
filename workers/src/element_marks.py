@@ -155,10 +155,11 @@ def _near(points, cell: float):
 
 
 def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect]],
-                  words: list[Rect]) -> tuple[list[Unmarked], list[str]]:
+                  words: list[Rect], texts: list[str] = ()) -> tuple[list[Unmarked], list[str]]:
     """(unmarked elements, notes) for one sheet. Pure: `marks` are (text, box)
     of every mark-shaped word, `strokes` (style, box) of every drawn path no
-    larger than SYMBOL_MAX_PT, `words` the box of every word on the sheet."""
+    larger than SYMBOL_MAX_PT, `words` the box of every word on the sheet and
+    `texts` what each says."""
     by_family: dict[str, list[tuple[str, Rect]]] = defaultdict(list)
     for text, box in marks:
         fam = family(text)
@@ -170,6 +171,9 @@ def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect
         if len(members) < MIN_MARKS:
             continue
         centres = [centre(b) for _, b in members]
+        # "B6C1" where the sheet marks B6: a mark with a suffix labels its element too.
+        longer = re.compile("(?:" + "|".join(sorted({re.escape(t) for t, _ in members})) + r")[A-Z]\d{1,2}")
+        extended = [box for text, box in zip(texts, words) if longer.fullmatch(text)]
         near_mark = _near(centres, NEAR_PT)
         beside: Counter = Counter()
         total: Counter = Counter()
@@ -183,7 +187,7 @@ def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect
         if outlines:
             style = max(outlines, key=lambda s: (beside[s] / total[s], beside[s]))
             got, more = _unmarked_of_style(fam, members, centres, symbols([box for s, box in strokes if s == style]),
-                                           words, MIN_SYMBOL_STROKES)
+                                           words, MIN_SYMBOL_STROKES, extended)
             notes += more
         # A FILLED symbol (a grey column box) is one to three paths, never the strokes an
         # outline is learned from, so a filled style is learned on its own: 9361 S2000-1
@@ -192,13 +196,13 @@ def find_unmarked(marks: list[tuple[str, Rect]], strokes: list[tuple[tuple, Rect
         if fills and not got:
             fill = max(fills, key=lambda s: (beside[s] / total[s], beside[s]))
             got, more = _unmarked_of_style(fam, members, centres, symbols([box for s, box in strokes if s == fill]),
-                                           words, 1, nearest_only=True)
+                                           words, 1, extended, nearest_only=True)
             notes += more
         found += got
     return found, notes
 
 
-def _unmarked_of_style(fam, members, centres, syms, words, min_strokes,
+def _unmarked_of_style(fam, members, centres, syms, words, min_strokes, extended=(),
                        nearest_only: bool = False) -> tuple[list[Unmarked], list[str]]:
     """find_unmarked for one family and one learned symbol style. Pure. `nearest_only`: a mark
     labels only the symbol nearest it (filled columns sit closer together than a mark's reach)."""
@@ -235,11 +239,14 @@ def _unmarked_of_style(fam, members, centres, syms, words, min_strokes,
     # Twice the usual distance: an element is often drawn as two pieces
     # (a pier's circle split by its column) and only one is nearest.
     reach = min(2 * NEAR_PT, 2 * dists[int(0.9 * (len(dists) - 1))])
-    has_mark = _near(centres, reach)
+    has_mark = _near(centres + [centre(b) for b in extended], reach)
     word_centres = _near([centre(w) for w in words], SYMBOL_MAX_PT)
     alike = [s for s in syms if in_range(s, span)]
     if nearest_only:
         labelled = {o[0] for o in owned}
+        for box in extended:
+            mx, my = centre(box)
+            labelled.add(min(syms, key=lambda s: math.hypot(centre(s[0])[0] - mx, centre(s[0])[1] - my)))
         # A box against a labelled one is a piece of that element, not another element.
         bare = [s for s in alike if s not in labelled
                 and not any(_gap(s[0], o[0]) <= span[3] for o in labelled)]
@@ -279,7 +286,7 @@ def unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
     """`_unmarked_on_page`, reused for a page a review already read (page_memo)."""
     import page_memo
 
-    return page_memo.memo("unmarked_on_page@2", page, lambda: _unmarked_on_page(page))
+    return page_memo.memo("unmarked_on_page@3", page, lambda: _unmarked_on_page(page))
 
 
 def _unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
@@ -302,7 +309,7 @@ def _unmarked_on_page(page) -> tuple[list[Unmarked], list[str]]:
             style = (tuple(round(c, 2) for c in (d.get("color") or ())), round(d.get("width") or 0, 2),
                      str(d.get("dashes")))
         strokes.append((style, tuple(r)))
-    return find_unmarked(marks, strokes, [tuple(w[:4]) for w in words])
+    return find_unmarked(marks, strokes, [tuple(w[:4]) for w in words], [w[4] for w in words])
 
 
 # --- The scan ---------------------------------------------------------------------
@@ -354,6 +361,7 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
     from rfi_checks import MAX_EVIDENCE, Finding, fingerprint, page_label
 
     wanted = candidate_page_ids(pages, chunks)
+    sheets = {p.sheet_number for p in pages}
     out, notes = [], []
     opened = 0
     for row in pages:
@@ -368,7 +376,10 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
         notes += [f"Unmarked elements on {label}: {n}" for n in more]
         by_family: dict[str, list[Unmarked]] = defaultdict(list)
         for u in found:
-            by_family[u.family].append(u)
+            # "S800" under a detail number in a section symbol is a sheet, not a type mark
+            # (Madison 9086 S100, S101: two section symbols read as unmarked elements).
+            if not set(u.examples) <= sheets:
+                by_family[u.family].append(u)
         for fam, items in by_family.items():
             # One issue per sheet and family: piles left unmarked along one
             # wall are one RFI, as the team wrote Leland RFI 003.

@@ -283,7 +283,9 @@ def _claude_off(model: str) -> dict:
     found = re.match(r"^claude-sonnet-(\d+)(?:-(\d{1,2}))?(?!\d)", model or "")
     if found:
         major, minor = int(found.group(1)), int(found.group(2) or 0)
-        if major > 5 or (major == 5 and minor >= 5):
+        if (major, minor) >= (5, 6):  # cannot be turned off; both other shapes are a 400
+            return {"type": "adaptive"}
+        if (major, minor) == (5, 5):
             return {"type": "between_tools"}
     return {"type": "disabled"}
 
@@ -321,7 +323,10 @@ def _claude_stage_thinking(model: str, setting: str) -> tuple[dict, dict | None,
     thinking on would truncate the very reply it was meant to improve.
     """
     if setting == "off":
-        return _claude_off(model), None, 0
+        off = _claude_off(model)
+        if off["type"] == "adaptive":  # still thinks: as little as it can, with room for it
+            return off, {"effort": "low"}, _CLAUDE_EFFORT_HEADROOM["low"]
+        return off, None, 0
     budget = thinking_budget(setting)
     if budget is not None:
         if _claude_takes_effort(model):

@@ -38,3 +38,9 @@ def test_one_way_pointers_or_no_shared_value_are_not_a_loop():
     assert run(("S200", "HOSE REEL SUPPORT, SEE ARCH FOR LOCATION"), ("A400", "EQUIPMENT SUPPORT FRAME; SEE STRUCTURAL")) == []
     # A pointer to the sheet's own discipline is not one drawing deferring to another.
     assert run(("S200", "SEE STRUCTURAL FOR LEDGE ELEVATIONS"), ("A400", ARCH)) == []
+
+
+def test_a_new_thought_after_a_dash_is_not_the_value_asked_for():
+    # 7952 A-403: the slab slopes per structure; keeping its elevation is the note's own instruction.
+    arch = "SLAB SLOPE, SEE STRUCTURAL FOR SLAB - KEEP CONSISTENT ELEVATION"
+    assert run(("S200", "SEE ARCH FOR SLAB ELEVATIONS"), ("A400", arch)) == []

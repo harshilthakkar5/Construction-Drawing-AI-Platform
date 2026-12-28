@@ -17,6 +17,7 @@ import {
   titleMentions,
   titleReferences,
   pointedSheets,
+  detailCallers,
   pointerWords,
   disciplineNotUploaded,
   rankCorrespondence,
@@ -495,6 +496,18 @@ describe("estimateReview", () => {
     expect(est.imageParts).toBe(visual.reduce((n, p) => n + 1 + p.crops.length, 0) + pairs);
   });
 
+  it("gives a Gemini thinking LEVEL its uncapped headroom on the high end", () => {
+    // Gemini 4 Neon at medium wrote ~41k output tokens on a review priced for ~11k.
+    const scope = rankScope(input());
+    const out = (row: { outputTokens: number }) => row.outputTokens;
+    const claude = estimateReview(scope, settings({ thinkingEffort: "medium" }), out);
+    const level = estimateReview(scope, settings({ provider: "gemini", model: "models/gemini-4-neon", thinkingEffort: "medium" }), out);
+    const budget = estimateReview(scope, settings({ provider: "gemini", model: "gemini-2.5-pro", thinkingEffort: "medium" }), out);
+    expect(level.costHighUsd! - claude.costHighUsd!).toBe((16384 - 4096) * claude.modelCalls);
+    expect(budget.costHighUsd).toBe(claude.costHighUsd);
+    expect(level.costLowUsd).toBe(claude.costLowUsd);
+  });
+
   it("prices batch mode at half, and says it is slower", () => {
     const cost = (row: { inputTokens: number; outputTokens: number }) => row.inputTokens / 1e6 + row.outputTokens / 1e5;
     const direct = estimateReview(rankScope(input()), settings(), cost);
@@ -784,6 +797,30 @@ describe("pointedSheets", () => {
   });
 });
 
+describe("detailCallers", () => {
+  // Navy tower: A-541's landing detail is called out only on A-403; A-424 is picked and calls out A-543.
+  const a541 = { pageId: "p541", sheet: "A-541", text: "1 1/2\"\nA4\nMETAL PAN STAIR LANDING ANCHOR AT WALL\nC1\nDOOR HEAD - ELEVATOR\nB2\nTYPICAL PAN STAIR NOSING" };
+  const a424 = { pageId: "p424", sheet: "A-424", text: "STAIR SECTION\nB3\nA-543" };
+  const a403 = { pageId: "p403", sheet: "A-403", text: "14 EQ RISERS\n8' - 0\"\nA4\nSim\nA-541" };
+  const a401 = { pageId: "p401", sheet: "A-401", text: "C1\nA-541\nB2\nA-541" };
+  const element = "Concrete-filled metal pan stairs";
+  const picked = new Set(["p541", "p424"]);
+
+  it("adds the sheet that calls out a picked sheet's detail of the element", () => {
+    expect(detailCallers([a541, a424, a403, a401], picked, element)).toEqual([{ pageId: "p403", from: "A-541", details: ["A4/A-541"] }]);
+  });
+
+  it("adds nothing when a picked sheet calls it out, or the callout is to another sheet or detail", () => {
+    expect(detailCallers([a541, { ...a424, text: "A4\nA-541" }, a403], picked, element)).toEqual([]);
+    expect(detailCallers([a541, a424, { ...a403, text: "A4\nA-541.1 A4 / A-5410 A14 A-541" }, a401], picked, element)).toEqual([]);
+    expect(detailCallers([a541, a424, a403], picked, null)).toEqual([]);
+  });
+
+  it("stops at two sheets, the ones calling out most first", () => {
+    const more = ["a", "b", "c"].map((id) => ({ pageId: id, sheet: id, text: "A4 / A-541" }));
+    expect(detailCallers([a541, ...more], picked, element).map((c) => c.pageId)).toEqual(["a", "b"]);
+  });
+});
 
 describe("a named RFI read together", () => {
   const cost = (row: { inputTokens: number; outputTokens: number }) => row.inputTokens / 1e6 + row.outputTokens / 1e5;

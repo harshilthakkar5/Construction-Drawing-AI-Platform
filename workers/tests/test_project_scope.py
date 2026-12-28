@@ -18,6 +18,12 @@ def test_a_problem_about_rebar_is_out_of_scope_and_one_that_only_mentions_it_is_
     assert about("Reinforced concrete wall", "Wall thickness is not given.") is None
     assert about("Retaining wall T.O.C.", "T.O.C. is SEE PLAN and the plan gives none. Dowels per schedule.") is None
     assert about("Column C-30", "Column C-30 is not located to the grid.") is None
+    # A mark with no row is about the mark, whatever the schedule is called (navy tower S-110, wall W3);
+    # the bars in that schedule are still rebar.
+    assert about("CMU wall mark W3", "Walls are tagged W3, but the Masonry Wall Reinforcing Schedule on that sheet "
+                                     "shows rows for W1 and W2 only.") is None
+    assert about("CMU wall W1", "The Masonry Wall Reinforcing Schedule gives W1 #5 at 24\" and the section #5 at 32\".") == "Rebar detailing"
+    assert about("Beam B7", "The beam reinforcing schedule has no row for the stirrups of B7.") == "Rebar detailing"
     # Nothing held out of scope: nothing is.
     assert rfi_review.out_of_scope_topic({"element": "Beam B1", "issue": "No bottom bars."}, []) is None
 
@@ -99,6 +105,21 @@ def test_a_symbol_absence_on_picture_read_sheets_becomes_the_grid_question():
     kept = placement_only(candidate, decision)
     assert kept["question"].startswith("Wall footing steps are not dimensioned from the grid lines.")
     assert "elevation" not in kept["question"] and kept["confidence"] == "low"
+
+
+def test_a_detail_nothing_points_to_is_asked_where_it_applies_not_for_grid_dimensions():
+    """9502 bidder Q13, the 25 Dec paid run: C600 and C301 are read from pictures."""
+    box = {"element": '6" box curb detail', "location": "C600", "why": "", "evidenceIds": ["ev1", "ev2"],
+           "issue": 'C600 has a "6" BOX CURB" detail. No box curb callout is seen on the C301 site plan.'}
+    asked = {"decision": "keep", "subject": 'Where does the 6" box curb detail on C600 apply?', "confidence": "medium", "why": "",
+             "question": 'C600 includes a "6" BOX CURB" detail. Where does the 6" box curb detail apply?'}
+    evidence = {"ev1": _ev("C600"), "ev2": _ev("C301")}
+    assert rfi_review.absent_on_picture_sheets(box, asked, evidence, {"C600", "C301"}) and rfi_review._callout_claim(box)
+    kept = rfi_review.applies_where(box, asked)
+    assert (kept["question"], kept["confidence"]) == (asked["question"], "low") and "missed" in kept["why"]
+    # A question that itself claims the callout is absent is reworded: the picture may hide one.
+    claims = dict(asked, question="No box curb callout is shown on C301. Is it used?")
+    assert rfi_review.applies_where(box, claims)["question"] == 'Where does the 6" box curb detail on C600 apply, or is it not used?'
 
 
 def test_a_value_claim_is_not_a_symbol_absence():

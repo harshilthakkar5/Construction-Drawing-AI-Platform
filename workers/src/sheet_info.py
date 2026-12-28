@@ -134,7 +134,8 @@ def index_entries(text: str) -> list[dict]:
         # A title has words; a run of sheet numbers or a bare date is not one.
         if not re.search(r"[A-Za-z]{3,}", rest) or _BARE_SHEET.fullmatch(rest.upper()) or len(rest) > 120:
             continue
-        if m.group(1) in seen:
+        # "S101" over "SIM" is a sample callout in a symbols legend beside the index (9740 S001).
+        if rest.upper().rstrip(".") in ("SIM", "TYP", "UNO", "NTS") or m.group(1) in seen:
             continue
         seen.add(m.group(1))
         out.append({"sheet": m.group(1), "title": rest})

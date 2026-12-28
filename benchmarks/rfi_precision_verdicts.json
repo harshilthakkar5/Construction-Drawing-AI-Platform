@@ -106,7 +106,7 @@
   {
    "set": "9358",
    "check": "open_item_note",
-   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT\u2026\"",
+   "subject": "Open item on FS7: \"AND MATERIAL DESIGN TO BE DETERMINED BY PROJECT CONSTRUCT…\"",
    "verdict": "real-other-trade",
    "why": "civil: left to project engineer"
   },
@@ -428,7 +428,7 @@
   {
    "set": "8027",
    "check": "open_item_note",
-   "subject": "Open item on E300: \"FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHI\u2026\"",
+   "subject": "Open item on E300: \"FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHI…\"",
    "verdict": "false",
    "why": "fixture colour to be confirmed"
   },
@@ -599,6 +599,1322 @@
    "subject": "Element with no type mark on S2000-1 at grid line H",
    "verdict": "real",
    "why": "bidder Q 02.31: unmarked column on grid H, S2000-1 updated to call out 9/S4010-1"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S410 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number: details say PER 15/S410, 2/S410, 13/S410 in a set numbered S4000-1; no S410 in the set or its index (a paid Gemini review raised it too)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S411 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number, same as S410: AS SHOWN IN 1/S411, PER 2/S411"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet A021 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "SEE SHEET A021 for Type-A unit notes; no A021 or A0021 in the set or its index: judged a typo for the A0020-1 accessibility sheet (dismissed as wrong item)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S400 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "old sheet number: REFER TO TYPICAL DETAILS ON S400 AND S401 FOR TYPICAL EMBEDS NOT SCHEDULED; neither is in the set or its index (S4000-1 is a different sheet)"
+  },
+  {
+   "set": "9361-garage",
+   "check": "dangling_reference",
+   "subject": "Sheet S401 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "same embed note as S400: REFER TO TYPICAL DETAILS ON S400 AND S401; neither is in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-14-Q04",
+   "subject": "7th Floor Grids 3-4, E-G: Depressed Slab vs. Pool Opening Conflict",
+   "verdict": "real",
+   "why": "A1007-1 called the recess a POOL OPENING while S1007-1 draws a slab depressed to T/ SLAB = 163'-0\"; Addendum 2 renamed it FUTURE PHASE 2 POOL (a depression). The pool slab thickness is still missing: 8/S4010-1 says CONCRETE POOL SLAB, REFER TO PLAN and the plan labels none inside the recess, in the bid set or the addendum"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-14-Q04",
+   "subject": "Electrical Vault Roof Slab Thickness, Elevation, and Curb Width Missing",
+   "verdict": "false",
+   "why": "S1001-B prints the vault roof slab as 12\" concrete, T/ SLAB = 97'-11\"; at most the curb wall width is missing"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid 8 offset to east perimeter slab edge on P2 (A1012-A, A1012-B)",
+   "verdict": "real",
+   "why": "A1012-A and A1012-B print no distance from grid 8 to the east edge; A1011-B and A1013-B to A1016-B do (11'-6\")"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid A offset to north perimeter slab edge on P2 (A1012-A)",
+   "verdict": "false",
+   "why": "the north edge is one straight line from grid 1 to 4, dimensioned 11 1/4\" from grid A just past grid 4; at 7-8 it is located from grid B (9'-2 1/4\")"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q01",
+   "subject": "Missing Grid 8 offset to east perimeter slab edge on P6 (A1016-B)",
+   "verdict": "false",
+   "why": "A1016-B dimensions 11'-6\" from grid 8 to the east edge, just below row I"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-08-09-Q03",
+   "subject": "S3002-1 Details 6 & 7: Missing slab edge, T/ SLAB, and T/ LEDGE values",
+   "verdict": "false",
+   "why": "the plans give them: S1000-A/B tag T/W and T/L (T/L= 97'-4\"), the framing general notes list T/SLAB per level, and the slab edge plans locate edges"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Missing Detail 15/S410 for Elevator Divider Beam Embed",
+   "verdict": "real",
+   "why": "same old sheet number as the S410 code finding: no S410 in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Embed Plate EP9-1 Missing Anchor Length Placeholder",
+   "verdict": "real",
+   "why": "the S4001-1 embed schedule prints EP9-1 as (4) #5 A706 HOOKED BAR x XX\", a placeholder never filled"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q01",
+   "subject": "Embed Schedule Note 3 References Missing Sheets S400 and S401",
+   "verdict": "real",
+   "why": "same as the S400/S401 code findings: neither sheet is in the set or its index"
+  },
+  {
+   "set": "9361-garage",
+   "check": "CE-12-02-Q04",
+   "subject": "Missing bearing elevations for Detail 6/S4030-1 and Lintel L1",
+   "verdict": "false",
+   "why": "a structural lintel schedule deferring opening locations and heights to the architect is normal practice, and beam bearing follows the framing plans; nothing shows those sheets lack them"
+  },
+  {
+   "set": "9502",
+   "check": "open_item_note",
+   "subject": "Open item on S800: \"1. MAXIMUM OF X'-XX\" OC.\"",
+   "verdict": "real",
+   "why": "CMU control joint spacing on S800 left as X'-XX\", never filled in"
+  },
+  {
+   "set": "9502",
+   "check": "open_item_note",
+   "subject": "Open item on S800: \"2. MAXIMUM OF X'-XX\" FROM WALL\"",
+   "verdict": "real",
+   "why": "distance of the control joint from wall intersections left as X'-XX\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S2010-1: \"#5 DOWELS AT xx\" o/c BENT OUT OF\"",
+   "verdict": "real",
+   "why": "dowel spacing at the wall block-out left as xx\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S4001-1: \"BAR x XX\"\"",
+   "verdict": "real",
+   "why": "EP9-1 anchor bar length left as XX\" in the embed schedule"
+  },
+  {
+   "set": "9361-garage",
+   "check": "slab_opening_conflict",
+   "subject": "Slab opening near grid 3/I not on the structural plan",
+   "verdict": "real",
+   "why": "A1012-B..A1016-B dimension the shaft beside stair 05 (3'-4 1/2\" x 1'-10 1/8\" OPNG); S1002-B..S1006-B draw a solid PT slab there and S4001-1 says to notify the EOR of openings not shown"
+  },
+  {
+   "set": "9361-garage",
+   "check": "slab_opening_conflict",
+   "subject": "Slab opening near grid 7/D sized differently by architect and structure",
+   "verdict": "real",
+   "why": "A1013-A..A1016-A dimension the upper of two openings 3'-5 1/2\", set off the wall; S1003-A..S1006-A draw it 4'-0\", up to the wall"
+  },
+  {
+   "set": "9782-parks",
+   "check": "wall_layout_conflict",
+   "subject": "Wall near grid 8/E on S100 not on the architectural plan",
+   "verdict": "real",
+   "why": "S100 (and S200) draw a CMU wall with a 6'-1\" opening across LOCKERS 103; A101 draws one open room there. Bidder Q51; the architectural layout governs"
+  },
+  {
+   "set": "9502",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 2/S800: 8\" in the section, about 12\" on S200",
+   "verdict": "real",
+   "why": "2/S800 dimensions the stoop wall 8\"; both stoops S200 cuts it through are drawn 12\" thick at 1/8\" = 1'-0\". Bidder Q32; answer: 8\""
+  },
+  {
+   "set": "9502",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 4/S802: 2'-0\" in the section, about 20\" on S200",
+   "verdict": "real",
+   "why": "4/S802 dimensions the gym foundation wall 2'-0\"; S200 draws it 20\" at all four cuts and prints 1'-8\" on those walls"
+  },
+  {
+   "set": "8027",
+   "check": "footing_without_piles",
+   "subject": "No piles shown at the 10/A column footing on S002",
+   "verdict": "real",
+   "why": "S002 prints 30/15/10 KIPS at 10/A and draws no pile in its widened footing; the other loaded footings have them. Bidder Q6, addendum 2"
+  },
+  {
+   "set": "9782-parks",
+   "check": "footing_removal_narrow",
+   "subject": "Slab removal on AD101 narrower than the new footings on S100",
+   "verdict": "real",
+   "why": "AD101 hatches 2'-8\" strips on the centre lines of three 4'-0\" (W4.0) wall footings on S100. Bidder Q50, addendum 2"
+  },
+  {
+   "set": "9782-ops",
+   "check": "schedule_blank_cell",
+   "subject": "LL4 on S002: LIVE LOAD and SNOW LOAD left blank",
+   "verdict": "real",
+   "why": "PRECAST LOAD SCHEDULE: every other row prints the load or a dash for none; LL4 prints neither"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Concrete steps on page 7 have no detail in the set",
+   "verdict": "real",
+   "why": "AS1.2 stair section C: CAST IN PLACE CONCRETE STEPS - SEE CIVIL; no civil or structural sheet draws or names them"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Stair risers on A3.5 do not add up to the height given",
+   "verdict": "real",
+   "why": "Stair C: section 4 puts the landing at 9'-7\", section 3 at 9'-4\", both 16 risers at 7\""
+  },
+  {
+   "set": "9361-garage",
+   "check": "schedule_not_used",
+   "subject": "Thickened Slab Schedule on S3003-1 lists TS20, but no drawing calls it out",
+   "verdict": "real",
+   "why": "TS20 is printed on S3003-1 only; 6/S3003-1 says REFER TO PLAN, and S1000-A draws the elevator lobby CMU walls with no footing or thickening mark"
+  },
+  {
+   "set": "9361-garage",
+   "check": "missing_detail",
+   "subject": "\"THICKENED STAIR FOOTING\" points to 5/S3002-1, which is BASEMENT WALL SECTION",
+   "verdict": "real",
+   "why": "Keynote 4 on S1000-1, S1000-A and S1000-B; the stair footing is 5/S3003-1 STEEL STAIR FOOTING / FOUNDATION"
+  },
+  {
+   "set": "9361-garage",
+   "check": "missing_detail",
+   "subject": "\"TRANSFER COLUMN/WALL\" points to 5/S2000-1, which is BARRIER CABLE AT SPEED RAMP",
+   "verdict": "real",
+   "why": "Column schedule remark E on S2000-1; the transfer columns and wall are details 1 to 4 of S2001-1"
+  },
+  {
+   "set": "9502",
+   "check": "missing_detail",
+   "subject": "\"TRUSS BLOCKING BEYOND\" points to 4/S802, which is EXTERIOR GYM WALL SECTION",
+   "verdict": "real-other-trade",
+   "why": "6/S802: the blocking is 7/S802 TYP TRUSS BLOCKING; light gauge trusses, not concrete"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S1.1B, S0.01 and S1.1A: \"…SEE x/Sxxx FOR JOINT INFORMATION. ALL\"",
+   "verdict": "real",
+   "why": "slab joint note 4 on all three sheets points to x/Sxxx; S8.00 has two joint details, neither named"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S0.02: \"…SEE __/S___ FOR ADDITIONAL INFORMATION. PROVIDE (1) #5 VE\"",
+   "verdict": "real",
+   "why": "masonry lintel schedule note 1 points to an unfilled detail"
+  },
+  {
+   "set": "9358",
+   "check": "open_item_note",
+   "subject": "Open item on S8.10: \"1/2\"x7 1/2\"x1'-0\" CAP PLATE. SEE ______\"",
+   "verdict": "real",
+   "why": "cap plate note ends in a blank reference"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on S2010-1: \"OVERTURNING STEEL QUANTITY PER NOTES. REFER TO x/Sxxx.\"",
+   "verdict": "real",
+   "why": "shear wall footing dowels: note 1 points to an unfilled detail"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on L1.1: \"6\" CONCRETE, SEE X/CXXX\"",
+   "verdict": "real-other-trade",
+   "why": "landscape plan points to a civil detail never filled in"
+  },
+  {
+   "set": "9361-garage",
+   "check": "topping_conflict",
+   "subject": "Concrete topping 4\" on A0000-1; structural gives 3 1/2\" and 8\"",
+   "verdict": "real",
+   "why": "assemblies B1010-01/-02 dimension the topping 4 in. and refer to structural; the framing plans call it 3 1/2 in."
+  },
+  {
+   "set": "9782-ops",
+   "check": "topping_conflict",
+   "subject": "Gypsum topping on A308; structural calls for a concrete topping",
+   "verdict": "real",
+   "why": "A308 notes 3 in. gypcrete topping, see structural; S002 schedules a 3 in. bonded concrete topping on the same plank"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"JBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"TBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "open_item_note",
+   "subject": "Open item on S-002: \"TOF XX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"JBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"TBE XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-pier",
+   "check": "open_item_note",
+   "subject": "Open item on page 19: \"TOF XX'-XX\"\"",
+   "verdict": "false",
+   "why": "sample symbol in the PLAN LEGEND, not a blank value"
+  },
+  {
+   "set": "navy-tower",
+   "check": "unscheduled_mark",
+   "subject": "L5 has no entry in the louver schedule",
+   "verdict": "false",
+   "why": "A-612's own louver schedule lists L5; the set has one louver schedule per building"
+  },
+  {
+   "set": "navy-pier",
+   "check": "unscheduled_mark",
+   "subject": "D5 has no entry in the door schedule",
+   "verdict": "false",
+   "why": "a wind zone on the AS003 wind diagram, not a door"
+  },
+  {
+   "set": "9782-parks",
+   "check": "dangling_reference",
+   "subject": "Sheet AI601 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "A601 says SEE INTERIOR FINISH SCHEDULE ON AI601; the set's index lists AI101 and AI501 only"
+  },
+  {
+   "set": "9358",
+   "check": "stair_gap",
+   "subject": "Concrete steps on AS1.2 have no detail in the set",
+   "verdict": "real",
+   "why": "same finding as 'on page 7', now that AS sheet numbers are read"
+  },
+  {
+   "set": "navy-tower",
+   "check": "unscheduled_mark",
+   "subject": "W3 has no entry in the masonry wall schedule",
+   "verdict": "real",
+   "why": "S-110 tags W3 seven times; its own schedule lists W1 and W2 only"
+  },
+  {
+   "set": "navy-tower",
+   "check": "footing_top_at_slab",
+   "subject": "Top of footing 100' - 0\" on S-120 is as high as the slab",
+   "verdict": "real",
+   "why": "bidder Q23: S-120 to be revised to 97'-2\""
+  },
+  {
+   "set": "9502",
+   "check": "existing_wall_new_footing",
+   "subject": "Wall labeled existing with new footing mark W24 on S200",
+   "verdict": "real",
+   "why": "EXISTING points at the wall that carries W24 of the new footing schedule (bidder Q33)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "trench_drain_missing",
+   "subject": "Trench drains TD-1 on plumbing plans only",
+   "verdict": "real",
+   "why": "nine garage runs on P101B1/B2, only a slope line on S101B/A101B (bidder Add. 5 Q11)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "floor_finish_conflict",
+   "subject": "Concrete floor finish differs between AI101 and AI601",
+   "verdict": "real",
+   "why": "rooms 153 and 159 at the door symbols (bidder Add. 2 Q21-22)"
+  },
+  {
+   "set": "9782-ops",
+   "check": "tag_value_conflict",
+   "subject": "EWC-1 flow differs between drawings",
+   "verdict": "false",
+   "why": "the GPM is another pipe's text near the tag on a riser diagram; nothing prints a flow at EWC-1"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Which curb details apply to the 18\" standard and mountable curb and gutter on C301?",
+   "verdict": "real",
+   "why": "C301 names three curb types; C601 titles one 18\" reject mountable detail and city types D/E/G/H/X, none of which C301 names"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Limits and transition lengths for curb types and flush/thickened edge sidewalk on C301",
+   "verdict": "unclear",
+   "why": "C301 draws the limits to scale; no transition length is printed, which may be left to the standard details"
+  },
+  {
+   "set": "9358",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the equipment pads (P501, M301, AS1.1, AS1.2)",
+   "verdict": "real",
+   "why": "P501 and M301 send the pad details to the architect, AS1.1 back to MEP and civil, A1.1 to the trades; no sheet prints a thickness"
+  },
+  {
+   "set": "9358",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the generator pad (E002)",
+   "verdict": "real",
+   "why": "E002 note E25 gives only the top, 6\" above grade; C 300 and C 500 only mark the generator's place"
+  },
+  {
+   "set": "8027",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the equipment pads (M000, M351, P000, P300)",
+   "verdict": "real",
+   "why": "M000 and P000 note 16 give the 6\" past the equipment and no thickness; no S, A or C sheet names a pad"
+  },
+  {
+   "set": "9782-parks",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the bollards (A101)",
+   "verdict": "real",
+   "why": "Keynotes 2 and 3 place 4\" and 8\" bollards at the doors; no A or S sheet of the Parks set shows a footing (the Ops set has one at 19/S501)"
+  },
+  {
+   "set": "9502",
+   "check": "datum_conflict",
+   "subject": "Project elevation tied to the site two ways: 100.00' = 862.00' on A100, 0.00' = 862.00' on P201",
+   "verdict": "real",
+   "why": "P201's own drain, 97.61' = 859.61', only works from 100.00'; its floor is printed 0.00'"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Which details apply to 18\" mountable, standard and reject curb and gutter on C301?",
+   "verdict": "real",
+   "why": "C301 names three 18\" curbs with no detail; C601 titles one \"18\" REJECT MOUNTABLE\" and city types D and G at 18\", none named standard, reject or mountable alone"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-U-07",
+   "subject": "Where does the 6\" box curb detail on C600 apply?",
+   "verdict": "real",
+   "why": "C600 draws the detail, C301 calls out no box curb; bidder Add. 3 Q13, answered: left over from a previous design, removed"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Stair handrail pipe size conflicts on A-541 (1 1/4\" vs. 1 1/2\")",
+   "verdict": "real-other-trade",
+   "why": "A2/A-541 says 1 1/4\" standard weight pipe and cuts C4, which says 1 1/2\" O.D.; a metals question"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-02",
+   "subject": "Plan location of stair flights at STAIR 100 and STAIR 115 not dimensioned",
+   "verdict": "false",
+   "why": "A-403 has enlarged plans of both stairs with the flight dimensioned from the walls (4'-7\", 11'-11\", 4'-0\"); the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "FL02",
+   "subject": "Top of slab elevations for floor deck F1 on S-132, S-133 and S-134",
+   "verdict": "false",
+   "why": "the plan notes of S-132, S-133 and S-134 and S-231 give top of steel for every level, and F1 is 6\" thick (271'-0\" + 6\" = A-544's 271'-6\")"
+  },
+  {
+   "set": "9502",
+   "check": "CE-10-02-Q01",
+   "subject": "Curb return radii not given on C301",
+   "verdict": "real",
+   "why": "no radius on C301 or C300 at the two curb returns of the accessible row; the 9.0' islands are round-ended, so only their radius can be worked out"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-08",
+   "subject": "Locations and elevations of stair landing embed plates, detail A4/A-541",
+   "verdict": "false",
+   "why": "section A4/A-403 calls out A4/A-541 where the mid landing meets the CMU wall, 8'-0\" above the 100'-0\" floor, and A-403's stair plans locate the landing; the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-07-11-Q03",
+   "subject": "Typical bond beam levels",
+   "verdict": "false",
+   "why": "S-512's bond beam notes 3-5 place them by rule (top of grade beams, below joist bearing, parapets, 4'-0\" max between); a level is not located from the grids"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Stair riser counts on A1/A-424 conflict with 7\" typical riser on A-541",
+   "verdict": "real-other-trade",
+   "why": "A1/A-424 prints 2 EQ. R = 1'-9\" and 3 EQ. R = 2'-4\" where it draws 3 and 4 risers of 7\"; a steel stair question"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-Q01",
+   "subject": "Scope of concrete fill at metal pan stair treads and landings (A-541)",
+   "verdict": "false",
+   "why": "asks which trade does the work, a contract matter; A-541 itself prints the fill, 2\" min at treads and 3\" at landings"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size and location of R10 framed floor opening near 7/G on S-113",
+   "verdict": "false",
+   "why": "note R10 sends size and location to the mechanical drawings, which are in the bid set but were not uploaded"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Location of 3'-0\" x 3'-0\" roof access hatch opening not dimensioned",
+   "verdict": "false",
+   "why": "A-102 draws the hatch in the corner of UPS 154, its centre line 1'-6\" off one wall and its side against the other"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Fire-rated hatch floor opening size not given (S-132 key note F2)",
+   "verdict": "false",
+   "why": "A-123's floor 11 plan dimensions the 2 HR rated access hatch 5'-1\" x 3'-9\" and locates it; the review never read A-123"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-08",
+   "subject": "Locations and elevations of stair landing wall embed plates (A4/A-541)",
+   "verdict": "false",
+   "why": "same as the other embed plate finding: A4/A-403 shows the wall and the landing height; the review never read A-403"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-U-03",
+   "subject": "Concrete fill thickness at galvanized steel stair pans on A-543",
+   "verdict": "unclear",
+   "why": "A-543 and A-544 print no fill thickness for the tower stair, and A-541's 2\" is the operations building's; the metal stairs specification (05 51 00) may give it and is not in the set"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-09-02-Q02",
+   "subject": "Concrete pan fill thickness at ATCT galvanized steel stairs",
+   "verdict": "real",
+   "why": "bidder question 25: A-424 calls out no A-541 stair detail and the A-543/A-544 details print no fill; the answer was to use the A-541 details"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size and location of R10 framed floor opening on S-113",
+   "verdict": "false",
+   "why": "note R10 sends size and location to the mechanical drawings, which are in the bid set but were not uploaded"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Opening size for N6 pre-fabricated floor hatch on S-110",
+   "verdict": "false",
+   "why": "A-102 note PN26 calls it a 3'-0\" x 3'-0\" floor access hatch to the base node vault, and A-545 and S-311 draw it 3'-0\"; the review never read them"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Fire-rated floor hatch opening size for S-132 key note F2",
+   "verdict": "false",
+   "why": "A-123's floor 11 plan dimensions the 2 HR rated access hatch 5'-1\" x 3'-9\" and locates it; the review never read A-123"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Location of 3'-0\" x 3'-0\" roof access hatch is not dimensioned",
+   "verdict": "false",
+   "why": "A-102 draws the hatch in the corner of UPS 154, its centre line 1'-6\" off one wall and its side against the other"
+  },
+  {
+   "set": "navy-tower",
+   "check": "CE-07-05-U-07",
+   "subject": "Lintel size not given at window head, detail A4/A-546",
+   "verdict": "false",
+   "why": "S-512's C3, masonry veneer loose lintel at opening details, gives the angle and bent plate sizes and 8\" bearing for every veneer opening, and its bond beam lintel schedule the CMU"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size and location of framed floor opening R10 near grid 7/G (S-113)",
+   "verdict": "false",
+   "why": "note R10 sends size and location to the mechanical drawings, which are in the bid set but were not uploaded"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size and location of pre-fabricated floor hatch at note N6 on S-110",
+   "verdict": "false",
+   "why": "A-102 note PN26 calls it a 3'-0\" x 3'-0\" floor access hatch to the base node vault, and A-545 and S-311 draw it 3'-0\"; the review never read them"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Roof access hatch on A-546 has no locating dimensions",
+   "verdict": "false",
+   "why": "A-102 draws the hatch in the corner of UPS 154, its centre line 1'-6\" off one wall and its side against the other"
+  },
+  {
+   "set": "navy-tower",
+   "check": "O01",
+   "subject": "Size of prefabricated floor hatch opening at S-110 key note N6",
+   "verdict": "false",
+   "why": "A-102 note PN26 calls it a 3'-0\" x 3'-0\" floor access hatch to the base node vault, and A-545 and S-311 draw it 3'-0\"; the review never read them"
+  },
+  {
+   "set": "9361-garage",
+   "check": "roof_plan_missing",
+   "subject": "No roof plan for the roof deck RD-1 (elevator roof) on S1007-1",
+   "verdict": "real",
+   "why": "bidder question 01.08; the architectural roof plan was added by addendum"
+  },
+  {
+   "set": "9361-garage",
+   "check": "section_extent_unclear",
+   "subject": "Extent of sections 5/S3002-1 and 4/S3002-1 along one wall on S1000-B is not shown",
+   "verdict": "real",
+   "why": "bidder question 02.30; the answer added extent arrows"
+  },
+  {
+   "set": "navy-tower",
+   "check": "parapet_not_structural",
+   "subject": "CMU parapets on A-522 are not on the structural drawings",
+   "verdict": "real",
+   "why": "bidder questions 30 and 31; the answer is metal framing, with A-522 and A-106 to be revised"
+  },
+  {
+   "set": "navy-tower",
+   "check": "opening_wider_than_lintels",
+   "subject": "Brick support over glazed openings wider than the lintel schedule (CW1, CW6, CW2, CW7)",
+   "verdict": "real",
+   "why": "bidder question 53; the answer adds lintels by amendment"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-010 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-151A-F note 7 sends the roof loading plan and special joist loads to it; no index entry"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-521 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "4, 5 and 6/S-521 (bond beam, jamb reinforcing); Addendum 3 corrects S-131A keynote 3.302 to S-531"
+  },
+  {
+   "set": "8981",
+   "check": "dangling_reference",
+   "subject": "Sheet S-543 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-001 names 11 and 21/S-543"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on A-501: \"ANCHOR PLATE, SEE DETAIL X/SXXXX\"",
+   "verdict": "real",
+   "why": "placeholder X/SXXXX, still there after Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on S-151A: \"UNDER ROOF TOP UNIT. LOAD FROM ROOF TOP UNIT = ?,???LBS.\"",
+   "verdict": "real",
+   "why": "keynote 3.504 load ?,???LBS; the engineer filled the loads in by Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "open_item_note",
+   "subject": "Open item on S-151F, S-151C and S-151D: \"(???LBS)\"",
+   "verdict": "real",
+   "why": "exhaust fan and hood loads ???LBS; filled in by Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "schedule_missing",
+   "subject": "No column schedule in the set, but S-541 refers to one",
+   "verdict": "real",
+   "why": "S-541 base plates, stiffeners and rods; no column schedule even after Addendum 3"
+  },
+  {
+   "set": "8981",
+   "check": "schedule_missing",
+   "subject": "No footing schedule in the set, but S-501 refers to one",
+   "verdict": "real",
+   "why": "the strip footing schedule was added to S-101A by Addendum 2"
+  },
+  {
+   "set": "9610",
+   "check": "dangling_reference",
+   "subject": "Sheet A113 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A111 sends the ceiling finishes to it; not in the set or its index"
+  },
+  {
+   "set": "9610",
+   "check": "dangling_reference",
+   "subject": "Sheet A226 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "23/A226 for the bench support; not in the set or its index"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on AI410 and AI411: \"WALL PROTECTION GRAPHICS: INCLUDE CLEAR WALL PROTECTION W…\"",
+   "verdict": "real-other-trade",
+   "why": "interiors graphics"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E010: \"TO FUTURE ARTWORK DISPLAY. FINAL LOCATION TO BE DETERMINED\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"LOCATION TBD\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"QTY & LOCATION OF SHADES TBD BY ARCHITECT AND/OR SHADE DE…\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E503: \"WITH ACCESSORY TBD\"",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E601: \"TBD\" in LIGHT FIXTURE SCHEDULE ABBREVIATIONS",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E601: \"TBD\" in SITE POLE - TYPE III (2 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E602: \"TBD\" in AIR HANDLING UNIT - CIRCUIT 2 - LIGHTING (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9610",
+   "check": "open_item_note",
+   "subject": "Open item on E602: \"TBD\" in LOCATION (11 entries)",
+   "verdict": "real-other-trade",
+   "why": "electrical"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet S302 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "DS531 details 5/S302 and 7/S302; the engineer re-pointed them to DS511 by Addendum 3"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet S512 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "DS512 says SEE DETAIL 2/S512; no such sheet, DS512 meant"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet L201 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "landscape; not in the set or its index"
+  },
+  {
+   "set": "9289",
+   "check": "dangling_reference",
+   "subject": "Sheet L202 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "landscape; not in the set or its index"
+  },
+  {
+   "set": "9289",
+   "check": "open_item_note",
+   "subject": "Open item on S101: \"FOOTING SCHEDULE: <varies>\"",
+   "verdict": "real",
+   "why": "a footing schedule row with no mark, size or reinforcing; replaced by RF-1 in Addendum 3"
+  },
+  {
+   "set": "9289",
+   "check": "open_item_note",
+   "subject": "Open item on S101: \"TSE = <varies>\"",
+   "verdict": "real",
+   "why": "02 S101 gives no top elevation for the tank's base slab label"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A100 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A551 STEEL FRAMING - SEE A100; the set has A110"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A110N referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A553 sends the canopy's embed connection to it three times; the set has A110 only"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet A411 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A201 sends the pavilion elevations to it; they are on A404"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet M103N referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "mechanical; the set has M303N"
+  },
+  {
+   "set": "8595",
+   "check": "dangling_reference",
+   "subject": "Sheet M103S referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "mechanical; the set has M303S"
+  },
+  {
+   "set": "8595",
+   "check": "element_value_conflict",
+   "subject": "Housekeeping pads thickness: 4\" on P501, 6\" on S101S",
+   "verdict": "unclear",
+   "why": "P501's pad is under water heater WH-1, S101S's is another pad at G-H/7-8"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on G006: \"To Be Determined\" in Will a post occupancy evaluation be conducted?",
+   "verdict": "false",
+   "why": "the architect's sustainability form, nothing to build"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on P001: \"INFORMATION IS TO BE DETERMINED.\"",
+   "verdict": "real-other-trade",
+   "why": "kitchen gas load"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL002: \"SURFACE MOUNTED CUSTOM TBD LED FLEX LIGHTING SYSTEM AT EX…\"",
+   "verdict": "real-other-trade",
+   "why": "lighting"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL003: \"TBD\" in CRESTRON OR (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "lighting controls"
+  },
+  {
+   "set": "8595",
+   "check": "open_item_note",
+   "subject": "Open item on EL003: \"TBD\" in Control Type: Programmable Breakers with Astronomical Time-C (6 entries)",
+   "verdict": "real-other-trade",
+   "why": "lighting controls"
+  },
+  {
+   "set": "8595",
+   "check": "tag_missing_length",
+   "subject": "S4 with no length on E111S",
+   "verdict": "real-other-trade",
+   "why": "light fixture under the stair"
+  },
+  {
+   "set": "8595",
+   "check": "tag_missing_length",
+   "subject": "S4 with no length on E112S",
+   "verdict": "real-other-trade",
+   "why": "light fixtures"
+  },
+  {
+   "set": "8595",
+   "check": "wall_top_missing",
+   "subject": "Top of wall elevations missing for site walls on L200",
+   "verdict": "real",
+   "why": "bidder question; Addendum 4 added Top of Wall Elevations to all remaining seatwalls"
+  },
+  {
+   "set": "9086",
+   "check": "dangling_reference",
+   "subject": "Sheet S401 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S801 sends the thickened slab at the helical piles to 4/S401; the index and the set have no S401"
+  },
+  {
+   "set": "9086",
+   "check": "missing_detail",
+   "subject": "Detail 12/P300 referenced but not on P300",
+   "verdict": "real-other-trade",
+   "why": "P202 AIR COMPRESSOR SYSTEM SEE DETAIL 12/P300; P300 titles 1 to 11"
+  },
+  {
+   "set": "9086",
+   "check": "open_item_note",
+   "subject": "Open item on S100 and S101: \"…SEE x/Sxxx FOR JOINT INFORMATION. ALL JOINTS SHALL BE EPO\"",
+   "verdict": "real",
+   "why": "the control joint detail was never filled in on either foundation plan"
+  },
+  {
+   "set": "9086",
+   "check": "element_value_conflict",
+   "subject": "Retaining walls material: CONCRETE on A101, MODULAR on C500",
+   "verdict": "real",
+   "why": "bidder question 14, Addendum 2: the walls are block"
+  },
+  {
+   "set": "9086",
+   "check": "tag_value_conflict",
+   "subject": "FD-1 flow differs between drawings",
+   "verdict": "false",
+   "why": "SET @ 0.5 GPM is the balancing valve beside the floor drain's tag"
+  },
+  {
+   "set": "9086",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the light pole bases (Q601)",
+   "verdict": "false",
+   "why": "a cable is run TO an existing light pole"
+  },
+  {
+   "set": "9086",
+   "check": "unmarked_element",
+   "subject": "2 elements with no type mark on S100",
+   "verdict": "false",
+   "why": "learned from the sheet numbers in section symbols"
+  },
+  {
+   "set": "9086",
+   "check": "unmarked_element",
+   "subject": "Element with no type mark on S101",
+   "verdict": "false",
+   "why": "learned from the sheet numbers in section symbols"
+  },
+  {
+   "set": "9086",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 13-11 differs between A101 and S101",
+   "verdict": "real",
+   "why": "S101 prints 58'-8\" from 13 to 11.5 and draws it; A101 (and A111 against S102) draws 59'-0\", so line 13, which carries the new HSS10 columns and F1 footings, sits 4\" apart on the two sets"
+  },
+  {
+   "set": "7662",
+   "check": "dangling_reference",
+   "subject": "Sheet L-1.1 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "the landlord's site plan sends the planters to a landscape sheet the set does not hold"
+  },
+  {
+   "set": "7662",
+   "check": "dangling_reference",
+   "subject": "Sheet M452 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "refrigerant sensor details; the mechanical sheets run M000 to M600 with no M452"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on C-1.1: \"CSM LOT # TBD\"",
+   "verdict": "unclear",
+   "why": "a survey map's lot number, still to be recorded; nothing to build is left open"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on T602: \"TBD\" in VIDEO CONFERENCING CODEC WITH LAN CONNECTION AND MINIMUM ONE (2 entries)",
+   "verdict": "real-other-trade",
+   "why": "the projector screen's maker and model; Addendum 2 revised this schedule"
+  },
+  {
+   "set": "7662",
+   "check": "level_elevation_conflict",
+   "subject": "Level 1 elevation: 3' - 6 11/16\" on A320, 12' - 0\" on A310",
+   "verdict": "false",
+   "why": "the export prints a level's height above its name, so the line below was a ceiling height or a dimension"
+  },
+  {
+   "set": "7662",
+   "check": "level_elevation_conflict",
+   "subject": "Level 2 elevation: 16' - 0\" on A300, 14' - 8 1/4\" on A310",
+   "verdict": "false",
+   "why": "the export prints a level's height above its name, so the line below was a ceiling height or a dimension"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on A101.1: \"FINAL LOCATION TO BE DETERMINED\"",
+   "verdict": "false",
+   "why": "floor boxes, settled with the owner through the shop drawings; the note carries on on the next line"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on A151: \"TO BE DETERMINED BY\"",
+   "verdict": "false",
+   "why": "pendant height, set by the architect in the field"
+  },
+  {
+   "set": "7662",
+   "check": "open_item_note",
+   "subject": "Open item on M600: \"TBD\" in LINEAR DIFFUSER SCHEDULE (5 entries)",
+   "verdict": "false",
+   "why": "TBD is the Titus diffuser's model, beside its return, the TBR"
+  },
+  {
+   "set": "7952",
+   "check": "missing_detail",
+   "subject": "Detail 10/S-204.0 referenced but not on S-204.0",
+   "verdict": "real",
+   "why": "S-101.0 cuts 10/S-204.0 at the area well; the sheet titles details 1 to 9"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet AS-005 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A-201 to A-205 send the site signage locations to it; not in the set or its index"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet S-002 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-551's embed plate is designed for \"SHEAR LOADS INDICATED ON S-002\"; there is no S-002"
+  },
+  {
+   "set": "7528",
+   "check": "dangling_reference",
+   "subject": "Sheet E-138 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "E-702 sends the roof's solar module layout to it"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1096O is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1096R is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1132D is in the schedule on A-601 but not tagged on any plan",
+   "verdict": "real",
+   "why": "a fabricated wire mesh gate 26 to 30 ft wide, on no plan"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1100A is in the schedule on T-602 but not tagged on any plan",
+   "verdict": "real-other-trade",
+   "why": "a card reader scheduled at a door neither A-601 nor any plan has"
+  },
+  {
+   "set": "7528",
+   "check": "door_not_on_plan",
+   "subject": "Door 1122A is in the schedule on T-602 but not tagged on any plan",
+   "verdict": "real-other-trade",
+   "why": "a card reader scheduled at a door neither A-601 nor any plan has"
+  },
+  {
+   "set": "7528",
+   "check": "grid_mismatch",
+   "subject": "Grid lettered lines named differently in the architectural and other drawings",
+   "verdict": "real-other-trade",
+   "why": "the equipment plans name lines A1 to E1 AA to EE"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 4-6 differs between A-104 and Q-101A",
+   "verdict": "real-other-trade",
+   "why": "the equipment plan draws an older grid"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing D-F, F-G differs between A-104 and Q-101A",
+   "verdict": "real-other-trade",
+   "why": "the equipment plan draws line F 6\" off"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on A-700: \"TBD\"",
+   "verdict": "real-other-trade",
+   "why": "marker board size and roller shade finish"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on A-700: \"TBD\" in LIGHT REFLECTIVE SHAKE ON CONCRETE HARDENER (2 entries)",
+   "verdict": "unclear",
+   "why": "the hardener's and sealer's manufacturer; the row also says SEE SPEC"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on P-932 and P-131A: \"(???sfu's)\"",
+   "verdict": "real-other-trade",
+   "why": "fixture units never filled in"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on S-601: \"1. SEE DETAIL __________\"",
+   "verdict": "real",
+   "why": "concrete pier schedule remark 1"
+  },
+  {
+   "set": "7528",
+   "check": "open_item_note",
+   "subject": "Open item on S-601: \"4. SEE DETAIL ??/S-501 FOR TYPICAL PIER CONSTRUCTION.\"",
+   "verdict": "real",
+   "why": "concrete pier schedule, remark 4"
+  },
+  {
+   "set": "7528",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the thickened slab (A-521)",
+   "verdict": "real",
+   "why": "the stair stands on a thickened slab, SEE STRUCTURAL; no structural sheet names one"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 3-4 differs between A-104 and QS-101A",
+   "verdict": "real-other-trade",
+   "why": "the same older grid on the consultant's other equipment plans (lines 4 and F)"
+  },
+  {
+   "set": "7528",
+   "check": "grid_spacing",
+   "subject": "Grid spacing C-F, F-G differs between A-104 and QG-101A",
+   "verdict": "real-other-trade",
+   "why": "the same older grid on the consultant's other equipment plans (lines 4 and F)"
+  },
+  {
+   "set": "7528",
+   "check": "design_delegated_drawn",
+   "subject": "Design left to the contractor but drawn: concrete fire test pit structure (AS-003)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q38: the note was removed"
+  },
+  {
+   "set": "7528",
+   "check": "pit_base_missing",
+   "subject": "Nothing shown under the slab of the fire test pit (AS-003)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q34: 6\" base course added"
+  },
+  {
+   "set": "7528",
+   "check": "expansion_joint_no_floor",
+   "subject": "Expansion joint at grid 17 not shown in the floor (A-551)",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q44: the location was added to the structural drawings"
+  },
+  {
+   "set": "7528",
+   "check": "empty_tag",
+   "subject": "Empty wall tag on A-104 near 1003 and 1007",
+   "verdict": "real",
+   "why": "bidder question, Add. 3 Q8"
+  },
+  {
+   "set": "9740",
+   "check": "dangling_reference",
+   "subject": "Notes refer to sheets by numbers the set does not use (A5, DA4, DS1, DS2, DS3, GS1, P5, S1, S2, S3, S5)",
+   "verdict": "real",
+   "why": "S101, S102, S103, S502, A501 and others point to DS1, S3, DA4 ...; the set is S101 to S503 and A101 to A601"
+  },
+  {
+   "set": "9740",
+   "check": "element_value_conflict",
+   "subject": "Exposed block walls finish: GLAZED on S503, BURNISHED on A601",
+   "verdict": "real",
+   "why": "S102 note 11 \"all CMU surfaces exposed to view are glazed face\", A101 note 2 \"shall be burnished faced units\""
+  },
+  {
+   "set": "9740",
+   "check": "open_item_note",
+   "subject": "Open item on S502: \"JOINT EACH SIDE - SEE DETAIL #/DS#\"",
+   "verdict": "real",
+   "why": "the reference was never filled in"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE505B referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE411 sends the stair guardrail to details A5 and A6 on it; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE509B referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE553 \"SEE SHEET AE509B\"; the set has AE509"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE509C referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE601 \"DETAIL E2 / AE509C\"; the set has AE509"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE512C referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE738 \"SEE D4 / AE512C\"; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE630 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "17/AE630 on AE321 and 5/AE630 on AE705, never issued; an amendment removed both (bidder RFI 8417922)"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE633A referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE571 detail 5 cuts 21/AE633A; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE709D referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE601 fixture and access panel bracing per D5 on it; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet G100 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "the roof deck fireproofing note cites its code analysis; the set starts at GI"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "missing_detail",
+   "subject": "Detail 22/AE712 referenced but not on AE712",
+   "verdict": "real",
+   "why": "AE702 door schedule; AE712 titles 9, 10, 11, 15, 21"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "missing_detail",
+   "subject": "Detail 66B/SJ411 referenced but not on SJ411",
+   "verdict": "false",
+   "why": "reads 6B on the sheet: the file holds a second \"6\" on top of the first"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "open_item_note",
+   "subject": "Open item on SJ401: \"XX\" THICK CONCRETE WALL\"",
+   "verdict": "real",
+   "why": "the wall thickness on elevation 1/SJ401 was never filled in"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "tag_missing_length",
+   "subject": "PC1, PC2 tagged with a dash where the others print a length",
+   "verdict": "real",
+   "why": "76 pile cap tags print a pile length, three print a dash"
   }
  ]
 }

@@ -97,6 +97,25 @@ def test_a_grid_lined_pair_with_one_longer_bay_becomes_one_medium_finding_on_bot
     assert notes
 
 
+def test_two_pairs_of_the_same_disciplines_with_one_distance_dispute_are_one_finding():
+    """9086: grid 13-11 is 84'-0" on A101 and A111, 83'-8" on S101 and S102."""
+    y = {"1": 100.0, "2": 300.0, "3": 500.0}
+    wrong = dict(A, D=658.0, E=838.0)
+
+    def pair(n, arch, struct, b_x):
+        out = fp.Pair("same_level", _facts(f"p{n}", arch, "architectural", A, y),
+                      _facts(f"p{n + 1}", struct, "structural", b_x, y), "Level 2")
+        out.transform = fp.Transform(1.0, 0.0, 0.0)
+        return out
+
+    pages = {f"p{i}": _page(f"p{i}", s) for i, s in enumerate(("A101", "S101", "A111", "S102"), 1)}
+    [finding], _ = gc.grid_spacing_findings([pair(1, "A101", "S101", wrong), pair(3, "A111", "S102", wrong)], pages, None)
+    assert finding.question.endswith("A111 and S102 differ the same way.")
+    assert {e["sheetNumber"] for e in finding.evidence} == {"A101", "S101", "A111", "S102"}
+    other = dict(A, D=664.0, E=844.0)  # another distance is another question
+    assert len(gc.grid_spacing_findings([pair(1, "A101", "S101", wrong), pair(3, "A111", "S102", other)], pages, None)[0]) == 2
+
+
 def test_a_pair_lined_up_by_walls_or_printing_two_scales_is_not_measured():
     pair = fp.Pair("same_level", _facts("p1", "A1.01", "architectural", A, {"1": 1.0, "2": 2.0}),
                    _facts("p2", "E1.01", "electrical", A, {"1": 1.0, "2": 2.0}), "Level 2")

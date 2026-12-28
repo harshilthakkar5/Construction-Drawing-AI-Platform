@@ -68,3 +68,10 @@ def test_a_quoted_schedule_title_after_see_is_a_pointer():
     chunks = [Chunk("c0", A610.id, SCHEDULE, None), Chunk("c1", A101.id, PLAN + "\n1187-01", None),
               Chunk("c2", a102.id, 'SEE "DOOR SCHEDULE - PHASE 1" ON A6000\nKEYNOTES\n1187-01 BENCH\n1187-02 BOLLARD', None)]
     assert [f.facts["door"] for f in doors_not_on_plans([*PAGES, a102], chunks)[0]] == ["105D-4"]
+
+
+def test_a_door_tagged_on_a_sheet_of_no_known_kind_is_not_raised():
+    """Madison 8595 A404 ANCILLARY BUILDING mixes elevations with the enlarged plan that tags the door."""
+    a404 = Page("p4", "d1", 4, 4, "A404", sheet_kind="other")
+    chunks = [Chunk("a", "p3", SCHEDULE, None), Chunk("b", "p1", PLAN, None), Chunk("c", "p4", "105D-4", None)]
+    assert doors_not_on_plans(list(PAGES) + [a404], chunks)[0] == []

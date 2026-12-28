@@ -126,7 +126,7 @@ export function LibraryPicker({
   if (library.error) return <Notice tone="error">{(library.error as Error).message}</Notice>;
   const nextElement = element ? elements[elements.indexOf(element) + 1] : undefined;
   const { chosen, checkIds } = choiceSummary(element, value);
-  const codeChecks = [...new Set(chosen.flatMap((q) => q.codeChecks))].map((t) => (RFI_CHECK_LABELS as Record<string, string>)[t] ?? t);
+  const codeChecks = [...new Set([...(element?.codeChecks ?? []), ...chosen.flatMap((q) => q.codeChecks)])].map((t) => (RFI_CHECK_LABELS as Record<string, string>)[t] ?? t);
 
   return (
     <div className="flex flex-col gap-4">

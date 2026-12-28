@@ -34,7 +34,7 @@ from rfi_checks import (  # noqa: E402
 SHARED = Path(__file__).resolve().parents[2] / "packages/shared/src/index.ts"
 
 
-def page(pid, sheet, n=None, *, doc="doc-1", region=None):
+def page(pid, sheet, n=None, *, doc="doc-1", region=None, discipline=None):
     n = n if n is not None else int(re.sub(r"\D", "", pid) or 1)
     return Page(
         id=pid,
@@ -43,6 +43,7 @@ def page(pid, sheet, n=None, *, doc="doc-1", region=None):
         combined_page_number=n,
         sheet_number=sheet,
         region_text=region,
+        discipline=discipline,
     )
 
 
@@ -545,6 +546,12 @@ def test_a_schedule_title_names_its_mark_family(title, family, names):
         ("ELEVATION TO BE DETERMINED", "high"),
         ("FINISH TBC", "medium"),
         ("ANCHOR EMBED ???", "medium"),
+        ('(4) #5 A706 HOOKED BAR x XX"', "medium"),
+        ('MAXIMUM OF X\'-XX" OC', "medium"),
+        ("SEE x/Sxxx FOR JOINT INFORMATION", "medium"),
+        ("SEE __/S___ FOR ADDITIONAL INFORMATION", "medium"),
+        ("REFER TO DETAIL 5/S-XXX", "medium"),
+        ("CAP PLATE. SEE ______", "medium"),
     ],
 )
 def test_open_item_markers(text, confidence):
@@ -566,10 +573,37 @@ def test_overlapping_patterns_report_once_at_the_stronger_confidence(monkeypatch
 @pytest.mark.parametrize(
     "text",
     ["STBD SIDE", "TBDX", "WHAT? YES", "VIFTER", "VERIFY IN FIELD", "DIM V.I.F.",
-     "TRAFFIC BEARING (T.B.C.O.)"],  # C-301: a cover rating, not "to be confirmed"
+     "TRAFFIC BEARING (T.B.C.O.)",
+     "FLOOR ELEVATION X'-X\"", "XXX'-X\" FLOOR ELEVATION SYMBOL", "3XX\" BOX",
+     "DETAIL REFERENCE X/SXXX", "REFER TO X/S3000-1 FOR DOWELS", "SEE 5/S800", "PER X/Y RATIO"],  # C-301: a cover rating, not "to be confirmed"
 )
 def test_look_alikes_are_not_open_items(text):
     assert open_items(text) == []
+
+
+def test_a_detail_reference_left_as_number_signs_is_open():
+    assert len(open_items("JOINT EACH SIDE - SEE DETAIL #/DS#")) == 1
+
+
+OLD_NOTES = (
+    "FOOTINGS - SEE H/DS1, J/DS1\nSEE LINTEL SCHEDULE ON SHEET S3.\nREINFORCEMENT PER DETAIL D/DS3 AT CORNERS\n"
+    "SEE SHEET S-102 FOR SLABS"
+)
+
+
+def test_notes_naming_an_earlier_sheet_numbering_are_one_finding():
+    """Madison 9740: S101 .. S503 send the reader to DS1, DS3, S1, S3 ..."""
+    found = rfi_checks.dangling_references(SET, [chunk("c1", "p1", OLD_NOTES)])[0]
+    assert [f.facts["missingSheet"] for f in found] == ["DS1, DS3, S3"]
+    assert found[0].confidence == "high" and found[0].evidence
+
+
+@pytest.mark.parametrize("text", [
+    "SEE H/DS1\nSEE SHEET S3",  # two can be a series name or another project's sheet
+    "COLUMN C3 AT 5/C3, PIER P4, FOOTING F9",  # marks: no pointer word
+])
+def test_a_few_short_numbers_are_not_an_earlier_numbering(text):
+    assert rfi_checks.old_numbering(SET, [chunk("c1", "p1", text)]) == []
 
 
 def test_the_same_note_on_many_sheets_is_one_open_item():
@@ -579,6 +613,16 @@ def test_the_same_note_on_many_sheets_is_one_open_item():
     assert len(findings) == 1
     assert len(findings[0].evidence) == rfi_checks.MAX_EVIDENCE
     assert findings[0].facts["note"] == "TOP OF PILE ELEV TBD"
+
+
+def test_an_unfilled_reference_asks_for_the_reference():
+    # 9358 S1.1A's slab joint note, and 9361 L1.1's bare "SEE X/CXXX" under what it is about.
+    pages = [page("p1", "S1.1A"), page("p2", "L1.1")]
+    note = "ASPECT RATIO LESS THAN 1.5 AND ACUTE ANGLES LESS THAN 45 DEGREES AVOIDED. SEE x/Sxxx FOR JOINT INFORMATION."
+    found, _ = open_item_notes(pages, [chunk("c1", "p1", note), chunk("c2", "p2", '6" CONCRETE,\nSEE X/CXXX')])
+    assert [f.subject for f in found] == [
+        'Open item on L1.1: "6" CONCRETE, SEE X/CXXX"', 'Open item on S1.1A: "…SEE x/Sxxx FOR JOINT INFORMATION."']
+    assert all(f.question.endswith("Please give the reference, or provide the detail.") for f in found)
 
 
 @pytest.mark.parametrize(
@@ -591,6 +635,9 @@ def test_the_same_note_on_many_sheets_is_one_open_item():
         # Victaulic E0.1: the owner's selection, against a priced allowance.
         "DECORATIVE WALL SCONCE AT FRONT ENTRANCE TO BE DETERMINED BY OWNER",
         "TBD (to be determined) Provide a $2,500.00 allowance for light fixture cost",
+        # Madison 7662 A151, A101.1: the note carries on under the marker.
+        "FINAL HEIGHT \nTO BE DETERMINED BY \nARCHITECT IN THE FIELD",
+        "FINAL LOCATION TO BE DETERMINED \nWITH ARCHITECT/OWNER THROUGH \nSHOW DRAWING PROCESS",
     ],
 )
 def test_an_open_item_handed_to_another_party_is_not_an_rfi(text):
@@ -600,6 +647,13 @@ def test_an_open_item_handed_to_another_party_is_not_an_rfi(text):
     findings, notes = open_item_notes([page("p1", "S-101")], [chunk("c1", "p1", text)])
     assert findings == []
     assert any("not a question for the designer" in n for n in notes)
+
+
+def test_titus_tbd_is_a_diffuser_model_and_a_note_left_to_the_architect_stays_open():
+    found, _ = open_item_notes([page("p1", "M600")], [chunk("c1", "p1", "WHITE\nTITUS\nTBD\nNOTE 1\n| TITUS | TBD |")])
+    assert found == []
+    found, _ = open_item_notes([page("p1", "S-101")], [chunk("c1", "p1", "SLAB EDGE TO BE DETERMINED BY\nARCHITECT")])
+    assert len(found) == 1
 
 
 def test_a_designer_open_item_on_the_next_line_is_still_found():
@@ -659,6 +713,8 @@ def test_run_all_runs_every_check():
     pages.append(dataclasses_replace(page("p11", "P-600"), discipline="plumbing"))
     chunks.append(chunk("sp1", "p9", "24\"x24\"x2'-6\" DEEP SUMP PIT"))
     chunks.append(chunk("sp2", "p11", "PROVIDE WITH 36\" DEEP, 24\" DIAMETER SUMP BASIN"))
+    # A flight of 16 risers at 7", which is 9'-4", dimensioned 9'-7".
+    chunks.append(chunk("st", "p10", "16 RISERS @ 7\" = 9' - 7\""))
     # A 6" slab on grade on an architectural section where structural gives only 4".
     chunks.append(chunk("sg1", "p10", "6\" CONCRETE SLAB ON GRADE"))
     chunks.append(chunk("sg2", "p9", "4\" CONCRETE SLAB ON GRADE"))
@@ -668,6 +724,25 @@ def test_run_all_runs_every_check():
     # The second floor marked at two heights: level_elevation_conflict.
     chunks.append(chunk("lv1", "p9", "SECOND FLOOR\n114'-0\""))
     chunks.append(chunk("lv2", "p11", "SECOND FLOOR\n114'-8\""))
+    # A footing top as high as the slab: footing_top_at_slab.
+    chunks.append(chunk("ft1", "p9", "TOP OF SLAB = 100'-0\"\nTOF 98'-8\"\nTOF 97'-4\"\nTOF 100'-0\""))
+    # Roof deck RD-1 scheduled on one structural sheet, marked on another, in a set with no roof plan.
+    pages.append(dataclasses_replace(page("p12", "S-401"), discipline="structural"))
+    chunks.append(chunk("rd1", "p12", "TYPICAL WALL SECTION SHOWN HERE. " * 20))
+    chunks.append(chunk("rd2", "p12", "METAL DECK SCHEDULE\nRD-1/ELEVATOR ROOF"))
+    chunks.append(chunk("rd3", "p9", "RD-1"))
+    # A concrete bollard no sheet details (both disciplines' sheets read), and the floor tied to 862.00' two ways.
+    filler = "TYPICAL WALL SECTION SHOWN HERE. " * 20
+    chunks.append(chunk("nd1", "p9", filler + "101'-0\" = 862.00'"))
+    chunks.append(chunk("nd2", "p10", filler + "CONCRETE FILLED BOLLARD\n100'-0\" = CIVIL 862.00'"))
+    # A base plate sized by a column schedule, every structural sheet of the index uploaded and none holding one.
+    pages += [page("p13", "S-502"), page("p14", "S-503")]
+    chunks.append(chunk("cs", "p12", "BASE PLATE\n(SEE COLUMN SCHEDULE)"))
+    # A fire test pit the architect draws, delegates and leaves with nothing under it; a wall joint at grid 17.
+    pages.append(dataclasses_replace(page("p15", "A-003"), discipline="architectural"))
+    chunks.append(chunk("pit", "p15", "FIRE TEST PIT\nDESIGN OF CONCRETE FIRE TEST PIT DELEGATED TO CONTRACTOR\n12\" THICK SLAB #6@12\""))
+    chunks.append(chunk("pit2", "p15", filler))
+    chunks.append(chunk("ej", "p10", "WALL EXP. JOINT DETAIL @ GRID 17"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),
@@ -755,6 +830,9 @@ def test_a_fraction_rating_is_compared_by_value():
         "RTU 3 100 MBH",  # no hyphen: not a tag
         "RTU-3.1 100 MBH",  # a sub-tag
         "SEE 1/RTU-3 100 MBH",  # part of a reference
+        "RTU-3 SET @ 100 MBH",  # the setting of the valve beside it
+        '4" G TO RTU-3\n4" G (100 MBH)',  # the load on the pipe beside it (7528's storm pipes, "4\" ST (125GPM)")
+        '4"RTU-3 (100 MBH)',  # a fitting of its pipe size
     ],
 )
 def test_look_alikes_are_not_tag_ratings(text):
@@ -972,6 +1050,8 @@ def test_an_item_settled_by_field_testing_or_a_given_rule_is_not_open():
                          "AT LATER DATE BY FIELD TESTING IF FULL ERRC SYSTEM IS REQUIRED."),
         chunk("b", "p2", "Width to be determined on the basis of protection thickness and column size."),
         chunk("c", "p3", "PILE TIP ELEVATION TO BE DETERMINED."),
+        # VA San Diego SJ531
+        chunk("d", "p1", "OVERSTRENGTH FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%"),
     ]
     found, notes = rfi_checks.open_item_notes(pages, chunks)
     assert [f.evidence[0]["sheetNumber"] for f in found] == ["S-101"]
@@ -1125,6 +1205,12 @@ def test_an_existing_mark_is_not_missing_from_a_schedule_of_new_work():
     # Warner Park: P-8 (E) on four plans, a pump schedule of new pumps.
     pages, chunks = mark_project([("p1", "PC4 (E) AT 7/D", ["PC4"]), ("p2", "PC-4 AT 9/D", ["PC4"])])
     assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "(E) PC4\n(4'-6\"x3'-0\")", ["PC4"])])  # 8595 S101N
+    assert unscheduled_marks(pages, chunks)[0] == []
+    pages, chunks = mark_project([("p1", "(E)\nPC4", ["PC4"])])  # the line above is another symbol's
+    assert len(unscheduled_marks(pages, chunks)[0]) == 1
+    pages, chunks = mark_project([("p1", "P26-48L-G2-PC4-UNV-DD", ["PC4"])])  # a catalogue number's field
+    assert unscheduled_marks(pages, chunks)[0] == []
     pages, chunks = mark_project([("p1", "PC4 EXTENDS TO 7/D", ["PC4"])])
     assert [f.facts["mark"] for f in unscheduled_marks(pages, chunks)[0]] == ["PC4"]
 
@@ -1209,6 +1295,19 @@ def test_a_schedule_called_out_anywhere_in_its_discipline_is_not_raised(callout)
     assert rfi_checks.schedules_never_used(*_bp_project(f"P1 P2 {callout}"))[0] == []
 
 
+def test_a_schedule_alone_on_its_sheet_is_raised_when_its_discipline_calls_out_others():
+    # 9361 S3003-1 lists one thickened slab, TS20, and no plan prints TS20.
+    pages, chunks = _bp_project("P1 P2 P1")
+    from dataclasses import replace
+    pages.append(replace(page("p4", "S3.03"), discipline="structural"))
+    chunks = [c for c in chunks if c.id != "bp"] + [
+        chunk("ts", "p4", "THICKENED SLAB SCHEDULE\nMARK\nSIZE\nTS20\n2'-0\" x 1'-0\"", ["TS20"])]
+    [f] = rfi_checks.schedules_never_used(pages, chunks)[0]
+    assert f.facts["scheduledMarks"] == ["TS20"] and "calls it out, so" in f.question
+    pages[-1] = replace(pages[-1], discipline="civil")  # no civil tag is readable
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
 def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_out():
     # The plans print no pier mark either: their tags may not be text at all.
     assert rfi_checks.schedules_never_used(*_bp_project("FOUNDATION PLAN"))[0] == []
@@ -1216,8 +1315,9 @@ def test_the_absence_is_trusted_only_when_the_sheets_other_schedules_are_called_
 
 def test_a_series_of_sheets_is_not_a_missing_sheet():
     """9361: "REFER TO S0000 SERIES SHEETS FOR GENERAL NOTES" names a run of sheets."""
-    findings, _ = dangling_references(SET, [chunk("c1", "p1", "REFER TO S-501 SERIES SHEETS FOR NOTES"), index()])
-    assert findings == []
+    for said in ("REFER TO S-501 SERIES SHEETS FOR NOTES", "REFER TO S-501 SHEETS FOR SENSOR LOCATIONS"):  # 8595 M200
+        assert dangling_references(SET, [chunk("c1", "p1", said), index()])[0] == []
+    assert dangling_references(SET, [chunk("c1", "p1", "REFER TO SHEET S-501 FOR NOTES"), index()])[0]
 
 
 def test_a_sheet_of_another_numbered_package_is_low():
@@ -1229,6 +1329,25 @@ def test_a_sheet_of_another_numbered_package_is_low():
     same, _ = dangling_references(pages, [chunk("c1", "p2", "REFER TO SHEET A1009-A-1 FOR TYPES"), idx])
     assert [f.confidence for f in other] == ["low"]
     assert [f.confidence for f in same] == ["high"]
+
+
+def test_an_old_sheet_number_is_a_missing_sheet():
+    """9361's details say "PER 15/S410" in a set numbered S4000-1: an old number, not a mark."""
+    sheets = ("S0001", "S0010", "S1000-1", "S1001-1", "S4000-1", "S4001-1")
+    pages = [page(f"p{i}", sh, region=f"SHEET NO. {sh}") for i, sh in enumerate(sheets, 1)]
+    idx = index(sheets=sheets)
+    def found(text):
+        return [(f.facts["missingSheet"], f.confidence) for f in dangling_references(pages, [chunk("c1", "p3", text), idx])[0]]
+    assert found("PROVIDE EMBED PER 15/S410.") == [("S410", "medium")]
+    # "S400" is not hidden by the title block's "S4000-1".
+    assert found("SEE S400 FOR EMBEDS.") == [("S400", "medium")]
+    # A sheet listed after a pointed one is pointed at too.
+    assert found("REFER TO TYPICAL DETAILS ON S400 AND S401 FOR EMBEDS.") == [("S400", "medium"), ("S401", "medium")]
+    # The same sheet written with a zero dropped is that sheet; a run of sheets is not one sheet.
+    assert found("REFER TO LOADING PLANS ON SHEET S010.") == []
+    assert found("REFER TO S400x-1 SERIES FOR SCHEDULES.") == []
+    # Too short for a sheet of this set: a mark, as before.
+    assert found("SEE 5/S41 AND 2/C3") == []
 
 
 def test_a_legend_sample_mark_is_not_a_missing_mark():
@@ -1263,3 +1382,187 @@ def test_a_one_row_schedule_under_a_mark_column_counts():
     assert unscheduled_marks(pages, chunks)[0] == []
     chunks = [chunk("s", "p5", "WALL SCHEDULE\nMARK\nW1", ["W1"]), chunk("m", "p2", "W2", ["W2"])]
     assert unscheduled_marks(pages, chunks)[0] == []
+
+
+# --- The Navy tower and pier sets (public federal bids) ------------------------
+
+
+def test_a_plan_legends_sample_length_is_not_an_open_item():
+    legend = "D\nTOF XX'-XX\"\nTOP OF FOOTING ELEVATION FROM\nJOIST BEARING ELEVATION FROM\nJBE XXX'-XX\""
+    assert rfi_checks.open_item_notes([page("p1", "S-002")], [chunk("c1", "p1", legend)])[0] == []
+    # Nothing beside it spells the letters out: a value somebody left blank.
+    plan = "WF3.0\nTOF XX'-XX\"\nSTEP FOOTING"
+    assert len(rfi_checks.open_item_notes([page("p1", "S-120")], [chunk("c1", "p1", plan)])[0]) == 1
+
+
+def test_a_one_row_schedule_for_another_building_lists_its_mark():
+    pages = [page("p1", "A-211"), page("p2", "A-604"), page("p3", "A-612")]
+    chunks = [chunk("c1", "p1", "L5\nL5", ("L5",)),
+              chunk("c2", "p2", "LOUVER SCHEDULE\nL1\nL2\nL4", ("L1", "L2", "L4"))]
+    assert [f.facts["mark"] for f in rfi_checks.unscheduled_marks(pages, chunks)[0]] == ["L5"]
+    chunks.append(chunk("c3", "p3", "LOUVER SCHEDULE\nL5\n5'-0\"", ("L5",)))
+    assert rfi_checks.unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_a_table_of_something_else_owns_its_letters_on_that_sheet():
+    pages = [page("p1", "A-003"), page("p2", "A-601")]
+    door = chunk("c2", "p2", "DOOR SCHEDULE\nD1\nD2\nD3", ("D1", "D2", "D3"))
+    diagram = chunk("c1", "p1", "D5\nD4", ("D5",))
+    assert len(rfi_checks.unscheduled_marks(pages, [diagram, door])[0]) == 1
+    zones = chunk("c3", "p1", "| GUARD BOOTH COMPONENTS AND CLADDING SCHEDULE |\n| WIND ZONE |\n| D4 |\n| D5 |", ("D4", "D5"))
+    assert rfi_checks.unscheduled_marks(pages, [diagram, zones, door])[0] == []
+
+
+def _wall_set(wall_tags="W1\nW2\nW3\nW3\nW3", table="| MASONRY WALL REINFORCING SCHEDULE |\n| MARK | SIZE |\n| W1 | 8\" |\n| W2 | 8\" |"):
+    """S-110 tags W3 beside its own wall schedule of W1 and W2; the architect's W3 is a window."""
+    pages = [page("p1", "A-101", discipline="architectural"), page("p2", "A-603", discipline="architectural"),
+             page("p3", "S-110", discipline="structural")]
+    return pages, [
+        chunk("c1", "p1", "W3\nA-101\nW3", ("W3",)),
+        chunk("c2", "p2", "WINDOW SCHEDULE\nW1\nW2\nW3", ("W1", "W2", "W3")),
+        chunk("c3", "p3", table, ("W1", "W2")),
+        chunk("c4", "p3", wall_tags, ("W1", "W2", "W3")),
+    ]
+
+
+def test_a_window_schedule_does_not_list_a_masonry_wall():
+    found = rfi_checks.unscheduled_marks(*_wall_set())[0]
+    assert [f.facts["mark"] for f in found] == ["W3"]
+    assert found[0].facts["schedule"] == "MASONRY WALL REINFORCING SCHEDULE"
+    assert [e["sheetNumber"] for e in found[0].evidence] == ["S-110", "S-110"]
+
+
+def test_a_mark_on_its_own_schedules_sheet_needs_three_tags_and_no_row():
+    assert rfi_checks.unscheduled_marks(*_wall_set("W3\nW3"))[0] == []
+    # The schedule's text not read as one table: its rows are not known exactly.
+    assert rfi_checks.unscheduled_marks(*_wall_set(table="MASONRY WALL REINFORCING SCHEDULE\nMARK\nW1\nW2"))[0] == []
+    # "W6 STAIR COLUMN" is a steel section.
+    pages, chunks = _wall_set("W1")
+    pages.append(page("p4", "S-435", discipline="structural"))
+    chunks.append(chunk("c5", "p4", "GROUT\nW6 STAIR COLUMN", ("W6",)))
+    assert rfi_checks.unscheduled_marks(pages, chunks)[0] == []
+
+
+def test_samples_on_sheets_never_seen_before_are_not_open_items():
+    """The false findings of the first scan of two unseen sets (8981, River Bend)."""
+    pages = [page("p1", "S-001"), page("p2", "G-020")]
+
+    def found(text, pid="p1"):
+        return open_item_notes(pages, [chunk("c", pid, text)])[0]
+
+    assert not found("T.O.\n= TOP OF ________\nTBD\n= TO BE DETERMINED\nTOC\n= TOP OF COLUMN")
+    assert not found("B/ FTG ELEV. NOTED THUS\n[±XX'-XX\"] ON PLAN")
+    assert not found("5.\n[ x'-xx\" ]\nINDICATES BOTTOM OF FOOTING ELEVATION")
+    assert not found('SUBSCRIPT (XX")\nPARTITION HEIGHT IN')
+    assert not found('CLASS LEGEND\nEXIT\nXX"\nXX"\n6', "p2")
+    # still open: a real blank dimension, and a bare one on a sheet with no legend
+    assert found("MAXIMUM OF X'-XX\" OC")
+    assert found('SLAB EDGE\nXX"\nTYP')
+
+
+def test_a_formula_a_tag_row_and_a_sheet_family_are_not_missing_sheets():
+    pages = [page("p1", "A-101"), page("p2", "P-100"), page("p3", "S-531"), page("p4", "I-101A")]
+    index = chunk("i", "p1", "SHEET INDEX\n" + "\n".join(f"{s} TITLE" for s in ("A-101", "P-100", "S-531", "I-101A", "A-102", "A-103")))
+
+    def missing(text):
+        return [f.facts["missingSheet"] for f in dangling_references(pages, [chunk("c", "p2", text), index])[0]]
+
+    assert missing("I(frontage)=\n[F/P-0.25]W/30") == []
+    assert missing("5\nFS-110\n110\" FLAT SCREEN DISPLAY") == []
+    assert missing("REFERENCE SHEET I-100'S FOR FURNITURE LAYOUTS") == []
+    assert missing("SEE DETAIL 4/S521.00, DETAIL 5/S-521") == ["S-521"]
+
+
+def test_a_general_sheets_schedule_is_used_by_any_trades_plan():
+    """Madison 9289 schedules its heaters on a general sheet (GM2) and tags them on M101."""
+    from dataclasses import replace
+
+    pages, chunks = _bp_project("P1 P2 P1")
+    pages[0] = replace(pages[0], discipline="general")
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
+def test_a_revit_varies_tag_on_a_structural_sheet_gives_no_value():
+    """Madison 9289 02 S101 prints the tank's base slab "TSE = <varies>"; the engineer had to re-issue
+    01 S101's footing schedule, whose first row read <varies>. An electrical schedule means it (9610 E602)."""
+    from dataclasses import replace
+
+    slab = chunk("c1", "p1", '18" CONCRETE BASE SLAB\nTSE = <varies>')
+    [f], _ = open_item_notes([replace(page("p1", "S101"), discipline="structural")], [slab])
+    assert f.facts["note"] == "TSE = <varies>" and f.confidence == "medium" and "in place of a value" in f.question
+    row = chunk("c1", "p1", "FOUNDATION PLAN\nFOOTING SCHEDULE\nMARK\nSIZE\n<varies>\nF3-0\n3'-0\"")
+    [f], _ = open_item_notes([replace(page("p1", "S101"), discipline="structural")], [row])
+    assert f.facts["note"] == "FOOTING SCHEDULE: <varies>"
+    assert open_item_notes([replace(page("p1", "E602"), discipline="electrical")], [slab])[0] == []
+
+
+def test_a_geotechnical_engineer_is_not_the_designer():
+    said = "SUBGRADE TO BE DETERMINED BY\n%s ENGINEER - SEE\nREPORT FOR REQUIREMENTS"
+    for who, count in (("GEOTECH", 0), ("STRUCTURAL", 1)):
+        assert len(open_item_notes([page("p1", "S301")], [chunk("c1", "p1", said % who)])[0]) == count
+
+
+def test_an_abbreviation_list_in_two_columns_defines_tbd():
+    """Madison 8595 G001: the letters in one column, the meanings in another."""
+    letters, meanings = chunk("c1", "p1", "TAN\nTBD\nTD"), chunk("c2", "p1", "Tangent\nTo Be Determined\nTrench Drain")
+    assert open_item_notes([page("p1", "G001")], [letters, meanings])[0] == []
+    assert len(open_item_notes([page("p1", "G001")], [letters])[0]) == 1
+    assert len(open_item_notes([page("p1", "G001")], [letters, meanings, chunk("c3", "p1", "BEAM SIZE TBD")])[0]) == 1
+
+
+def test_a_length_symbol_is_no_lintel():
+    # 7952 S-309 / S-307 beside a lintel schedule of L1.
+    assert rfi_checks.length_symbols(["2. L1, L2 = LENGTH OF SPANS 1,2", "L3 AND L4 ARE SPAN LENGTHS MEASURED"]) == {"L1", "L2", "L3", "L4"}
+    assert rfi_checks.length_symbols(["LINTEL L5 IS 8 INCHES"]) == set()
+
+
+def test_a_sheet_split_into_parts_is_not_missing():
+    pages = [page(f"p{i}", f"S-301.{i}") for i in (1, 2)] + [page("p3", "S-201.0")]
+    plan = chunk("c1", "p3", "SEE CONCRETE COLUMN SCHEDULE ON S-301.0. SEE 4/S-205.0")
+    found, _ = dangling_references(pages, [plan, chunk("i", "p3", "SHEET INDEX\nS-201.0\nS-301.1\nS-301.2\nS-302.0\nS-303.0\nS-304.0")])
+    assert [f.facts["missingSheet"] for f in found] == ["S-205.0"]
+
+
+def test_a_schedule_is_not_called_unused_when_a_plan_was_not_uploaded():
+    pages, chunks = _bp_project("P1 P2 P1")
+    chunks.append(chunk("i", "p1", "SHEET INDEX\nS0.02\nS1.1A\nS1.1B\nS2.1A\nS3.10\nS3.11"))
+    assert rfi_checks.schedules_never_used(pages, chunks)[0] == []
+
+
+def test_a_mark_convention_and_unbuilt_columns_are_not_open_items():
+    pages = [page("p1", "S-301.3")]
+    said = 'OFFSET COLUMNS ARE DESIGNATED AS B(-X\'-X")-5(X\'-XX") WHERE'
+    assert open_item_notes(pages, [chunk("c", "p1", said)])[0] == []
+    assert open_item_notes(pages, [chunk("c", "p1", 'X-#X\n#X@XX"\n24" DIA.\nN.I.C.')])[0] == []
+    assert open_item_notes(pages, [chunk("c", "p1", 'DOWELS #5@XX"\nN.I.C.')])[0]
+
+
+def test_a_series_named_once_speaks_for_every_mention():
+    # 7528 T-503: "ON T-600" cut off from "SERIES" by the next column.
+    pages = SET + [page("p4", "T-502", 4), page("p5", "T-602", 5)]
+    said = [chunk("c1", "p4", "REFER TO DOOR SCHEDULE ON T-600\nLOCAL ALARM\nSERIES"), index(sheets=("S-101", "S-102", "S-103", "T-502", "T-602"))]
+    series = chunk("c2", "p4", "SEE DOOR SCHEDULE ON T-600 SERIES")
+    assert len(dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600")])[0]) == 1
+    assert dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600"), series])[0] == []
+
+
+def test_a_locking_receptacle_is_no_luminaire():
+    assert rfi_checks._FASTENER_AFTER.match("-30R") and not rfi_checks._FASTENER_AFTER.match("-3")
+
+
+def test_a_stacked_callout_in_a_set_numbered_with_two_letters():
+    """VA San Diego: "17" over "AE630", a sheet never issued (bidder RFI 8417922). A pair the prefix
+    table lacks counts once three of the set's sheets carry it."""
+    pages = [page(f"p{i}", s) for i, s in enumerate(["AE601", "AE602", "AE611", "SF101"])]
+    index = chunk("i", "p3", "SHEET INDEX\nAE601\nAE602\nAE611\nSF101\nAE612\nAE613")
+    note = chunk("c", "p0", "SLIDING BREAKAWAY\n17\nAE630\nDOOR WIDTH")
+    found = rfi_checks.dangling_references(pages, [index, note])[0]
+    assert [f.facts["missingSheet"] for f in found] == ["AE630"]
+    # one letter is a door or a room ("24" over "T100", Madison 8595)
+    assert rfi_checks.stacked_references("24\nT100") == []
+
+
+def test_a_keynote_tag_under_the_word_sheets_is_not_an_old_sheet_number():
+    """VA San Diego AE100B: "REMOVED PER STRUC. / SHEETS" over the next keynote's tag."""
+    text = "REMOVED PER STRUC.\nSHEETS\nD5\nREFER TO STRUCTURAL\nSHEETS\nD15\nPER CIVIL\nSHEETS\nD6\nPER 1/DS1"
+    assert rfi_checks.old_numbering(SET, [chunk("c1", "p1", text)]) == []

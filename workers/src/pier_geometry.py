@@ -44,6 +44,7 @@ NEAR_DIM_FT = 9.0
 TAG_MAX_FT = 8.0  # a pier tag sits this close to its pier
 LANDING_FT = 1.5  # a beam note's leader dot this far outside the ring still lands on it
 LEADER_REACH_PT = 14.0
+LINE_REACH_PT = 60.0  # a grid line may stop this short of the pier
 PAD_FT = 3.0
 MAX_EVIDENCE = 5
 
@@ -169,6 +170,30 @@ def off_grid(at: tuple[float, float], ppf: float, columns: dict[str, float], row
     return out
 
 
+def line_beside(at: tuple[float, float], axis: str, pos: float, straight: dict) -> bool:
+    """Whether the grid line is DRAWN straight at `pos` near the pier. On a building turned on the
+    sheet the lines run at a slant, so where a bubble is printed says nothing about where its line
+    is here (VA San Diego SF101B-C, "11\" off row line E.2"). `straight`: {axis: [(at, start, end)]}. Pure."""
+    along = at[1] if axis == "column" else at[0]
+    return any(abs(p - pos) <= 1.5 and a - LINE_REACH_PT <= along <= b + LINE_REACH_PT for p, a, b in straight[axis])
+
+
+def straight_lines(page) -> dict:
+    """The page's level and upright line pieces, as `line_beside` reads them. Display space."""
+    m = page.rotation_matrix
+    out = {"column": [], "row": []}
+    for d in page.get_cdrawings():
+        for it in d["items"]:
+            if it[0] != "l":
+                continue
+            a, b = fitz.Point(it[1]) * m, fitz.Point(it[2]) * m
+            if abs(a.x - b.x) < 0.3 and abs(a.y - b.y) > 4:
+                out["column"].append((a.x, min(a.y, b.y), max(a.y, b.y)))
+            elif abs(a.y - b.y) < 0.3 and abs(a.x - b.x) > 4:
+                out["row"].append((a.y, min(a.x, b.x), max(a.x, b.x)))
+    return out
+
+
 def pier_tops(lines: list[tuple[str, fitz.Rect, str]]) -> list[tuple[str, float, fitz.Rect]]:
     """(mark, top elevation in inches, rect) of each box tag: a mark line directly over a
     bare elevation. Pure."""
@@ -265,6 +290,10 @@ def findings(pages, chunks, open_page, kinds=("pier_off_grid", "pier_above_grade
 
         offs = [(ring, hit) for ring in rings for hit in off_grid(ring[:2], ppf, columns, rows, lines)] \
             if "pier_off_grid" in kinds else []
+        if offs:
+            straight = straight_lines(page)
+            offs = [(ring, hit) for ring, hit in offs
+                    if line_beside(ring[:2], hit[0], (columns if hit[0] == "column" else rows)[hit[1]], straight)]
         if offs:
             places = []
             for (x, y, dia), (axis, line, inches) in offs:

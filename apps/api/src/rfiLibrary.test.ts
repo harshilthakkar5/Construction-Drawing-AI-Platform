@@ -56,7 +56,7 @@ describe("the shipped library (the client's workbook)", () => {
     const linked = [...file.elements, ...file.questions].filter((x) => x.active).flatMap((x) => x.catalogue);
     expect(linked.filter((id) => !catalogue.has(id))).toEqual([]);
     expect([...catalogue].filter((id) => !linked.includes(id as never))).toEqual([]);
-    const checks = [...file.questions, ...file.universal].flatMap((x) => x.codeChecks);
+    const checks = [...file.elements, ...file.questions, ...file.universal].flatMap((x) => x.codeChecks ?? []);
     expect(checks.filter((c) => !(c in RFI_CHECK_LABELS))).toEqual([]);
   });
 });
@@ -159,7 +159,10 @@ describe("readLibrary (the importer)", () => {
   }
 
   it("imports red rows ON, their questions with them, and keeps the links", async () => {
-    const lib = await readLibrary(await workbook(), { "CE-01-01-Q01": { codeChecks: ["grid_mismatch"] } }, []);
+    const lib = await readLibrary(await workbook(), {
+      "CE-01-01-Q01": { codeChecks: ["grid_mismatch"] }, "CE-02-01": { codeChecks: ["footing_size_conflict"] },
+    }, []);
+    expect(lib.elements.map((e) => e.codeChecks)).toEqual([undefined, ["footing_size_conflict"]]);
     expect(lib.packages).toEqual([{ id: "01", name: "Setup", active: true }, { id: "02", name: "Subgrade", active: true }]);
     expect(lib.elements.map((e) => [e.id, e.active])).toEqual([["CE-01-01", true], ["CE-02-01", true]]);
     expect(lib.elements[0]!.compareAcross).toEqual(["Arch plans", "Struct plans"]);
@@ -420,6 +423,13 @@ describe("resolveLibraryChoice (what a By element review is asked)", () => {
     expect(s.questions[1]!.text).toBe(`${s.questions[0]!.text} → Which mark is the pier at A1/BK?`);
     expect(s.questions[1]!.source).toBe("custom");
     expect(s.questions[2]!.codeChecks).toEqual(["unscheduled_mark", "unmarked_element"]);
+  });
+
+  it("runs an element's own code checks whichever questions are ticked", () => {
+    const wall = ["existing_wall_new_footing", "wall_without_section", "wall_material_conflict", "footing_size_conflict", "wall_layout_conflict",
+      "wall_thickness_conflict", "section_extent_unclear"];
+    expect(resolveLibraryChoice(file, [], "CE-04-08", ["CE-04-08-U-02"]).element.codeChecks).toEqual(wall);
+    expect(resolveLibraryChoice(file, [], "CE-01-01", ["CE-01-01-Q01"]).element).not.toHaveProperty("codeChecks");
   });
 
   it("refuses another element's question, an element that is off, and an unknown id", () => {

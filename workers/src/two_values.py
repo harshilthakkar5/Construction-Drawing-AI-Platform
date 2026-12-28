@@ -4,8 +4,9 @@ The commonest real concrete RFI is the same element printed twice and disagreein
 Port Authority PAT-784.219's bidders asked: trench drain concrete 4000 psi on S100
 and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" on
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
-such values — concrete strength, housekeeping/equipment pad thickness, insulation
-under or at the edge of a slab — and asks when one element gets two.
+such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
+under or at the edge of a slab, the layers under it, what a site retaining wall is built of, the
+finish of exposed block walls — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
   * a value counts only printed right beside the element's own name
@@ -15,11 +16,12 @@ Pure: pages and chunks in, findings out. Precision over recall:
   * a MIN or MAX is a limit, masonry and grout strengths are not concrete, OCR
     text never counts;
   * a sheet printing two values for one element means the project has several,
-    and that element is left alone — so are three or more values;
+    and that element is left alone — so are three or more values, and a pad, mat
+    or insulation one discipline prints two ways;
   * the two values come from two different sheets, and for a pad or insulation
     from two DISCIPLINES: one engineer printing 4" at a vault pad on the foundation
     plan and 6" under the mezzanine units (9782 Ops S101A, S201) is drawing two pads.
-Measured over five bid sets (~640 sheets): every element printed twice agrees,
+Measured over six bid sets (~800 sheets): every element printed twice agrees,
 so it fires nowhere; its positive cases are tests.
 """
 
@@ -42,6 +44,7 @@ _STRENGTH_ELEMENTS = {
     "piers": r"PIERS?",
     "grade beams": r"GRADE\s+BEAMS?",
     "pile caps": r"PILE\s+CAPS?",
+    "mat foundation": r"(?:MAT|RAFT)\s+(?:FOUNDATIONS?|SLABS?|FOOTINGS?)",
     "slab on grade": r"SLABS?[\s-]+ON[\s-]+(?:GRADE|GROUND)",
     "elevated slabs": r"ELEVATED\s+SLABS?",
     "columns": r"COLUMNS?",
@@ -69,6 +72,33 @@ _INSUL = r"""(?:THICK\s+|THK\.?\s+)?(?:(?:RIGID|XPS|EPS|EXTRUDED\s+POLYSTYRENE|F
 _UNDER_SLAB = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:UNDER|BELOW|BENEATH)\s+(?:THE\s+|ENTIRE\s+|ALL\s+)?SLABS?\b""")
 _SLAB_EDGE = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*{_INSUL}(?:AT\s+|ALL\s+AROUND\s+|AROUND\s+)?(?:THE\s+)?SLAB\s+(?:PERIMETER|EDGES?)\b""")
 _LIMIT_AFTER = re.compile(r"\s*(?:MIN(?:IMUM|\.)?|MAX(?:IMUM|\.)?|BEYOND|LARGER|WIDER)\b")
+
+# Under the slab (CE-02-01, -02, -04): the vapor retarder's mils, the granular base and the mud slab.
+_VAPOR = re.compile(
+    r"""(?<![\d.\-/])(\d{1,2})[\s-]*MILS?\.?\s+(?:THICK\s+)?(?:(?:CLASS\s+[ABC]|SHEET|REINFORCED|POLY[A-Z]*)\s+){0,3}"""
+    r"""VAPOU?R\s+(?:RETARDER|BARRIER)\b"""
+)
+_FILL = r"(?:GRANULAR|DRAINAGE|AGGREGATE|GRAVEL|CRUSHED\s+(?:STONE|AGGREGATE|ROCK)|CLEAR\s+STONE|STONE)"
+_BASE = re.compile(
+    rf"""{_NOT_FEET}\b{_INCHES}\s*(?:(?:THICK|THK\.?|OF|LAYER|COMPACTED)\s+)*(?:{_FILL}(?:\s+(?:SUB[\s-]?)?(?:BASE|FILL|COURSE)\b)+|COMPACTED\s+FILL\b)"""
+)
+_MUD = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*(?:THICK\s+|THK\.?\s+)?(?:CONC(?:RETE|\.)?\s+)?(?:MUD\s+(?:SLABS?|MATS?)|LEAN\s+CONCRETE|WORKING\s+SLABS?)\b""")
+# A layer is the slab on grade's only when the slab, or the layer next to it, is named beside it;
+# a roof or deck has a vapor retarder too, and a walk, stoop or drive its own base.
+_ON_GRADE = re.compile(r"\b(?:SLABS?|S\.?O\.?G\.?|VAPOU?R|SUB[\s-]?(?:GRADE|BASE))\b")
+_NOT_ON_GRADE = re.compile(r"\b(?:ROOF|ROOFING|DECK|CLT|TPO|EPDM|EXTERIOR|SIDEWALKS?|WALKS?|STOOPS?|PAV\w*|APRONS?|DRIVE\w*|CURBS?|FOOTINGS?|TRENCH)\b")
+
+
+def _under_slab(upper: str, start: int, end: int) -> bool:
+    near = upper[max(0, start - 90):start] + " " + upper[end:end + 60]
+    return bool(_ON_GRADE.search(near)) and not _NOT_ON_GRADE.search(near)
+
+
+# A mat (CE-04-06) is dimensioned in inches or in feet: 48" or 4'-0".
+_MAT = re.compile(
+    r"""(?<![\d'])(?:(\d{1,2})\s*'\s*-?\s*)?\b(\d{1,3})\s*\"\s*(?:THICK|THK\.?|DEEP)?\s*(?:CONC(?:RETE|\.)?\s+)?"""
+    r"""(?:MAT|RAFT)\s+(?:FOUNDATION|SLAB|FOOTING)\b"""
+)
 
 # Concrete on metal deck (CE-08-08-Q01): the deck and either the concrete over it
 # ("3\" CONCRETE ON TOP OF 1.5VL20") or the TOTAL ("FOR A TOTAL OF 4.5\"").
@@ -127,11 +157,29 @@ def _num(value: float) -> str:
     return f'{whole}{frac}"' if frac or value == whole else f'{value:g}"'
 
 
+# What a site retaining wall is built of (CE-04-12, CE-10-07): one sheet calls it concrete and sends the reader to
+# the civil drawings, which detail a modular block wall (Madison 9086 A101 and C500; bidders asked).
+_CONCRETE_WALL = re.compile(
+    r"\b(CONC(?:RETE|\.)?|C\.?I\.?P\.?)\s+RETAINING\s+WALLS?[\s,:-]*(?:SEE|REFER\s+TO|RE:?|PER)\s+(?:THE\s+)?(?:CIVIL|LANDSCAPE|SITE)\b"
+)
+_BLOCK_WALL = re.compile(r"\b(MODULAR|SEGMENTAL|BLOCK)\s+(?:(?:BLOCK|CONC(?:RETE|\.)?|UNIT)\s+)*RETAINING\s+WALLS?\b")
+_NOT_NEW_WALL = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|REMOVE|DEMO\w*|MODULAR|SEGMENTAL|BLOCK)\b[^\n]*$")
+
+# The face of block walls left exposed (CE-07-06, CE-07-11): 9740's structural sheets call for glazed block and the
+# architect's for burnished. Only the word on the block itself; a glazed door in a masonry wall is not one.
+_BLOCK_FINISHES = ("GLAZED", "BURNISHED", "GROUND FACE", "SPLIT FACE")
+_FINISH = r"(GLAZED|BURNISHED|GROUND[\s-]+FACE|SPLIT[\s-]+FACE)D?"
+_BLOCK_FINISH = re.compile(
+    rf"\b{_FINISH}\s+(?:CMU|CONC(?:RETE|\.)?\s+BLOCK|BLOCK)\b"
+    rf"|\bCMU(?:\s+(?:WALLS?|SURFACES?|EXPOSED|TO|VIEW|ARE|SHALL|BE|UNITS?))*\s*-?\s*{_FINISH}\b"
+)
+
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "insulation": 0.5, "deck": 0.25}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0, "finish": 1.0}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "insulation", "deck"}
-WHAT = {"strength": "concrete strength", "pad": "thickness", "insulation": "thickness", "deck": "total thickness"}
+CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall", "finish"}
+WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "vapor": "thickness", "base": "thickness",
+        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material", "finish": "finish"}
 
 
 def inches(text: str) -> float:
@@ -160,6 +208,9 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     for kind, element, rx, low, high in (
         ("pad", "housekeeping pads", _PAD_BEFORE, 2, 12),
         ("pad", "housekeeping pads", _PAD_AFTER, 2, 12),
+        ("vapor", "vapor retarder under the slab", _VAPOR, 6, 30),
+        ("base", "granular base under the slab", _BASE, 3, 24),
+        ("mud", "mud slab", _MUD, 2, 12),
         ("insulation", "insulation under slab", _UNDER_SLAB, 0.5, 8),
         ("insulation", "slab edge insulation", _SLAB_EDGE, 0.5, 8),
     ):
@@ -167,8 +218,22 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
             value = inches(" ".join(m[1].split()))
             if not low <= value <= high or _LIMIT_AFTER.match(upper, m.end()):
                 continue
+            if kind in ("vapor", "base") and not _under_slab(upper, m.start(), m.end()):
+                continue
             # A limit printed between the value and the name ("6\" MIN. PAD") is caught by the pattern itself.
-            out.append((kind, element, value, f'{" ".join(m[1].split())}"', m.start(), m.end()))
+            printed = f"{m[1]} mil" if kind == "vapor" else f'{" ".join(m[1].split())}"'
+            out.append((kind, element, value, printed, m.start(), m.end()))
+    for value, rx in ((1.0, _CONCRETE_WALL), (2.0, _BLOCK_WALL)):
+        for m in rx.finditer(upper):
+            if not _NOT_NEW_WALL.search(upper, max(0, m.start() - 40), m.start()):
+                out.append(("wall", "retaining walls", value, m[1], m.start(), m.end()))
+    for m in _BLOCK_FINISH.finditer(upper):
+        name = " ".join(re.split(r"[\s-]+", m[1] or m[2]))
+        out.append(("finish", "exposed block walls", float(_BLOCK_FINISHES.index(name)), name, m.start(), m.end()))
+    for m in _MAT.finditer(upper):
+        value = int(m[1] or 0) * 12 + int(m[2])
+        if 12 <= value <= 180:
+            out.append(("mat", "mat foundation", float(value), f"{m[1]}'-{m[2]}\"" if m[1] else f'{m[2]}"', m.start(), m.end()))
     for deck, topping, total, start, end in deck_readings(text):
         if topping is not None and total is not None and abs(topping + deck - total) >= MIN_DIFF["deck"]:
             continue  # the note disagrees with itself: element_value_conflicts reports it alone
@@ -185,6 +250,8 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
         if page is None or not page.sheet_number or chunk.ocr:
             continue
         for kind, element, value, printed, start, end in readings(chunk.text):
+            if kind == "finish" and page.discipline not in ("structural", "architectural"):
+                continue  # a cover sheet's legend lists finishes, it calls for none
             quote = _quote(chunk.text, start, end)
             seen.setdefault((kind, element), []).append((page, chunk, value, printed, quote))
 
@@ -220,11 +287,12 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
             ))
     for (kind, element), rows in sorted(seen.items()):
         diff = MIN_DIFF[kind]
-        per_sheet: dict[str, set[float]] = {}
+        per_source: dict[str, set[float]] = {}
         for page, _, value, *_ in rows:
-            per_sheet.setdefault(page.id, set()).add(value)
-        if any(max(v) - min(v) >= diff for v in per_sheet.values()):
-            continue  # one sheet with two values: the project has several of these
+            source = page.discipline if kind in CROSS_DISCIPLINE and page.discipline else page.id
+            per_source.setdefault(source, set()).add(value)
+        if any(max(v) - min(v) >= diff for v in per_source.values()):
+            continue  # one sheet, or one discipline, with two values: the project has several of these
         groups: list[list] = []
         for row in sorted(rows, key=lambda r: r[2]):
             if groups and row[2] - groups[-1][0][2] < diff:
@@ -233,9 +301,11 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
                 groups.append([row])
         if len(groups) != 2:
             continue
-        pair = next(((x, y) for x in groups[0] for y in groups[1]
-                     if kind not in CROSS_DISCIPLINE or (x[0].discipline and y[0].discipline
-                                                         and x[0].discipline != y[0].discipline)), None)
+        # The shortest quotes: a wide text piece quotes half the sheet around the value.
+        pair = min(((x, y) for x in groups[0] for y in groups[1]
+                    if kind not in CROSS_DISCIPLINE or (x[0].discipline and y[0].discipline
+                                                        and x[0].discipline != y[0].discipline)),
+                   key=lambda p: len(p[0][4]) + len(p[1][4]), default=None)
         if pair is None:
             continue
         (p1, c1, _, v1, q1), (p2, c2, _, v2, q2) = pair

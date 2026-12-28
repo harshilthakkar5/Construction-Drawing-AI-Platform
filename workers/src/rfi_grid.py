@@ -128,6 +128,11 @@ class GridSystem:
         Two side-by-side details bubbling a line once each say nothing about
         the other axis (S1.102 against A3.36), so that sheet is not compared."""
         axes = ("along_x", "along_y")
+        # One number cannot name a line each way: whole numbers on both axes are
+        # the DETAIL numbers of a detail sheet (7952 M-501, F-500), not a grid.
+        both = {*self.along_x, *self.along_y}
+        if len(self.along_x.keys() & self.along_y.keys()) >= 2 and all(label.isdigit() for label in both):
+            return ()
         if not self.repeats_a_label():
             return axes
         i = {"along_x": 0, "along_y": 1}
@@ -283,6 +288,18 @@ def _renamed(alignment: Alignment | None) -> list[tuple[str, str]]:
     return [(x, y) for x, y in alignment.pairs if x != y]
 
 
+def another_size(a: dict[str, float], b: dict[str, float]) -> bool:
+    """The lines two sheets name alike sit in the same proportions at another size: one
+    naming at two scales, whatever scale each title block prints (9782 S300 is drawn at
+    1" = 20' under a printed 1/8", and P101B1's line 13 fell on its 23.7). Pure."""
+    both = sorted((a[k], b[k]) for k in a if k in b)
+    if len(both) < 4 or both[-1][0] - both[0][0] < 1:
+        return False
+    (x0, y0), (x1, y1) = both[0], both[-1]
+    k = (y1 - y0) / (x1 - x0)
+    return abs(k - 1) > 0.05 and all(abs(y0 + k * (x - x0) - y) <= 2 for x, y in both)
+
+
 PLAN_KINDS = ("plan", "enlarged_plan")
 
 
@@ -434,6 +451,8 @@ def grid_mismatches(pages: list[Page], systems: list[GridSystem]) -> tuple[list[
             if _signature(a) == _signature(b):
                 continue
             same_page = a.page_id == b.page_id
+            if not same_page and any(another_size(getattr(a, axis), getattr(b, axis)) for axis in ("along_x", "along_y")):
+                continue
             fixed = 0.0 if same_page else None
             for axis in ("along_x", "along_y"):
                 if a.page_id != b.page_id and not (axis in a.usable_axes() and axis in b.usable_axes()):

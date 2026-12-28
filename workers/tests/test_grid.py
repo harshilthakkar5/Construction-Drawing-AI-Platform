@@ -402,6 +402,9 @@ def test_a_building_line_in_a_rounded_box_is_a_grid_label():
     assert round(grid._building_line_boxes(words, pieces)[0][1].width) == 27
     # A plain word in a box is not a building line; a box holding two words is not one either.
     assert grid._building_line_boxes([words[1]], drawings) == []
+    # A flat line beside the label is no box, and never a division by zero (Madison 7662 A101).
+    flat = [{"rect": fitz.Rect(772.0, 2475.0, 799.0, 2475.0), "color": (0, 0, 0), "fill": None}]
+    assert grid._building_line_boxes(words, flat) == []
     assert grid._building_line_boxes(words + [(781.0, 2455.0, 786.0, 2460.0, "X")], drawings) == []
 
 

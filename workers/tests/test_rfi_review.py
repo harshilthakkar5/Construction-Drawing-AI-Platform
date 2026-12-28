@@ -107,7 +107,34 @@ def test_a_candidate_needs_a_known_kind_and_evidence():
         }
     )
     got, dropped = rfi_review.parse_candidates(raw, {"ev1", "ev2"}, {"C01"})
-    assert len(got) == 1 and dropped == 2
+    assert len(got) == 1
+    assert dropped == ["no known kind of problem (x)", "no evidence from the observations (x)"]
+
+
+def test_a_problem_under_a_made_up_question_goes_to_the_observation_it_rests_on():
+    # Sonnet 5.6 numbered its five problems C01..C05 on a review asking CE-04-08 only, and all were lost.
+    observations = [
+        {"checkId": "Q01", "evidenceIds": ["ev53", "ev82"]},
+        {"checkId": "Q01", "evidenceIds": ["ev49", "ev1", "ev73"]},
+        {"checkId": "U03", "evidenceIds": ["ev54", "ev50", "ev73"]},
+        {"checkId": "Q02", "evidenceIds": ["ev50", "ev49"]},
+    ]
+    known = {e for o in observations for e in o["evidenceIds"]}
+    raw = json.dumps({"candidates": [
+        {"checkId": "C01", "kind": "conflict", "issue": "stoop", "evidenceIds": ["ev54", "ev50", "ev73"]},
+        {"checkId": "C02", "kind": "missing", "issue": "thickness", "evidenceIds": ["ev53", "ev82", "ev49", "ev73"]},
+        {"checkId": ["C03"], "kind": "missing", "issue": "top", "evidenceIds": ["ev50", "ev49"]},
+        {"checkId": "Q02", "kind": "missing", "issue": "own id stands", "evidenceIds": ["ev53", "ev82"]},
+    ]})
+    got, dropped = rfi_review.parse_candidates(raw, known, {"Q01", "Q02", "U03"}, observations)
+    assert [c["checkId"] for c in got] == ["U03", "Q01", "Q02", "Q02"] and dropped == []
+    # With nothing to file it under it is still dropped, and says why.
+    assert rfi_review.parse_candidates(raw, known, {"Z9"}, observations)[1][0] == "no question of this review (stoop)"
+
+
+def test_the_reasoning_example_shows_a_question_of_this_run():
+    prompt = rfi_review.reasoning_system(["G02", "F04"])
+    assert '"checkId": "G02"' in prompt and '"checkId": "C01"' not in prompt
 
 
 def test_a_problem_given_two_verdicts_gets_neither():
@@ -1045,7 +1072,19 @@ def _broken_then(monkeypatch, fix_text):
 
     monkeypatch.setattr(rfi_review, "_send", send)
     monkeypatch.setattr(rfi_review, "_stage_calls", lambda *a: None, raising=False)
+    monkeypatch.setattr(rfi_review, "_status", lambda run_id: "running")
     return calls, broken
+
+
+def test_a_cancelled_review_pays_for_no_further_call(monkeypatch):
+    # Discovery's follow-up went out after the person pressed Cancel: only checkpoints and retries looked.
+    calls, _ = _broken_then(monkeypatch, "")
+    monkeypatch.setattr(rfi_review, "_status", lambda run_id: "cancelled")
+    usage = rfi_review.ReviewUsage(provider="claude", model="claude-sonnet-5-5", thinking="medium")
+    with pytest.raises(rfi_review.Cancelled):
+        rfi_review._ask("discovery", "SYS", "USER", rfi_review.parse_json_object,
+                        run={"id": "run1", "projectId": "p", "limits": {}}, usage=usage)
+    assert calls == []
 
 
 def test_a_broken_reply_is_repaired_from_the_reply_alone_not_by_resending_the_drawings(monkeypatch):
