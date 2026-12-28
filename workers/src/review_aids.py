@@ -233,7 +233,7 @@ def detail_titles(lines) -> list[tuple[str | None, str, object]]:
             continue
         under = [bare for s, bare in scales if -15 <= s.y0 - box.y1 <= 40 and s.x0 < box.x1 and s.x1 > box.x0]
         if under:
-            number = next((t for t, r, _ in lines if re.fullmatch(r"\d{1,2}", t) and 0 <= box.x0 - r.x1 <= 80
+            number = next((t.replace(" ", "") for t, r, _ in lines if re.fullmatch(r"\d ?\d?", t) and 0 <= box.x0 - r.x1 <= 80
                            and r.y0 < box.y1 + 30 and r.y1 > box.y0 - 10), None)
             # A bare ratio ("3/4\" = 1'-0\"", Revit) also sits under notes inside a detail: it marks a
             # title only with the detail number beside it.

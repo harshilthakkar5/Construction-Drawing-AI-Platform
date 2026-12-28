@@ -94,3 +94,15 @@ def test_beam_note_leader_lands_on_its_dot():
     page.draw_circle((260, 150), 2.2, color=(0, 0, 0), fill=(0, 0, 0))
     [(value, text, (x, y))] = g.beam_landings(page, g.text_lines(page))
     assert value == 1110 and text.startswith("B/GB=") and (round(x), round(y)) == (260, 150)
+
+
+def test_a_grid_line_drawn_at_a_slant_places_nothing():
+    """VA San Diego SF101B-C: the building is turned on the sheet, so a bubble's place says nothing about
+    where its line runs at the pier."""
+    page = fitz.open().new_page(width=800, height=600)
+    page.draw_line((300, 100), (300, 380))   # line 5, straight, stopping 20pt short of the pier
+    page.draw_line((500, 100), (560, 500))   # line 6, at a slant
+    straight = g.straight_lines(page)
+    assert g.line_beside((304, 400), "column", 300, straight)
+    assert not g.line_beside((504, 400), "column", 500, straight)
+    assert not g.line_beside((304, 400), "row", 400, straight)

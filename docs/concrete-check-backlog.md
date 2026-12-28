@@ -306,3 +306,42 @@ Also: a row "DC-5 DOOR CONTACT" names its tag, and a sample callout ("S101" over
 The two addenda hold no bidder questions, so the bidder question score does not change. Eleven sheets have no text (nine of the water tank, P002, P503) and were not read with OCR off. Looked at and not used: 9342 (scanned, half size), 9318 and 9174 (site work), 8213 (interior remodel, structural sheets are pictures), 9329 (no buildings).
 
 Source: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9740`. Title-block box `.918,.87,.08,.125`.
+
+## Unseen sets, seventh run (28 Dec 2026)
+
+A bigger set with much more concrete: a new hospital wing on pile caps, grade beams and concrete stem walls. Same rules: the code as committed, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| VA-SCI, Spinal Cord Injury and CLC hospital, VA San Diego (architectural and structural volumes) | 383 | 66 | 2 | 1 | 0 | 63 |
+| **All twelve unseen sets** | 1,994 | 184 | 26 | 32 | 3 | 123 |
+
+**5% real on this set, 32% over the twelve unseen sets** (unclear left out). The worst first try yet, but 52 of the 63 false findings came from two drawing habits no earlier set has:
+
+- 37 `missing_detail`: "21B/AE644" is the lettered view "B. DOOR HEAD" of detail 21. AE644's three door details alone gave 28.
+- 15 `column_mismatch`: the building is turned on the sheet, so its columns are filled polygons and not boxes, and the plans said each other's columns were missing.
+
+Real on the first try: `XX" THICK CONCRETE WALL` on SJ401, sheet G100 (the fireproofing note's code analysis) which does not exist, and 22/AE712.
+
+Changed afterwards; the text checks' findings on the 18 earlier sets are identical before and after:
+
+- A lettered view of a titled detail is not missing. A detail number stored in two pieces ("1", "9") is one number. A number followed by SF is a room area.
+- `column_mismatch` counts a filled polygon as a drawn column, and raises only a box of a size that some lined-up column has (door frames and wall panels hold stipple too).
+- `pier_off_grid` needs the grid line really drawn, straight, beside the pier.
+- An element marked with a longer tag ("B6C1" beside B6) has a mark. This also ends the false finding on 9782 Ops S202.
+- "SEE SCHED 1/SJ301" in a legend is not an untagged pile cap. R-8 is insulation. "TO BE DETERMINED AT THE GREATER OF" is a rule.
+- "PER STRUC. SHEETS" over the next keynote's "D5" names no sheet, and a number printed in a title block (SP1) is in the set.
+- `footing_removal_narrow` took hours on sheets with 200,000 lines; now about a minute for the set.
+
+Found after it, all real:
+
+- **A stacked callout in a set numbered with two letters** ("17" over "AE630"): seven sheets the drawings send the reader to and nobody issued (AE505B, AE509B, AE509C, AE512C, AE630, AE633A, AE709D). AE630 is a bidder's question (RFI 8417922), missed on the first try.
+- **A pile cap tag with a dash for its pile length** (`tag_missing_length`): 76 PC tags print a length, three print "-" (SF101A, SF101B, SF101D). Structural plans only, one family of tags, 20 or more with a length and at most four without. Fires once over the 19 sets.
+
+Still false: 66B/SJ411. The file holds a hidden second "6"; the sheet reads 6B.
+
+The amendments answer about ten bidder questions on these volumes but publish only the changes, not the questions, so only AE630 joined the answer key.
+
+Source: solicitation W912PL20R0004 on `imlive.s3.amazonaws.com`. The title-block step needs the AI reader or a box with the sheet number alone: AE, SF and SJ are not in the prefix table.
+
+After the changes the set has 12 findings, 11 real. Over all 19 sets: 216 findings, 89% real; 37 of 42 findable bidder questions found. Not an unseen result any more.

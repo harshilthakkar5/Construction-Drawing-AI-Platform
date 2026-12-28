@@ -83,3 +83,14 @@ def test_nothing_is_said_when_the_strip_is_wide_enough_or_cannot_be_placed():
     assert _found([(300, 4)], [(420, 2.67)]) == ([], [])                  # another place
     assert _found([(300, 4)], [(300, 2.67)], hatch=False) == ([], [])     # not a removal
     assert _found([(300, 4)], [(300, 2.67)], floor_plan=False) == ([], [])  # nothing lines the sheets up
+
+
+def test_a_wider_strip_on_the_same_line_answers_a_narrow_one():
+    """What the fast lookup must keep: the widest strip on a footing's centre line is what is removed."""
+    ppf = 9.0
+    footing = (0, 100.0, 136.0, 0.0, 200.0)                                    # 4'-0"
+    small, wide = (0, 106.0, 130.0, 0.0, 200.0), (0, 95.0, 141.0, 0.0, 200.0)  # 2'-8", 5'-1"
+    elsewhere = (0, 300.0, 324.0, 0.0, 200.0)
+    assert fr.narrow([footing], [small, elsewhere], ppf) == [(footing, small)]
+    assert fr.narrow([footing], [small, wide], ppf) == []
+    assert fr.narrow([footing], [elsewhere], ppf) == []

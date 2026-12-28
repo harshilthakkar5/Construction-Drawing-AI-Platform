@@ -1050,6 +1050,8 @@ def test_an_item_settled_by_field_testing_or_a_given_rule_is_not_open():
                          "AT LATER DATE BY FIELD TESTING IF FULL ERRC SYSTEM IS REQUIRED."),
         chunk("b", "p2", "Width to be determined on the basis of protection thickness and column size."),
         chunk("c", "p3", "PILE TIP ELEVATION TO BE DETERMINED."),
+        # VA San Diego SJ531
+        chunk("d", "p1", "OVERSTRENGTH FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%"),
     ]
     found, notes = rfi_checks.open_item_notes(pages, chunks)
     assert [f.evidence[0]["sheetNumber"] for f in found] == ["S-101"]
@@ -1546,3 +1548,21 @@ def test_a_series_named_once_speaks_for_every_mention():
 
 def test_a_locking_receptacle_is_no_luminaire():
     assert rfi_checks._FASTENER_AFTER.match("-30R") and not rfi_checks._FASTENER_AFTER.match("-3")
+
+
+def test_a_stacked_callout_in_a_set_numbered_with_two_letters():
+    """VA San Diego: "17" over "AE630", a sheet never issued (bidder RFI 8417922). A pair the prefix
+    table lacks counts once three of the set's sheets carry it."""
+    pages = [page(f"p{i}", s) for i, s in enumerate(["AE601", "AE602", "AE611", "SF101"])]
+    index = chunk("i", "p3", "SHEET INDEX\nAE601\nAE602\nAE611\nSF101\nAE612\nAE613")
+    note = chunk("c", "p0", "SLIDING BREAKAWAY\n17\nAE630\nDOOR WIDTH")
+    found = rfi_checks.dangling_references(pages, [index, note])[0]
+    assert [f.facts["missingSheet"] for f in found] == ["AE630"]
+    # one letter is a door or a room ("24" over "T100", Madison 8595)
+    assert rfi_checks.stacked_references("24\nT100") == []
+
+
+def test_a_keynote_tag_under_the_word_sheets_is_not_an_old_sheet_number():
+    """VA San Diego AE100B: "REMOVED PER STRUC. / SHEETS" over the next keynote's tag."""
+    text = "REMOVED PER STRUC.\nSHEETS\nD5\nREFER TO STRUCTURAL\nSHEETS\nD15\nPER CIVIL\nSHEETS\nD6\nPER 1/DS1"
+    assert rfi_checks.old_numbering(SET, [chunk("c1", "p1", text)]) == []

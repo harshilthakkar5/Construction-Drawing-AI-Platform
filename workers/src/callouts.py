@@ -53,7 +53,10 @@ def section_callouts(words: list[tuple], sheet: str) -> list[dict]:
     want = rfi_checks.normalize(sheet)
     if not want:
         return []
-    numbers = [w for w in words if _SYMBOL_NUMBER.fullmatch(w[4].strip())]
+    # "107 SF" over an elevation marker is the room's area, not a detail number.
+    units = [w for w in words if w[4].strip(".,").upper() in ("SF", "S.F", "SQFT", "SQ")]
+    numbers = [w for w in words if _SYMBOL_NUMBER.fullmatch(w[4].strip())
+               and not any(0 <= u[0] - w[2] <= w[3] - w[1] and abs(u[1] - w[1]) <= (w[3] - w[1]) / 2 for u in units)]
     slashed = [w for w in words if _INLINE_NUMBER.match(w[4].strip())]
     out = []
     for s in words:

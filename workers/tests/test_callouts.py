@@ -66,3 +66,10 @@ def test_a_reference_only_title_is_a_detail_title_and_its_deferral_is_found():
     # Only inside the cited box.
     assert review_aids.deferred_details(page, {"x": 250, "y": 80, "width": 200, "height": 50}) == {"10"}
     assert review_aids.deferred_details(page, {"x": 700, "y": 80, "width": 200, "height": 50}) == set()
+
+
+def test_a_room_area_over_an_elevation_marker_is_not_a_detail_number():
+    # VA San Diego AE102C: "107 SF" sits over the marker "16 / AE705", whose number is outside the circle.
+    words = [_w(2050, 600, 2062, 608, "107"), _w(2065, 600, 2073, 608, "SF"), _w(2046, 612, 2070, 620, "AE705")]
+    assert callouts.section_callouts(words, "AE705") == []
+    assert [c["detail"] for c in callouts.section_callouts(words[:1] + words[2:], "AE705")] == ["107"]

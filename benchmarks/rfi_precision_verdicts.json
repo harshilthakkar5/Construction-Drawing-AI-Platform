@@ -1831,6 +1831,90 @@
    "subject": "Open item on S502: \"JOINT EACH SIDE - SEE DETAIL #/DS#\"",
    "verdict": "real",
    "why": "the reference was never filled in"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE505B referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE411 sends the stair guardrail to details A5 and A6 on it; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE509B referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE553 \"SEE SHEET AE509B\"; the set has AE509"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE509C referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE601 \"DETAIL E2 / AE509C\"; the set has AE509"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE512C referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE738 \"SEE D4 / AE512C\"; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE630 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "17/AE630 on AE321 and 5/AE630 on AE705, never issued; an amendment removed both (bidder RFI 8417922)"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE633A referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE571 detail 5 cuts 21/AE633A; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet AE709D referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "AE601 fixture and access panel bracing per D5 on it; not in the index or the set"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "dangling_reference",
+   "subject": "Sheet G100 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "the roof deck fireproofing note cites its code analysis; the set starts at GI"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "missing_detail",
+   "subject": "Detail 22/AE712 referenced but not on AE712",
+   "verdict": "real",
+   "why": "AE702 door schedule; AE712 titles 9, 10, 11, 15, 21"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "missing_detail",
+   "subject": "Detail 66B/SJ411 referenced but not on SJ411",
+   "verdict": "false",
+   "why": "reads 6B on the sheet: the file holds a second \"6\" on top of the first"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "open_item_note",
+   "subject": "Open item on SJ401: \"XX\" THICK CONCRETE WALL\"",
+   "verdict": "real",
+   "why": "the wall thickness on elevation 1/SJ401 was never filled in"
+  },
+  {
+   "set": "VA-SCI",
+   "check": "tag_missing_length",
+   "subject": "PC1, PC2 tagged with a dash where the others print a length",
+   "verdict": "real",
+   "why": "76 pile cap tags print a pile length, three print a dash"
   }
  ]
 }

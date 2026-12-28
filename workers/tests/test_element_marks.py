@@ -199,3 +199,10 @@ def test_a_neighbours_mark_does_not_label_a_filled_column():
     # 9361 H row: the bare column is 39pt from C1-1, which labels the column 16pt from it.
     found, _ = em._unmarked_on_page(column_sheet([(190, 150)]))
     assert [tuple(round(v) for v in u.box) for u in found] == [(186, 146, 194, 154)]
+
+
+def test_a_mark_with_a_suffix_labels_its_element():
+    """VA San Diego SJ503: beams tagged B6C1 where the sheet's others are B2, B3, B6."""
+    page = column_sheet([(1350, 750)])
+    page.insert_text((1360, 754), "C1-1C2", fontsize=8)
+    assert em._unmarked_on_page(page)[0] == []

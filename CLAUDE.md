@@ -2633,6 +2633,7 @@ false one is a question someone has to answer:
     (`classify.PREFIX_TO_DISCIPLINE`, not a second table), and it must not appear in any page's
     scraped title-block text (the sheet may be there with its number misread). A callout number
     must stand alone: without that lookbehind `ASTM A36/A572` is detail 36 on sheet A572.
+    In a set numbered with letter pairs the prefix table lacks (AE, SF: ≥ 3 sheets, `_own_prefixes`) those pairs count, stacked without a dot too (VA-SCI's AE630).
     A STACKED callout counts too ("1" on one line, "S8.13" on the next — Madison 9358's bidder RFI,
     Add. 2 Q7), never on the index page, and only when the sheet is written with the mark (dot or
     hyphen) the set uses for that letter ("L-4" under "2" is a sink tag in a set of L1, L 100). A sheet named
@@ -2743,8 +2744,9 @@ false one is a question someone has to answer:
     before any other, never by a copyright line. Denver 16 → 8, Bartillon 10 → 8, Ops 6 → 5.
   First run on three sets no check had seen (8981, 9610, River Bend, Dec 2026): 29 findings, 18 real, 11 false (62%, against 82% on the sets the
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
-    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven. Quote 48%, the eleven
-    unseen sets together, for new drawings until another unseen set is run.
+    rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven; a 383-sheet VA
+    hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
+    turned on the sheet). Quote 32%, the twelve unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2764,7 +2766,7 @@ false one is a question someone has to answer:
     1 and 2 (bidder Q5, "where do these apply?"); as an RFI it was ~1 real sheet in 20 (Madison 7, UT Law 12, Denver 1).
     Reasoning and verification are told such a problem is WHERE the detail applies: the first paid run (Madison S8.10,
     anchor bolts) used the hint but asked 2/S8.10's rod embedment instead. Measured before shipping: 2 on Leland
-    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), and a number BESIDE the
+    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), "21B/AE644" is view B of a titled detail 21 (VA-SCI), and a number BESIDE the
     sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
     needed, ran ~1,350 tokens, and at that length saves 7–10% on a whole-library run and costs more
@@ -3000,7 +3002,8 @@ false one is a question someone has to answer:
   * `tag_missing_length` (`workers/src/tag_lengths.py`) — a plan that tags a mark WITH its length at least
     5 times ("DP24B-96'-0\"") and prints it bare once or twice ("DP24B"): that copy has no length. Denver PD
     RFI 001 Q1 (S-101A, the pier at grid 6). Three or more bare copies is a legend, not a slip. Over 654 sheets
-    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04.
+    (Denver S+A, UT Law S+A, Victaulic) it fires once, on that pier. Linked to F04. A BOXED tag (mark over its length, "PC2" / "31'-0\"") with a
+    dash there counts too: structural plans, one letter family set-wide, ≥ 20 with a length and ≤ 4 dashes. VA-SCI's PC1/PC2 is its only finding over 19 sets.
   * `pier_off_grid` and `pier_above_grade_beam` (`workers/src/pier_geometry.py`, foundation plans only) — Denver
     RFI 001 Q2 and Q3. Piers are RINGS 1'-6"–5'-0" across at the printed scale (a dashed circle of short pieces or
     curves; each piece votes for a centre one radius along its normal; a ring with a word inside is a section
@@ -3328,6 +3331,7 @@ match); never "does not show" where the other sheet draws a column-sized box in 
 only outlined (`_drawn_at`); boxes that overlap are one column, and a box inside the other is not a
 resize when the rest is another piece of its fill (a line cutting a pier's fill in two) or the bigger
 fill holds an outline of the other's size (a fill taking in a strip beside the column, `_outlined`).
+A filled POLYGON is a drawn box (a building turned on the sheet), and "does not show" needs a box of a size some lined-up column has.
 "Moved" keeps its own evidence and is not area-limited. Every disagreement is still returned
 (`reported=False`) and counted for `MAX_DIFF_SHARE` — filtering them first let A3.01 over A1.01,
 27 disagreements on 13 matches, through as a finding. Identical lines merge ("(at 2 places)").

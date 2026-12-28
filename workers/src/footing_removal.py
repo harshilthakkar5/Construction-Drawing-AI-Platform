@@ -16,6 +16,7 @@ on structure's by the walls (wall_layout.shift).
 
 from __future__ import annotations
 
+import bisect
 import collections
 import re
 
@@ -69,24 +70,35 @@ def dashed(segs, grid=({}, {})) -> list[tuple[int, float, float, float]]:
 def bands(lines, ppf: float) -> list[Band]:
     """Two dashed lines a footing's width apart, along the length both run. Pure."""
     out = []
+    lines = sorted(lines)
     for axis, p, a, b in lines:
-        for other, q, c, d in lines:
+        for i in range(bisect.bisect_left(lines, (axis, p + MIN_FT * ppf)), len(lines)):
+            other, q, c, d = lines[i]
+            if other != axis or q - p > MAX_FT * ppf:
+                break
             lo, hi = max(a, c), min(b, d)
-            if other == axis and MIN_FT * ppf <= q - p <= MAX_FT * ppf and hi - lo >= MIN_RUN_FT * ppf:
+            if hi - lo >= MIN_RUN_FT * ppf:
                 out.append((axis, p, q, lo, hi))
     return out
 
 
-def hatched(band: Band, segs) -> bool:
-    """Slanted lines run across it. Pure."""
+def slanted(segs) -> tuple[list, list]:
+    """The middles of the slanted lines as sorted (across, along), one list per
+    band axis. Pure."""
+    middles = [((x0 + x1) / 2, (y0 + y1) / 2) for x0, y0, x1, y1, *_ in segs
+               if abs(x0 - x1) >= 1 and abs(y0 - y1) >= 1]
+    return sorted((y, x) for x, y in middles), sorted(middles)
+
+
+def hatched(band: Band, middles: tuple[list, list]) -> bool:
+    """Slanted lines run across it (`middles`: from `slanted`). Pure."""
     axis, p, q, lo, hi = band
     n = 0
-    for x0, y0, x1, y1, *_ in segs:
-        if abs(x0 - x1) < 1 or abs(y0 - y1) < 1:
-            continue
-        x, y = (x0 + x1) / 2, (y0 + y1) / 2
-        along, across = (x, y) if axis == 0 else (y, x)
-        n += lo <= along <= hi and p <= across <= q
+    for i in range(bisect.bisect_left(middles[axis], (p,)), len(middles[axis])):
+        across, along = middles[axis][i]
+        if across > q or n >= MIN_HATCH:
+            break
+        n += lo <= along <= hi
     return n >= MIN_HATCH
 
 
@@ -101,11 +113,25 @@ def narrow(footings: list[Band], strips: list[Band], ppf: float) -> list[tuple[B
     def size(b):
         return b[2] - b[1]
 
+    # A hatched demolition sheet holds up to 19,000 strips, so only those on the
+    # same centre line are held against a footing.
+    lines = sorted((s[0], (s[1] + s[2]) / 2, i) for i, s in enumerate(strips))
+    near = {}  # strip -> the narrowest footing on it
+    widest = {}
+    for footing in footings:
+        middle = (footing[1] + footing[2]) / 2
+        for k in range(bisect.bisect_left(lines, (footing[0], middle - CENTRE_FT * ppf - 1)), len(lines)):
+            axis, at, i = lines[k]
+            if axis != footing[0] or at > middle + CENTRE_FT * ppf + 1:
+                break
+            if on(footing, strips[i]):
+                widest[footing] = max(widest.get(footing, 0), size(strips[i]))
+                if i not in near or size(footing) < size(near[i]):
+                    near[i] = footing
     out = {}
-    for strip in strips:
-        footing = min((f for f in footings if on(f, strip)), key=size, default=None)
-        if footing and size(footing) - max(size(s) for s in strips if on(footing, s)) >= SHORT_FT * ppf:
-            out.setdefault(footing[:3], (footing, strip))
+    for i, footing in sorted(near.items()):
+        if size(footing) - widest[footing] >= SHORT_FT * ppf:
+            out.setdefault(footing[:3], (footing, strips[i]))
     return list(out.values())
 
 
@@ -177,7 +203,8 @@ def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:
         if demo is None or ppf not in (plan_match.page_scales(demo) or []):
             return None, None, []
         segs, lines = _segs(demo), _grid(demo)
-        return demo, lines, [b for b in bands(dashed(segs, lines), ppf) if hatched(b, segs)]
+        middles = slanted(segs)
+        return demo, lines, [b for b in bands(dashed(segs, lines), ppf) if hatched(b, middles)]
 
     archs = [r for r in rows if r.discipline == "architectural" and r.sheet_kind == "plan" and r not in demos]
     for s in pages:

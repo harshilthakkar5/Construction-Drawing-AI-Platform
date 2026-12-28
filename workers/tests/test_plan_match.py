@@ -475,3 +475,22 @@ def test_differences_that_are_not_reported_still_count_against_the_alignment(mon
     monkeypatch.setattr(rc, "MAX_DIFF_SHARE", 0.1)
     _, _, _, (findings, notes) = compare(build(near, far))
     assert findings == [] and any("set aside" in n for n in notes)
+
+
+def test_a_column_turned_on_the_sheet_is_drawn_there():
+    """VA San Diego AE002A: a W-shape at a slant is a filled polygon and loose lines, not a rectangle,
+    and was reported as "does not show"."""
+    page = fitz.open().new_page(width=400, height=300)
+    shape = page.new_shape()
+    shape.draw_polyline([(100, 100), (111, 101), (110, 112), (99, 111)])
+    shape.finish(color=None, fill=(1, 1, 1), closePath=True)
+    shape.commit()
+    assert pm._drawn_at(page, fitz.Rect(99, 100, 111, 112))
+    assert not pm._drawn_at(page, fitz.Rect(200, 100, 212, 112))
+
+
+def test_a_box_of_a_size_no_matched_column_has_is_not_a_missing_column():
+    """VA San Diego AE104: door frames and wall panels hold stipple too. Only a size that lined up,
+    either way round, is a column."""
+    _, _, _, (findings, _) = compare(build(COLUMNS, COLUMNS + [(36, 20, 3.7, 1)]))
+    assert findings == []

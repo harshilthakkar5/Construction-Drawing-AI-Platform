@@ -31,7 +31,7 @@ import statistics
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 3
+MAP_VERSION = 4
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3
@@ -126,10 +126,13 @@ def read_page(page, sheet: str | None = None) -> dict:
         notes += [{"detail": d, "sheet": s, "about": about, "bbox": [round(v, 2) for v in block["bbox"]]}
                   for d, s, about in notes_of(said) if len(subject(about)) >= 2]
         for line in block.get("lines", []):
-            for span in line["spans"]:
-                token = span["text"].strip().upper()
+            sizes = [(span["text"], span["size"]) for span in line["spans"]]
+            if len(sizes) > 1:  # "1" and "9" kerned apart are one number (VA San Diego AE552's detail 19)
+                sizes.append(("".join(t for t, _ in sizes), min(z for _, z in sizes)))
+            for text, size in sizes:
+                token = text.strip().upper()
                 if _NUMBER.match(token):
-                    printed[token] = max(printed.get(token, 0.0), round(span["size"], 2))
+                    printed[token] = max(printed.get(token, 0.0), round(size, 2))
     links = [{"detail": c["detail"], "sheet": c["sheet"], "bbox": [round(v, 2) for v in c["rect"]]}
              for c in callouts.any_callouts(callouts.display_words(page))]
     return {"details": details, "links": links, "printed": printed, "notes": notes}
@@ -197,6 +200,9 @@ def missing_details(sources, targets) -> list[dict]:
             t = by_sheet.get(sheet)
             # A sheet not in the set is dangling_reference's finding.
             if t is None or len(t["details"]) < MIN_TITLED or num in t["details"]:
+                continue
+            # "21B" where the sheet titles 21: view B of it, labelled in small print ("B. DOOR HEAD").
+            if num[-1].isalpha() and num[:-1] in t["details"]:
                 continue
             sizes = [t["printed"][n] for n in t["details"] if n in t["printed"]]
             if not sizes or t["printed"].get(num, 0.0) >= LARGE_SHARE * statistics.median(sizes):

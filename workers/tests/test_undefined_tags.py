@@ -71,3 +71,9 @@ def test_a_row_with_the_tag_and_its_name_names_it():
 def test_rows_never_make_a_family_count():
     # 7952's curtain wall list: rows alone must not turn its other CCW tags into findings.
     assert run("CCW-1 CURTAIN WALL\nCCW-2 CURTAIN WALL\nCCW-3 CURTAIN WALL", "CCW-550") == []
+
+
+def test_insulation_values_are_not_a_tag_family():
+    """VA San Diego GI006: "INSULATED TO A MINIMUM INSTALLED LEVEL OF R-8"."""
+    named = "R-13: BATT INSULATION\nR-19: BATT INSULATION\nR-21: BATT INSULATION"
+    assert run(named, "DUCTS SHALL BE INSULATED TO AN INSTALLED LEVEL OF R-8, UNLESS IN CONDITIONED SPACE") == []

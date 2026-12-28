@@ -303,3 +303,26 @@ def test_a_voltage_over_a_sheet_number_is_no_detail():
     target[1]["printed"] = {"1": 20, "2": 20, "3": 20}
     source = (_page("p2", "E-400", 2), _entry(links=[("208V", "E-501"), ("9", "E-501")]))
     assert [m["detail"] for m in dm.missing_details([source], [target])] == ["9"]
+
+
+def test_a_lettered_view_of_a_titled_detail_is_not_missing():
+    """VA San Diego: "21B/AE644" is the view "B. DOOR HEAD" of detail 21."""
+    doc = _set(note="HEAD PER 21B/S4.02")
+    assert dm.missing_details(_entries(doc), _entries(doc)) == []
+    doc = _set(note="HEAD PER 24B/S4.02")
+    assert [m["detail"] for m in dm.missing_details(_entries(doc), _entries(doc))] == ["24B"]
+
+
+def test_a_number_kerned_into_two_pieces_is_one_number():
+    """AE552's detail number "19" is stored as "1" and "9"."""
+    line = lambda *spans: {"lines": [{"dir": (1, 0), "bbox": (100, 390, 114, 404), "spans": [
+        {"text": t, "size": 14.0, "bbox": (100 + 7 * i, 390, 107 + 7 * i, 404)} for i, t in enumerate(spans)]}],
+        "bbox": (100, 390, 114, 404)}
+
+    class Page:
+        rotation_matrix = fitz.Matrix(1, 1)
+
+        def get_text(self, kind, **_):
+            return {"blocks": [line("1", "9")]} if kind == "dict" else []
+
+    assert dm.read_page(Page())["printed"]["19"] == 14.0

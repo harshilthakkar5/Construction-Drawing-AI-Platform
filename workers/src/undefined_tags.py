@@ -86,6 +86,9 @@ def undefined_tags(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding
         if len(members) < MIN_NAMED or family in scheduled:
             continue
         tags = {n for f, n in bare if f == family}
+        # "DUCTS … INSTALLED LEVEL OF R-8" beside "R-13 BATT INSULATION": the family is R-values.
+        if family == "R" and any(_insulation(c.text.upper(), a, b) for _, c, a, b in members.values()):
+            continue
         if any(normalize(f"{family}{n}") in sheets for n in tags | set(members)):
             continue  # the family is sheet numbers
         missing = sorted(tags - set(members))

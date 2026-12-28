@@ -54,6 +54,7 @@ from __future__ import annotations
 import hashlib
 import doc_errors
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 from classify import PREFIX_TO_DISCIPLINE, prefix_discipline
@@ -186,6 +187,8 @@ _MARK_COLUMN = re.compile(r"(?m)^\s*(?:[A-Z]+ ){0,3}MARK\s*$")  # "MARK", or "RE
 # Below this many sheet numbers read, the set's numbering FORMAT is unknown and
 # every reference would look dangling.
 MIN_KNOWN_SHEETS = 2
+# Sheets a two-letter prefix needs before it counts as one of the set's own.
+MIN_OWN_PREFIX = 3
 
 
 @dataclass(frozen=True)
@@ -268,8 +271,13 @@ def signature(normalized: str) -> tuple[str, int, bool] | None:
     return m.group(1), len(m.group(2)), bool(m.group(3))
 
 
-def _discipline_prefix(prefix: str) -> bool:
-    return prefix in PREFIX_TO_DISCIPLINE
+def _own_prefixes(pages: list[Page]) -> set[str]:
+    """The letters this set's sheets carry: the table's, and a pair it does not list on
+    MIN_OWN_PREFIX or more of them (VA San Diego's AE, SF, SJ, after the National CAD Standard)."""
+    used = Counter(sig[0] for p in pages if p.sheet_number and (sig := signature(normalize(p.sheet_number))))
+    return set(PREFIX_TO_DISCIPLINE) | {
+        k for k, n in used.items() if len(k) == 2 and n >= MIN_OWN_PREFIX and prefix_discipline(k)
+    }
 
 
 def page_label(page: Page) -> str:
@@ -453,11 +461,12 @@ _STACKED_CALLOUT = re.compile(r"(?m)^[ \t]*\d{1,2}[ \t]*\n[ \t]*" + _SHEET_TOKEN
 def stacked_references(text: str) -> list[tuple[str, int, int]]:
     """(token, start, end) of every stacked detail callout. Pure."""
     # A bare token ("L5", "F2A") under a number is a tag or a mark; a sheet a
-    # callout points at is written with a dot or a hyphen.
+    # callout points at is written with a dot or a hyphen, or two letters and three digits
+    # (VA San Diego: "17" over "AE630", a sheet never issued; bidder RFI 8417922).
     return [
         (m.group(1), m.start(1), m.end(1))
         for m in _STACKED_CALLOUT.finditer(text.upper())
-        if "." in m.group(1) or "-" in m.group(1)
+        if "." in m.group(1) or "-" in m.group(1) or re.match(r"[A-Z]{2}\d{3}", m.group(1))
     ]
 
 
@@ -518,6 +527,7 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
     for chunk in chunks:
         by_page.setdefault(chunk.page_id, []).append(chunk)
     listed: set[str] = set()
+    letters = _own_prefixes(pages)
     found = False
     for page_id, page_chunks in by_page.items():
         if not any(_INDEX_HEADING.search(c.text.upper()) for c in page_chunks):
@@ -534,7 +544,7 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
                 sig = signature(ref)
                 if m.start(1) in pointed:
                     continue
-                if sig and _discipline_prefix(sig[0]):
+                if sig and sig[0] in letters:
                     tokens.add(ref)
         if len(tokens) >= MIN_INDEX_ENTRIES:
             found = True
@@ -576,7 +586,8 @@ _PACKAGE_AFTER = re.compile(r"-(\d{1,2})(?![\d.])")
 _SHORT_SHEET = r"([A-Z]{1,2}-?\d{1,2})(?![\w/-]|\.\d)"
 _SHORT_REF = re.compile(
     r"\b(?:SEE|REFER(?:ENCE)?(?:\s+TO)?|REF\.?|PER|DETAILS?|DET\.?)\s+(?:[A-Z]+\s+){0,2}(?:\d{1,2}|[A-Z])\s*/\s*"
-    + _SHORT_SHEET + r"|\bSHEETS?\s+" + _SHORT_SHEET
+    # On one line: "REMOVED PER STRUC." over "SHEETS" over the next keynote's tag, "D5" (VA San Diego AE100B).
+    + _SHORT_SHEET + r"|\bSHEETS?[ \t]+" + _SHORT_SHEET
 )
 _SHORT_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:\d{1,2}|[A-Z])\s*/\s*" + _SHORT_SHEET)
 # Different short sheet numbers a set must point at before they are a leftover numbering. Over 18 sets
@@ -589,6 +600,8 @@ def old_numbering(pages: list[Page], chunks: list[Chunk]) -> list[Finding]:
     says "SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE", "REFER TO 8/DA4". One finding for the whole set. Pure."""
     by_page = {p.id: p for p in pages}
     known = {normalize(p.sheet_number) for p in pages if p.sheet_number}
+    # A number the title-block step could not file ("Dwg of SP1") is still in its box.
+    boxes = {normalize(w) for p in pages for w in (p.region_text or "").split()}
     fewest: dict[str, int] = {}  # discipline -> digits of its shortest sheet number
     for sig in filter(None, map(signature, known)):
         d = prefix_discipline(sig[0])
@@ -606,7 +619,7 @@ def old_numbering(pages: list[Page], chunks: list[Chunk]) -> list[Finding]:
             for token, start, end in found:
                 ref = normalize(token)
                 sig = signature(ref)
-                if ref in known or not sig or sig[1] >= fewest.get(prefix_discipline(sig[0]), 0):
+                if ref in known or ref in boxes or not sig or sig[1] >= fewest.get(prefix_discipline(sig[0]), 0):
                     continue
                 hits.setdefault(ref, []).append(_evidence(page, chunk, _quote(chunk.text, start, end), term=token))
     if len(hits) < MIN_OLD_NUMBERS:
@@ -676,6 +689,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         sig = signature(normalize(p.sheet_number))
         if sig:
             marks_by_prefix.setdefault(sig[0], set()).update(c for c in ".-" if c in p.sheet_number)
+    letters = _own_prefixes(pages)
     index_pages = index_page_ids(chunks)
     # Per word, so a reference must stand alone: "S400" is not in "S4000-1".
     title_block_text = " ".join(normalize(w) for p in pages for w in (p.region_text or "").split())
@@ -726,7 +740,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
                 continue
             # A letter no sheet of the set carries is a table row under its row
             # number ("5" over "FS-110", a 110-inch screen: 9610).
-            if stacked and not any(c in token for c in marks_by_prefix.get(prefix, "")):
+            if stacked and not (any(c in token for c in marks_by_prefix.get(prefix, ""))
+                                or (not marks_by_prefix.get(prefix, ".") and token.isalnum())):
                 continue
             # A set that never writes a dot in this letter's sheets does not
             # start now: "[F/P-0.25]W/30" is a code formula (9610), and
@@ -738,7 +753,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             # sheet from a mark. A trailing letter that differs ("S-501" in a
             # set numbered S-101P) is weaker evidence rather than none: it may
             # be a sheet from another package. It is kept, and marked low.
-            if not _discipline_prefix(prefix):
+            if prefix not in letters:
                 continue
             # A pointer at a sheet of a letter the set uses, numbered with 3+
             # digits but unlike its sheets, is an OLD sheet number: 9361's
@@ -819,7 +834,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         evidence = _one_per_page_first(seen)
         token = raw_form[ref]
         prefix = signature(ref)[0]
-        discipline = PREFIX_TO_DISCIPLINE[prefix].replace("_", " ")
+        discipline = (prefix_discipline(prefix) or "other").replace("_", " ")
         if ref in renumbered:
             confidence = "medium"
         elif ref in off_pattern:
@@ -1651,7 +1666,9 @@ _ABBREV_DEFINITION = re.compile(
 # reprints UL text, "Width to be determined on the basis of protection
 # thickness and column size".
 _RULE_GIVEN = re.compile(
-    r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH)\b"
+    r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH|"
+    # "FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%" (VA San Diego SJ531)
+    r"(?:AT|AS|FROM)\s+THE\s+(?:GREATER|LESSER|LARGER|SMALLER)\s+OF)\b"
 )
 # "DETERMINED BY <what decides it>": Bartillon's Halton sheet, "VFD PHYSICAL DIMENSIONS TO BE
 # DETERMINED BY" over "MOTOR HORSEPOWER AND VOLTAGE." A BY at a line's end carries on onto the

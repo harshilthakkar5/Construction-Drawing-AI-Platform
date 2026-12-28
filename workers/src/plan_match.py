@@ -608,6 +608,15 @@ def differences(al: Alignment, a: SheetGeometry, b: SheetGeometry) -> list[Diffe
     fills_a = {x.fill for x, _ in al.inliers}
     fills_b = {y.fill for _, y in al.inliers}
 
+    sizes = [(y.w, y.h) for _, y in al.inliers]
+
+    def known_size(w: float, h: float) -> bool:
+        """A column of a size that lined up, either way round, at B's scale. A lone box of any other size is
+        a door frame, a wall panel or a fixture (VA San Diego AE104), too weak to call a missing column."""
+        def close(u: float, v: float) -> bool:
+            return abs(u - v) <= max(1.0, 0.1 * max(u, v))
+        return any((close(w, u) and close(h, v)) or (close(w, v) and close(h, u)) for u, v in sizes)
+
     def column(e: Element, ptft: float, fills: set) -> bool:
         return (
             MIN_SIDE_FT * ptft <= min(e.w, e.h)
@@ -692,13 +701,14 @@ def differences(al: Alignment, a: SheetGeometry, b: SheetGeometry) -> list[Diffe
             if not _at_edge(e, edge, PLACE_TOL_FT * ptft_a) and not split(e, over):
                 out.append(Difference("size", e, over, reported=inside))
         else:
-            out.append(Difference("only_a", e, None, reported=inside and not _drawn_at(b.page, mapped)))
+            out.append(Difference("only_a", e, None, reported=inside and known_size(mapped.width, mapped.height)
+                                  and not _drawn_at(b.page, mapped)))
     for o in theirs:
         if id(o) in claimed or _has_partner(o, mine, al, tol_b):
             continue
         x0, y0 = al.to_a(o.x0, o.y0)
         x1, y1 = al.to_a(o.x1, o.y1)
-        shown = covered(o.cx, o.cy) and not _drawn_at(a.page, fitz.Rect(x0, y0, x1, y1))
+        shown = covered(o.cx, o.cy) and known_size(o.w, o.h) and not _drawn_at(a.page, fitz.Rect(x0, y0, x1, y1))
         out.append(Difference("only_b", None, o, reported=shown))
     return out
 
@@ -747,13 +757,16 @@ def _shapes(page: fitz.Page) -> list[tuple[tuple, tuple | None]]:
                 continue
             if d.get("type") in ("f", "fs") and d.get("fill") is not None and len(items) == 1 and items[0][0] == "re":
                 out.append((tuple(r), tuple(round(c, 2) for c in d["fill"])))
+            # A column turned on the sheet is a filled polygon, its outline a line a piece (VA San Diego).
+            elif d.get("type") == "f" and len(items) >= 3 and all(t[0] == "l" for t in items):
+                out.append((tuple(r), tuple(round(c, 2) for c in d.get("fill") or ())))
             elif d.get("type") in ("s", "fs") and (items[0][0] in ("re", "qu") or (len(items) >= 3 and all(t[0] == "l" for t in items))):
                 out.append((tuple(r), None))
         return out
 
     import page_memo
 
-    return page_memo.memo("shapes@1", page, compute)
+    return page_memo.memo("shapes@2", page, compute)
 
 
 def _another_piece(page: fitz.Page, part: Element, whole: fitz.Rect) -> bool:
