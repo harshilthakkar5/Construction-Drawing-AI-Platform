@@ -372,3 +372,30 @@ After them: band hall 0 findings, Gatesville 2, both real. Not an unseen result 
 Neither set has bidder questions (Gatesville's four addenda ask none), so nothing here says what was MISSED. About 40 Gatesville sheets have no text layer and were not read. The band hall's column marks are drawn, not text, so its COLUMN SCHEDULE was not checked.
 
 Sources: `https://matous-docs-files.s3.us-west-2.amazonaws.com/Stillhouse+Branch+Wastewater+Treatment+Facility+Improvements/GATESVILLE-WWTP-Plans+CONFORMED+SET.pdf`; solicitation W9126G-19-B-3286.
+
+## Unseen sets, ninth run (30 Dec 2026): two sets whose bidders asked questions
+
+Searched for sets that post both the original drawings and the bidders' questions. Same rules: the code as committed, no AI, OCR off, judged before any change; the addenda are the answer key only.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Madison 9359, Country Grove Park Shelter (new shelter: foundation walls, block walls, slab) | 38 | 1 | 1 | 0 | 0 | 0 |
+| Madison 8238, Metro Transit Phase 1 (bus wash addition on grade beams and helical piles) | 109 | 8 | 2 | 0 | 0 | 6 |
+| **All sixteen unseen sets** | 2,293 | 201 | 29 | 34 | 3 | 135 |
+
+**3 of 9 real, all three about structure; still 32% over the sixteen unseen sets** (unclear left out). Real: 2/A500 circles the canopy column with 2/A501, a detail A501 does not have; 8238's S-551 points at S-541, which is not in the set; its strip footing SF1.5 has no footing schedule anywhere.
+
+**Bidder questions: the untouched code found 0 of the 2 the drawings could reveal.** Three more need the specifications, the soils report or the bid form.
+
+- 9359 Q5, "structural says 100 ft, grading says 976": **now found** (`datum_conflict`, `floor_not_tied`). Over the 23 local sets it fires there and on 9358, whose civil sheets print FFE 866.50 while 19 building sheets measure from 100'-0"; both real.
+- 8238 QB, "what are the existing floor thicknesses for demolition?": still missed. No check: most renovation sets leave an existing thickness to the field, so asking every time would be noise.
+
+Changed afterwards:
+
+- A sheet number written UPWARDS ("SEE 2 / A-101" along a match line) is no symbol with the grid bubble above it (four false findings on 8238). `MAP_VERSION` 5: stored maps are read again.
+- "REFERENCE A-800 SHEETS" / "SHEET A-800'S" names a run of sheets, so "SEE SHEET A-800" beside it is no missing sheet.
+- `wall_without_section`: a section marked TYP speaks for the other pieces of the same straight wall.
+- `SL` sheets (site lighting) are electrical, not structural (9359, 8587).
+- `pier_rings` compared every line of a sheet with every possible centre in plain Python: about 4 minutes on 8238's S-101 for each of two checks. Now arrays and one reading for both: 10 s, the same rings on every page compared.
+
+Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9359` (and 8238). Title-block boxes: 9359 `.885,.883,.11,.085`; 8238 `.925,.945,.065,.033`.

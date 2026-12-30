@@ -35,6 +35,9 @@ import re
 from collections import Counter
 
 import fitz
+import numpy as np
+
+import page_memo
 
 MIN_DIA_IN, MAX_DIA_IN, DIA_STEP_IN = 18, 60, 6
 MIN_VOTES = 8
@@ -77,11 +80,14 @@ def ring_centres(pieces: list[tuple[float, float, float, float]], radius: float)
         for s in (1, -1):
             votes[(round(x - s * uy * radius), round(y + s * ux * radius))] += 1
     tol = max(0.8, 0.12 * radius)
+    # Arrays, not a loop over every piece for every centre: 4 minutes a sheet on 8238 S-101 (33,000 pieces).
+    xs_all, ys_all = np.array([p[:2] for p in pieces]).reshape(-1, 2).T
     out = []
     for (cx, cy), n in votes.items():
         if n < MIN_VOTES:
             continue
-        near = [(x, y) for x, y, _, _ in pieces if abs(math.hypot(x - cx, y - cy) - radius) < tol]
+        mask = np.abs(np.hypot(xs_all - cx, ys_all - cy) - radius) < tol
+        near = list(zip(xs_all[mask].tolist(), ys_all[mask].tolist()))
         sectors = {int(((math.degrees(math.atan2(y - cy, x - cx)) + 360) % 360) // 30) for x, y in near}
         if len(sectors) >= MIN_SECTORS:
             xs, ys = [p[0] for p in near], [p[1] for p in near]  # middle of the extremes: uneven coverage pulls a mean
@@ -97,11 +103,11 @@ def _bezier(p0, p1, p2, p3, t):
     return pt, tg
 
 
-def _pieces(page, longest: float) -> list[tuple[float, float, float, float]]:
+def _pieces(drawings, longest: float) -> list[tuple[float, float, float, float]]:
     """(mid x, mid y, unit dx, unit dy) of every short straight piece, and four samples
     along every curve (a circle drawn as four curves is otherwise four votes)."""
     out = []
-    for d in page.get_cdrawings():
+    for d in drawings:
         for it in d["items"]:
             if it[0] == "l":
                 (ax, ay), (bx, by) = it[1], it[2]
@@ -119,10 +125,14 @@ def _pieces(page, longest: float) -> list[tuple[float, float, float, float]]:
 
 def pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
     """(x, y, diameter in inches) of every pier ring, in DISPLAY space."""
-    found = []
+    return page_memo.memo(f"pier_rings@1:{ppf}", page, lambda: _pier_rings(page, ppf))  # two checks ask
+
+
+def _pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
+    found, drawings = [], page.get_cdrawings()
     for dia in range(MIN_DIA_IN, MAX_DIA_IN + 1, DIA_STEP_IN):
         r = dia / 24 * ppf
-        found += [(x, y, dia, n) for x, y, n in ring_centres(_pieces(page, max(1.0, 0.7 * r)), r)]
+        found += [(x, y, dia, n) for x, y, n in ring_centres(_pieces(drawings, max(1.0, 0.7 * r)), r)]
     # A ring with a word inside is a section symbol or a grid bubble ("1" over "S2.206"), not a pier.
     words = [((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) for w in page.get_text("words")]
     out: list[tuple[float, float, float, int]] = []

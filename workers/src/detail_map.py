@@ -31,7 +31,7 @@ import statistics
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 4
+MAP_VERSION = 5
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3

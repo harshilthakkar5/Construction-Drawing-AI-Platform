@@ -45,6 +45,7 @@ def test_demolition_and_equipment_sheets_have_numbers():
     from classify import confident_sheet_from_region
 
     assert confident_sheet_from_region("SD101A") == ("SD101A", "structural")
+    assert confident_sheet_from_region("SL100") == ("SL100", "electrical")
     assert confident_sheet_from_region("MD101")[1] == "mechanical"
     assert confident_sheet_from_region("QD101C")[1] == "other"
     assert confident_sheet_from_region("Q-101") == ("Q-101", "other")

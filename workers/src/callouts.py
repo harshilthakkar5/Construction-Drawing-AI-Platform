@@ -69,10 +69,15 @@ def section_callouts(words: list[tuple], sheet: str) -> list[dict]:
         if rfi_checks.normalize(text) != want:
             continue
         cx, cy, height = (s[0] + s[2]) / 2, (s[1] + s[3]) / 2, s[3] - s[1]
+        # "SEE 2 / A-101" written up a match line under grid bubble 23 is no symbol "23" (8238 A-101).
+        # An elevation marker's sheet may be written upwards too ("7" over "I-403"), but with no slash before it.
+        upright = height > 1.5 * (s[2] - s[0]) and any(
+            abs((w[0] + w[2]) / 2 - cx) <= (s[2] - s[0]) / 2 and -1 <= w[1] - s[3] <= s[2] - s[0]
+            for w in words if w[4].strip().endswith("/"))
         # "7 A-410" in one tag: the number beside the sheet is the detail, not a
         # room number printed above it (Denver A-410's "153").
         above = [(s[1] - n[3], n) for n in numbers
-                 if abs((n[0] + n[2]) / 2 - cx) <= (s[2] - s[0]) / 2 and -0.5 * height <= s[1] - n[3] <= 2 * height]
+                 if not upright and abs((n[0] + n[2]) / 2 - cx) <= (s[2] - s[0]) / 2 and -0.5 * height <= s[1] - n[3] <= 2 * height]
         beside = [n for n in numbers if abs((n[1] + n[3]) / 2 - cy) <= height / 2 and 0 <= s[0] - n[2] <= height]
         if above and beside:
             n = min(beside, key=lambda w: s[0] - w[2])

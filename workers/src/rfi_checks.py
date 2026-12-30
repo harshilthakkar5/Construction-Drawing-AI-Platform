@@ -414,7 +414,8 @@ _KEYWORD_REF = re.compile(
 # "S400x-1 SERIES" (9361); "REFERENCE SHEET I-100'S" is I-101A, I-101B ... (8981),
 # "REFER TO M200 SHEETS" is M201N, M202N ... (8595)
 _SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+(?:SERIES|SHEETS)\b|['\u2019]S\b")
-_SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})\s+SERIES\b")
+# "REFERENCE A-800 SHEETS", "REFERENCE SHEET A-800'S": 8238's A-801 to A-803, which A-301 calls "SHEET A-800".
+_SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})(?:\s+(?:SERIES|SHEETS)\b|['\u2019]S\b)")
 # "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 

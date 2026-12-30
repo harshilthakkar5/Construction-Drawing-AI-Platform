@@ -60,6 +60,7 @@ PREFIX_TO_DISCIPLINE: dict[str, str] = {
     "AG": "architectural",  # general: index, wall types, code plan (7662 AG001)
     "AI": "architectural",  # interiors (9782 AI101)
     "PA": "other",  # parking consultant (7952 PA-100.1): striping and signage on the architect's plans
+    "SL": "electrical",  # site lighting (8587 SL101, 9359 SL100)
     "SD": "structural",  # demolition, as AD (8981 SD101A)
     "MD": "mechanical",
     "PD": "plumbing",

@@ -1971,6 +1971,41 @@
    "subject": "Wall at 7/S-301: 8\" in the section, about 18\" on S-101",
    "verdict": "false",
    "why": "the 8\" belongs to the elevator pit section above"
+  },
+  {
+   "set": "9359",
+   "check": "datum_conflict",
+   "subject": "Building's 100'-0\" not tied to civil's finished floor 976.00'",
+   "verdict": "real",
+   "why": "Bidder question 5; Addendum 1 added \"FIN. FLOOR ELEVATION 976.00' = 100'-0\"\" to C1.5 and S100"
+  },
+  {
+   "set": "9359",
+   "check": "missing_detail",
+   "subject": "Detail 2/A501 referenced but not on A501",
+   "verdict": "real",
+   "why": "2/A500 circles the canopy column and its footing with 2/A501; A501 has 2A (coping) and 2B (roof edge) and no column detail 2 (the column is on S300)"
+  },
+  {
+   "set": "9358",
+   "check": "datum_conflict",
+   "subject": "Building's 100'-0\" not tied to civil's finished floor 866.50'",
+   "verdict": "real",
+   "why": "C 301 to C 501 print the shelter's FFE as 866.50, 19 building sheets measure from 100'-0\", and no sheet joins them (the same question 9359's bidder asked)"
+  },
+  {
+   "set": "8238",
+   "check": "dangling_reference",
+   "subject": "Sheet S-541 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-551's shear connection note 5 sends the reader to 5/S-541; the index stops at S-521 then S-551, where the coping detail is number 7"
+  },
+  {
+   "set": "8238",
+   "check": "schedule_missing",
+   "subject": "No footing schedule in the set, but S-501 refers to one",
+   "verdict": "real",
+   "why": "15/S-501 marks the stoop footings SF1.5 and 11/S-501 leaves strip footing reinforcing to a schedule; no sheet has one"
   }
  ]
 }

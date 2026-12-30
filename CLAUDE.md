@@ -2746,8 +2746,9 @@ false one is a question someone has to answer:
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
     rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven; a 383-sheet VA
     hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
-    turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen. Quote 32%, the
-    fourteen unseen sets together, for new drawings until another unseen set is run.
+    turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen;
+    a park shelter (9359: 1 real) and a bus wash addition (8238: 2 real, 6 false) sixteen, the first two picked because their bidders asked questions (0 of 2 findable
+    ones found by the untouched code, 1 after). Quote 32%, the sixteen unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2890,6 +2891,7 @@ false one is a question someone has to answer:
     EXISTING label beside it, or at the end of that label's leader line, is skipped. Low confidence. Over every local
     set it fires only on S200: Q35, Q36 and two more uncut runs (the W24 wall at the top, a short W30 return). Linked
     to F02. Not read: 9782's foundation plans, whose titles are not in the text layer.
+    A section marked TYP also speaks for the next piece of the same straight wall across an opening (8238 S-101), never across a wall that meets it.
   * `wall_material_conflict` (`workers/src/wall_materials.py`, PDF) — a foundation plan cuts a CMU-wall section and a
     concrete-wall section through walls it draws ALIKE. Warner Park (9502) bidder Q26/Q27: S200 cuts 7/S800 "TYP REINF'D
     CMU WALL" through the W28 wall, drawn like the W30 wall 1/S800 "CONCRETE FROST WALL" cuts (concrete up to the floor,
@@ -2955,6 +2957,9 @@ false one is a question someone has to answer:
   * `datum_conflict` (`workers/src/datums.py`, text) — the project's floor tied to two civil elevations: 9502 P201 "ARCHITECTURAL FFE: 0.00' /
     CIVIL FFE: 862.00'" beside A100's 100'-0" = 862.00'. Two SHEETS measuring from 0 and 100 is a convention, one sheet doing both is not. Medium,
     CE-01-03. Its only finding over the eight sets. Both are `SET_CODE_CHECKS`: kept whatever sheets the review read.
+    Also NO tie at all (`floor_not_tied`): civil prints ONE finished floor ("FF: 976.00"), three or more A / S sheets measure from 100'-0", and no
+    sheet joins them, prints the civil value on a building sheet, or puts 100'-0" on a civil one (9359 bidder question 5; the addendum added the note). Silent
+    when a numbered C, A, S or G sheet has no text. Fires on 9359 and 9358 only over the 23 local sets.
   * `stair_gap` (`workers/src/stairs.py`, text) — cast-in-place steps whose construction is not in the set (9358 AS1.2 "CAST IN PLACE CONCRETE
     STEPS - SEE CIVIL", and no civil sheet mentions stairs, steps or stoops; a note pointing nowhere needs structural and civil both
     silent), or a flight that does not add up (A3.5 "16 RISERS @ 7" = 9'-7""; allows 1/8" a riser). Pan and precast stairs are the

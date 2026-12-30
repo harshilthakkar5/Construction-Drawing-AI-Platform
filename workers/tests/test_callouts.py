@@ -58,6 +58,16 @@ def _detail_sheet():
     return doc, page
 
 
+def test_a_match_line_note_written_upwards_takes_no_grid_bubble_above_it():
+    """8238 A-101: "SEE 2 / A-101" runs up the match line under grid bubble 23."""
+    words = [(1146, 1457, 1156, 1467, "23", None), (1145, 1496, 1155, 1522, "A-101", None),
+             (1145, 1524, 1155, 1527, "/", None), (1145, 1529, 1155, 1535, "2", None)]
+    words = [(*w[:5], w[:4]) for w in words]
+    assert callouts.any_callouts(words) == []
+    # An elevation marker with its sheet written upwards has no slash: 8981's "7" over "I-403".
+    assert [c["detail"] for c in callouts.any_callouts([w for w in words if w[4] != "/"])] == ["23"]
+
+
 def test_a_reference_only_title_is_a_detail_title_and_its_deferral_is_found():
     doc, page = _detail_sheet()
     titles = {n: t for n, t, _ in review_aids.detail_titles(review_aids._display_lines(page))}

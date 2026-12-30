@@ -27,6 +27,9 @@ MIN_PIECE_FT = 3.0          # a wall line at least this long
 MIN_WALL_IN, MAX_WALL_IN = 4.0, 24.0
 MIN_RUN_FT = 12.0           # shorter runs are returns and pilasters
 NEAR_FT = 8.0               # a section symbol this close cuts the run
+SAME_LINE_FT = 1.0          # two pieces of one straight wall sit this close to one line
+OPENING_FT = 14.0           # and are parted by no more than an overhead door
+TYP_PT = 40.0               # a TYP printed this close to a section symbol belongs to it
 JOIN_FT = 2.0               # another wall ending this close splits a run
 MIN_RUNS = 4
 MIN_CUT_SHARE = 0.6         # the plan cuts at least this share of its runs
@@ -176,6 +179,18 @@ def uncut(runs: list[Seg], symbols: list[tuple[float, float]], ppf: float) -> tu
     return missing, len(long_runs)
 
 
+def typical_on_line(run: Seg, runs: list[Seg], typical: list[tuple[float, float]], ppf: float) -> bool:
+    """Whether a section marked TYP cuts another piece of the same straight wall: 8238 S-101's
+    "6/S-501 TYP" speaks for the wall on both sides of its door openings. Not across a wall that
+    meets it (no gap), as in `split_at_joins`. Pure."""
+    return any(
+        other != run and _same_angle(_angle(run), _angle(other), 0.05)
+        and max(_along(p, run)[1] for p in other) <= SAME_LINE_FT * ppf
+        and JOIN_FT / 2 * ppf < min(math.dist(p, q) for p in run for q in other) <= OPENING_FT * ppf and is_cut(other, typical, ppf)
+        for other in runs
+    )
+
+
 def render(page):
     """The page in grey at ZOOM, as a numpy array (display space)."""
     import numpy as np
@@ -317,6 +332,9 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders) and not table_row(r, words)
             and not off_plan(r, page.rect, titles)]
     missing, total = uncut(runs, symbols, ppf)
+    typ = [((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) for w in words if re.match(r"TYP(?:ICAL)?\b", w[4], re.I)]
+    typical = [s for s in symbols if any(math.dist(s, t) <= TYP_PT for t in typ)]
+    missing = [r for r in missing if not typical_on_line(r, runs, typical, ppf)]
     return [(r, mark_on(r, words, ppf)) for r in missing], total, None
 
 

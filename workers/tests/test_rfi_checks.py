@@ -1546,6 +1546,9 @@ def test_a_series_named_once_speaks_for_every_mention():
     series = chunk("c2", "p4", "SEE DOOR SCHEDULE ON T-600 SERIES")
     assert len(dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600")])[0]) == 1
     assert dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600"), series])[0] == []
+    # 8238: A-301's "SEE SHEET A-800" beside "REFERENCE SHEET A-800'S" is A-801, A-802, A-803.
+    for run in ("REFERENCE T-600 SHEETS FOR EQUIPMENT", "REFERENCE SHEET T-600'S FOR LAYOUTS"):
+        assert dangling_references(pages, [*said, chunk("c3", "p4", "SEE T-600"), chunk("c4", "p4", run)])[0] == []
 
 
 def test_a_locking_receptacle_is_no_luminaire():

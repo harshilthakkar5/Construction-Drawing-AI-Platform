@@ -943,7 +943,7 @@ CODE_CHECK_WORDS = {
     "deferral_loop": "two disciplines' notes each sending the reader to the other for one value",
     "stair_gap": "concrete steps no sheet details, or stair risers that do not add up to the height given",
     "concrete_item_no_detail": "bollards, equipment pads, pole bases and the like called for with no detail or size on any sheet",
-    "datum_conflict": "the project's floor elevation tied to two different civil elevations",
+    "datum_conflict": "the project's floor elevation tied to two different civil elevations, or to none",
     "pit_depth_conflict": "one sump or elevator pit given two different depths by two disciplines",
     "slab_thickness_conflict": "a slab on grade thickness on an architectural sheet that no structural sheet gives",
     "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation) a retaining wall's material or a block wall's finish given two values",

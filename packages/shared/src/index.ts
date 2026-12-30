@@ -1368,8 +1368,8 @@ export const RFI_CHECK_LABELS = {
   stair_gap: "Concrete steps with no detail, or risers that do not add up",
   // workers/src/no_detail.py: concrete bollards on Parks A101 and no footing for them on any sheet.
   concrete_item_no_detail: "Concrete item with no detail or size",
-  // workers/src/datums.py: 100'-0" = 862.00' on one sheet, 0.00' = 862.00' on another.
-  datum_conflict: "Project elevation tied to the site two ways",
+  // workers/src/datums.py: 100'-0" = 862.00' on one sheet, 0.00' = 862.00' on another, or no such note at all.
+  datum_conflict: "Project elevation not tied to one site elevation",
   // workers/src/sog_thickness.py: an architectural section's slab on grade thickness no structural drawing gives.
   slab_thickness_conflict: "Slab on grade thickness differs from structural",
   // workers/src/two_values.py: one concrete element (strength, pad, insulation) given two values on two sheets.

@@ -46,6 +46,18 @@ def test_only_the_odd_one_out_is_reported():
     assert section_cuts.uncut([((0.0, 0.0), (90.0, 0.0))] * 5, cut_four, PPF) == ([], 0)
 
 
+def test_a_typical_section_speaks_for_the_same_straight_wall():
+    cut, beyond_door, other = ((0.0, 0.0), (200.0, 0.0)), ((230.0, 1.0), (400.0, 1.0)), ((0.0, 90.0), (400.0, 90.0))
+    runs = [cut, beyond_door, other]
+    assert section_cuts.typical_on_line(beyond_door, runs, [(100.0, -30.0)], PPF)
+    assert not section_cuts.typical_on_line(beyond_door, runs, [], PPF)          # the section is not marked TYP
+    met = ((200.0, 0.0), (400.0, 0.0))                                          # split where another wall meets it
+    assert not section_cuts.typical_on_line(met, [cut, met], [(100.0, -30.0)], PPF)
+    far = ((500.0, 0.0), (700.0, 0.0))                                          # collinear, 33 ft further on
+    assert not section_cuts.typical_on_line(far, [cut, far], [(100.0, -30.0)], PPF)
+    assert not section_cuts.typical_on_line(other, runs, [(100.0, -30.0)], PPF)  # another wall
+
+
 def _plan(*, symbols=(0, 1, 2, 3), existing=False):
     doc = fitz.open()
     page = doc.new_page(width=1600, height=1100)

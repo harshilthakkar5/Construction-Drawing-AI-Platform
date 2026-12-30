@@ -253,7 +253,7 @@ RFI_CHECK_LABELS = {
     "pit_depth_conflict": "Pit given two different depths",
     "stair_gap": "Concrete steps with no detail, or risers that do not add up",
     "concrete_item_no_detail": "Concrete item with no detail or size",
-    "datum_conflict": "Project elevation tied to the site two ways",
+    "datum_conflict": "Project elevation not tied to one site elevation",
     "slab_thickness_conflict": "Slab on grade thickness differs from structural",
     "element_value_conflict": "Element given two different values",
     "level_elevation_conflict": "Level marked at two different elevations",

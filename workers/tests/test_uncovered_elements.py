@@ -101,3 +101,20 @@ def test_civils_own_floor_against_the_note():
     assert _run(datums.CHECK, A101="100'-0\" = 862.00'", C400="FFE: 861.50")
     assert _run(datums.CHECK, A101="100'-0\" = 862.00'", C400="FFE: 862.00")  == []
     assert _run(datums.CHECK, A101="100'-0\" = 862.00'", C400="FFE: 861.50\nFFE: 858.00") == []  # several buildings
+
+
+@pytest.mark.parametrize("extra, fires", [
+    ({}, True),
+    ({"C400": "FF: 976.00\nFF: 971.50"}, False),                           # two buildings
+    ({"A101": "FIRST FLOOR 100'-0\"  FIN. FLOOR ELEVATION 976.00' = 100'-0\""}, False),   # the addendum's note
+    ({"S100": "TOP OF SLAB 100'-0\"\nSITE ELEV 976.0"}, False),            # the value is on a building sheet
+    ({"A201": "FIRST FLOOR"}, False),                                      # too few sheets to call it the datum
+    ({"C400": "FF: 976.00\nBUILDING 100'-0\""}, False),
+])
+def test_a_floor_no_sheet_ties_to_the_site(extra, fires):
+    said = {"C400": "FF: 976.00\nBASIN", "A101": "FIRST FLOOR 100'-0\"", "S100": "TOP OF SLAB 100'-0\"", "A201": "FIRST FLOOR 100'-0\""}
+    found = _run(datums.CHECK, **{**said, **extra})
+    assert bool(found) is fires
+    if fires:
+        assert [e["sheetNumber"] for e in found[0].evidence] == ["C400", "S100"] and "976.00'" in found[0].question
+    assert _run(datums.CHECK, ocr={"C400"}, **said) == []
