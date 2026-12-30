@@ -399,3 +399,33 @@ Changed afterwards:
 - `pier_rings` compared every line of a sheet with every possible centre in plain Python: about 4 minutes on 8238's S-101 for each of two checks. Now arrays and one reading for both: 10 s, the same rings on every page compared.
 
 Sources: `https://www.cityofmadison.com/business/pw/contracts/docAndSpecs.cfm?ContractNumber=9359` (and 8238). Title-block boxes: 9359 `.885,.883,.11,.085`; 8238 `.925,.945,.065,.033`.
+
+## Unseen sets, tenth run (30 Dec 2026): a Texas school with 33 published bidder questions
+
+Cooper ISD Elementary School Addition (a tornado shelter classroom wing: drilled piers, grade beams, concrete form walls, slab over a crawl space). The first set here from Texas and from another architect than the Madison and federal sets. Same rules.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Cooper ISD Elementary School Addition | 105 | 7 | 0 | 0 | 0 | 7 |
+| **All seventeen unseen sets** | 2,398 | 208 | 29 | 34 | 3 | 142 |
+
+**0 of 7 real: 31% over the seventeen unseen sets** (unclear left out). It also kept quiet about five real missing sheets: the drawing list on G101 is titled "Index" and nothing more, so the app thought no list was uploaded.
+
+**Bidder questions: the untouched code found 0 of the 2 the drawings could reveal.** Two more concrete ones need the soils report; the other 29 are about prices, equipment, finishes and specifications.
+
+- Q13, "A100 wants lime stabilized subgrade under the walks, chemical injection elsewhere": **now found** (`element_value_conflict`, a new value: the soil treatment under sidewalks and flatwork; A100 against C104). It fires on no other local set. Linked to CE-10-01.
+- Q25, "S101 gives only the shelter's 250 mph wind speed, what about the windows outside it?": still missed. Not a concrete question and the only set of its kind here, so no check was built on it.
+
+Changed afterwards:
+
+- A page titled "INDEX" with the sheet numbers on it is the drawing list. Now raised, all real: A113, A302, A303, A521 and M602 are pointed to and are not in the list (A302's partition types are on A301). A302 and A303 then drop out as interiors, being pointed to from interior elevations too. Over the other 23 sets nothing changes.
+- "REF. A300S" is the A-300 sheets with the apostrophe left out; "1/A101" beside a blank sample "X/AXXX" is a symbols list.
+- "ALL HEIGHTS ARE TO BE CONFIRMED WITH THE ARCHITECT PRIOR TO ROUGH-IN" is the installer's step, not an open item (four of the seven).
+- LIGHT POLE and FLAG POLE in a list of symbols or abbreviations call for nothing (two of the seven).
+- `grid.leader_target`: a leader starts toward its bubble's centre. The edge of the existing wall under bubble D9 was read as its leader, which moved the line 3'-9" and raised a spacing finding. Over the gridded sheets of the local sets it changes about 100 bubbles on 60 sheets; every one of the 36 looked at on the picture was a wrong move before.
+
+Rescanned with these: 4 findings, all real (M602 is mechanical). All 24 local sets: 229 findings, 89% of the judged ones real; 39 of 46 findable bidder questions found.
+
+Lake Myra County Park (Wake County, about 50 questions, three of them concrete) was looked at and left: its drawings need an account at planscope.com.
+
+Source: `https://www.cooperisd.net/documents/810282`. Title-block box: `.925,.948,.065,.03`.

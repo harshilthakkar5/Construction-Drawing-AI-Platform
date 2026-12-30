@@ -475,6 +475,7 @@ def stacked_references(text: str) -> list[tuple[str, int, int]]:
 # lists exists whether or not it was uploaded here.
 _INDEX_HEADING = re.compile(
     r"\b(?:SHEET|DRAWING)S?\s+(?:INDEX|LIST)\b|\bINDEX\s+(?:OF|TO)\s+(?:DRAWINGS|SHEETS)\b|\bLIST\s+OF\s+(?:DRAWINGS|SHEETS)\b"
+    r"|(?m:^[ \t]*INDEX[ \t]*$)"  # Cooper ISD G101's whole title
 )
 _BARE_SHEET = re.compile(r"(?<![A-Z0-9/.-])" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 # Sheet numbers a page must list before it counts as the index rather than a
@@ -561,6 +562,11 @@ _DATED_SET = re.compile(r"\b(?:DWGS?|DRAWINGS?)\s+DATED\b")
 _LEGEND_LABEL = re.compile(
     r"(?m)^[ \t]*(?:(?:DETAIL|SECTION|ELEVATION)\s+(?:REFERENCE|TAG|CALLOUT|SYMBOL|INDICATOR|MARKER)S?|MATCH\s*LINE)[ \t:]*$"
 )
+
+
+# "1/A101" beside the sample "X/AXXX" is a plan's own list of symbols (Cooper ISD A201, A901). Only a callout:
+# "SEE SCHEDULE SHEET A302" in the same list is a pointer.
+_SYMBOLS_LEGEND = re.compile(r"(?m:^[ \t]*X{1,2}/[A-Z]{1,2}X{2,}[ \t]*$)")
 
 
 def set_incomplete(pages: list[Page], chunks: list[Chunk], discipline: str) -> bool:
@@ -734,7 +740,8 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         for token, start, end, stacked in refs:
             ref = normalize(token)
             sig = signature(ref)
-            if sig is None or ref in known or ref in series:
+            # "REF. A300S": the A-300 sheets, its apostrophe left out (Cooper ISD A401).
+            if sig is None or ref in known or ref in series or re.search(r"\d00S$", ref):
                 continue
             prefix, digits, trailing = sig
             if prefix in dotted and "." not in token:
@@ -794,7 +801,10 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             if _DATED_SET.search(_line_at(chunk.text, start, end).upper()):
                 older_set.add(ref)
                 continue
-            if _LEGEND_LABEL.search(chunk.text[max(0, start - 60) : end + 60].upper()):
+            if _LEGEND_LABEL.search(chunk.text[max(0, start - 60) : end + 60].upper()) or (
+                "/" in chunk.text[max(0, start - 3) : end]
+                and _SYMBOLS_LEGEND.search(chunk.text[max(0, start - 60) : end + 60].upper())
+            ):
                 examples += 1
                 continue
             quote = _quote(chunk.text, start, end)
@@ -1669,7 +1679,9 @@ _ABBREV_DEFINITION = re.compile(
 _RULE_GIVEN = re.compile(
     r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH|"
     # "FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%" (VA San Diego SJ531)
-    r"(?:AT|AS|FROM)\s+THE\s+(?:GREATER|LESSER|LARGER|SMALLER)\s+OF)\b"
+    r"(?:AT|AS|FROM)\s+THE\s+(?:GREATER|LESSER|LARGER|SMALLER)\s+OF|"
+    # A step the installer takes before the work: "TO BE CONFIRMED WITH THE ARCHITECT PRIOR TO ROUGH-IN" (Cooper ISD T001)
+    r"WITH\b[^.]{0,80}?\bPRIOR\s+TO)\b"
 )
 # "DETERMINED BY <what decides it>": Bartillon's Halton sheet, "VFD PHYSICAL DIMENSIONS TO BE
 # DETERMINED BY" over "MOTOR HORSEPOWER AND VOLTAGE." A BY at a line's end carries on onto the

@@ -186,6 +186,10 @@ def test_a_sample_callout_in_a_symbols_legend_is_not_a_reference():
     legend = chunk("c1", "p1", "DOOR IDENTIFICATION\nDETAIL REFERENCE\nMATCH LINE\nA1 / S-501\nSIM")
     findings, notes = dangling_references(SET, [legend, index()])
     assert findings == [] and any("symbols legend" in n for n in notes)
+    # Cooper ISD A201: the plan's own list of symbols prints its blank sample beside it. A pointer there still counts.
+    symbols = "Floor Drain\nX/SXXX\n1/S-501\nSIM\nPartition Type - See schedule sheet S-502"
+    findings, _ = dangling_references(SET, [chunk("c1", "p1", symbols), index()])
+    assert [f.facts["missingSheet"] for f in findings] == ["S-502"]
 
 
 def test_unread_pages_downgrade_high_to_medium_and_say_why():
@@ -254,6 +258,10 @@ def test_a_page_mentioning_a_drawing_list_is_not_the_index():
     note = chunk("n", "p2", "SEE SHEET INDEX ON G-001 AND S-101")
     assert rfi_checks.sheet_index(SET, [note]) is None
     assert rfi_checks.sheet_index(SET, [index()]) == {"G001", "S101", "S102", "S103", "S104", "A101"}
+    # Cooper ISD G101 is titled "Index" and nothing more; a sentence with the word is no heading.
+    listed = "\n".join(f"{x}\nTITLE" for x in ("G-001", "S-101", "S-102", "S-103", "S-104"))
+    assert len(rfi_checks.sheet_index(SET, [chunk("i", "p3", listed + "\nIndex")])) == 5
+    assert rfi_checks.sheet_index(SET, [chunk("i", "p3", listed + "\nVALVE INDEX BY OWNER")]) is None
     # A reference made ON the cover sheet is not an index entry...
     noted = chunk("note", "p1", "SEE A-301 FOR FINISHES")
     assert "A301" not in rfi_checks.sheet_index(SET, [index(), noted])
@@ -1190,6 +1198,10 @@ def test_an_abbreviation_legend_row_is_not_an_open_item():
     assert open_item_notes(pages, [legend])[0] == []
     real = Chunk("c2", "g1", "BEAM SIZE TBD", None)
     assert len(open_item_notes(pages, [real])[0]) == 1
+    # A step before the work is the installer's (Cooper ISD T001); the architect still owes the second one.
+    step = "ALL HEIGHTS ARE TO BE CONFIRMED WITH THE PROJECT'S\nARCHITECT PRIOR TO ROUGH-IN."
+    assert open_item_notes(pages, [Chunk("c3", "g1", step, None)])[0] == []
+    assert open_item_notes(pages, [Chunk("c4", "g1", "LEDGE HEIGHT TO BE CONFIRMED WITH ARCHITECT.", None)])[0]
 
 
 @pytest.mark.parametrize("text", ["UL U419 ASSEMBLY", "AWS D11 WELDING", "16 GA. STUD"])
@@ -1319,6 +1331,7 @@ def test_a_series_of_sheets_is_not_a_missing_sheet():
     """9361: "REFER TO S0000 SERIES SHEETS FOR GENERAL NOTES" names a run of sheets."""
     for said in ("REFER TO S-501 SERIES SHEETS FOR NOTES", "REFER TO S-501 SHEETS FOR SENSOR LOCATIONS"):  # 8595 M200
         assert dangling_references(SET, [chunk("c1", "p1", said), index()])[0] == []
+    assert dangling_references(SET, [chunk("c1", "p1", "ICC-500 RATED DOOR, REF. S500s"), index()])[0] == []  # Cooper ISD A401
     assert dangling_references(SET, [chunk("c1", "p1", "REFER TO SHEET S-501 FOR NOTES"), index()])[0]
 
 

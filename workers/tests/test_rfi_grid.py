@@ -553,6 +553,12 @@ def test_the_mask_behind_a_label_is_not_a_leader():
     assert grid.leader_target(bubble, segs) == (None, None)
 
 
+def test_a_wall_edge_under_a_bubble_is_not_its_leader():
+    # Cooper ISD A200.1 bubble D9: the existing wall's hatch runs just inside the circle's lower edge.
+    segs = [(94, 508, 80, 508), (80, 508, 74, 514), (74, 514, 20, 514), (80, 500, 20, 500)]
+    assert grid.leader_target(BUBBLE, segs) == (None, None)
+
+
 def test_detail_numbers_laid_out_in_rows_are_no_grid():
     # 7952 M-501 against F-500: one number cannot name a line each way.
     details = rfi_grid.GridSystem("p", "black 39pt", {"1": 100, "4": 300, "5": 500}, {"1": 100, "4": 250, "9": 400})

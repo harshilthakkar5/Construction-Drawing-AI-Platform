@@ -158,7 +158,7 @@ export const LINKS: Record<string, Link> = {
   "CE-09-08": { catalogue: ["C01"] },
   "CE-09-09": { catalogue: ["C01"] },
   "CE-09-10": { catalogue: ["F01", "F04"] },
-  "CE-10-01": { catalogue: ["FL02", "FL04"] },
+  "CE-10-01": { catalogue: ["FL02", "FL04"], codeChecks: ["element_value_conflict"] },
   "CE-10-03": { catalogue: ["FL02", "FL04"] },
   "CE-10-04": { catalogue: ["FL02", "FL04"] },
   "CE-10-05": { catalogue: ["FL04"] },

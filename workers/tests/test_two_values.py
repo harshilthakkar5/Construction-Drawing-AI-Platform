@@ -172,3 +172,15 @@ def test_the_finish_of_exposed_block_walls():
     assert _run(s, a, ("A102", "architectural", "GLAZED CMU")) == []
     assert _run(a, ("S1", "structural", "GLAZED HOLLOW METAL JAMB @ MASONRY")) == []
     assert _run(a, ("G001", "general", "GLAZED CMU")) == []
+
+
+def test_the_soil_treatment_under_walks():
+    """Cooper ISD's bidders: A100 wants lime under the sidewalks, C104 chemical injection under all flatwork."""
+    a = ("A100", "architectural", "12.  ALL SIDEWALKS WIDER THAN 5' SHALL HAVE LIME STABILIZED\nSUBGRADE PER SPEC.")
+    c = ("C104", "civil", "PROVIDE CHEMICAL INJECTION FOR ALL FLATWORK\nSUBGRADE.")
+    (f,) = _run(a, c)
+    assert f.facts["values"] == ["LIME STABILIZED", "CHEMICAL INJECTION"]
+    # Another surface, another sentence, or a mixer's injection port says nothing about the walks.
+    for other in ("CHEMICAL INJECTION FOR BUILDING PAD", "LIME STABILIZED SUBGRADE AT FIRE LANE. SIDEWALKS BY OTHERS",
+                  "STATIC MIXER w/ CHEMICAL INJECTION PORTS", "ALL SIDEWALKS SHALL HAVE LIME STABILIZED SUBGRADE"):
+        assert _run(a, ("C104", "civil", other)) == []

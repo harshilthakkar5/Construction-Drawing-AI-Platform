@@ -6,7 +6,7 @@ and 5000 psi on C706; housekeeping pads 6" on the architectural sections and 4" 
 the structural detail; slab insulation 2" on S403 and 4" elsewhere. This reads three
 such values — concrete strength, housekeeping/equipment pad and mat thickness, insulation
 under or at the edge of a slab, the layers under it, what a site retaining wall is built of, the
-finish of exposed block walls — and asks when one element gets two.
+finish of exposed block walls, the soil treatment under walks — and asks when one element gets two.
 
 Pure: pages and chunks in, findings out. Precision over recall:
   * a value counts only printed right beside the element's own name
@@ -174,12 +174,22 @@ _BLOCK_FINISH = re.compile(
     rf"|\bCMU(?:\s+(?:WALLS?|SURFACES?|EXPOSED|TO|VIEW|ARE|SHALL|BE|UNITS?))*\s*-?\s*{_FINISH}\b"
 )
 
+# What is done to the soil under walks and flatwork (CE-10-01): the architect's site plan calls for lime
+# stabilized subgrade under the sidewalks, the civil plan for chemical injection (Cooper ISD A100 / C104; bidders asked).
+_SOIL = ("LIME STABILIZED", "CEMENT STABILIZED", "CHEMICAL INJECTION")
+_FLATWORK = r"(?:SIDEWALKS?|FLATWORK)"
+_SUBGRADE = re.compile(
+    rf"\b{_FLATWORK}\b[^.;]{{0,60}}?\b(LIME|CEMENT)[\s-]+(?:STABILIZED|TREATED)\s+SUB[\s-]?GRADE\b"
+    rf"|\b(LIME|CEMENT)[\s-]+(?:STABILIZED|TREATED)\s+SUB[\s-]?GRADE\s+(?:UNDER|BELOW|BENEATH|FOR|AT)\s+(?:ALL\s+)?{_FLATWORK}\b"
+    rf"|\bCHEMICAL(?:LY)?[\s-]+INJECT(?:ION|ED)\s+(?:SUB[\s-]?GRADE\s+)?(?:UNDER|BELOW|BENEATH|FOR|AT)\s+(?:ALL\s+)?{_FLATWORK}\b"
+)
+
 # Values closer than this are one value printed two ways.
-MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0, "finish": 1.0}
+MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0, "finish": 1.0, "soil": 1.0}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
-CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall", "finish"}
+CROSS_DISCIPLINE = {"pad", "mat", "base", "mud", "insulation", "deck", "wall", "finish", "soil"}
 WHAT = {"strength": "concrete strength", "pad": "thickness", "mat": "thickness", "vapor": "thickness", "base": "thickness",
-        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material", "finish": "finish"}
+        "mud": "thickness", "insulation": "thickness", "deck": "total thickness", "wall": "material", "finish": "finish", "soil": "treatment"}
 
 
 def inches(text: str) -> float:
@@ -230,6 +240,9 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     for m in _BLOCK_FINISH.finditer(upper):
         name = " ".join(re.split(r"[\s-]+", m[1] or m[2]))
         out.append(("finish", "exposed block walls", float(_BLOCK_FINISHES.index(name)), name, m.start(), m.end()))
+    for m in _SUBGRADE.finditer(upper):
+        name = f"{m[1] or m[2]} STABILIZED" if m[1] or m[2] else "CHEMICAL INJECTION"
+        out.append(("soil", "sidewalk and flatwork subgrade", float(_SOIL.index(name)), name, m.start(), m.end()))
     for m in _MAT.finditer(upper):
         value = int(m[1] or 0) * 12 + int(m[2])
         if 12 <= value <= 180:

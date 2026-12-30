@@ -1655,6 +1655,9 @@
    "catalogue": [
     "FL02",
     "FL04"
+   ],
+   "codeChecks": [
+    "element_value_conflict"
    ]
   },
   {

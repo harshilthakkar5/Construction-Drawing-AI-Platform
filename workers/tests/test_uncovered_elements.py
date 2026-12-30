@@ -43,6 +43,9 @@ def test_pads_each_trade_leaves_to_the_other():
     {"C400": "EX GENERATOR PAD"},                                                            # 9289 C 102
     {"M301": "HOUSEKEEPING PAD (TYP)", "A201": '4" CONCRETE PAD BY GC'},
     {"M301": "HOUSEKEEPING PAD, SEE 17/S501"},
+    {"C100": "LS\nLIFT STATION\nLP\nLIGHT POLE\nLB."},                                        # Cooper ISD's abbreviations
+    {"C100": "SATELLITE DISH\nANTENNA\nFLAG POLE\nYARD DRAIN\nHUB/TACK"},                    # and its symbols
+    {"L100": "TREES A MINIMUM 10 FEET FROM ANY LIGHT POLE AS MEASURED FROM TRUNK"},
     {"M301": "COORDINATE GENERATOR SIZE AND\nGENERATOR PAD SIZE AND LOCATION WITH APPROVED\nSHOP DRAWINGS"},  # 7952 E-400
     {"A101": "THICKENED CONCRETE SLAB,\nSEE STRUCTURAL DRAWINGS", "S100": "THICKENED SLAB AT CMU WALLS"},
     {"A101": "THICKENED SLAB AT STAIR, SEE 5/A201"},

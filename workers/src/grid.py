@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 12
+STYLED_VERSION = 13
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
@@ -298,6 +298,7 @@ LEADER_TOUCH_PT = 2.0
 LEADER_JOIN_PT = 0.75
 # A leader moves a bubble at most this many bubble diameters off its line.
 LEADER_MAX_DIAMETERS = 2.0
+LEADER_OFF_CENTRE = 0.15
 
 
 def _segments(page: fitz.Page, to_display) -> list[tuple[float, float, float, float]]:
@@ -391,6 +392,9 @@ def leader_target(bubble: fitz.Rect, segments: list[tuple[float, float, float, f
     for allow_jog in (False, True):
         for stub in stubs:
             if not (vertical(stub) or horizontal(stub)):
+                continue
+            # A leader points at the bubble's centre; a wall's edge under a bubble does not (Cooper ISD A200.1's D9).
+            if abs(stub[0] - cx if vertical(stub) else stub[1] - cy) > LEADER_OFF_CENTRE * bubble.width:
                 continue
             for start, end in (((stub[0], stub[1]), (stub[2], stub[3])), ((stub[2], stub[3]), (stub[0], stub[1]))):
                 if abs(dist(start) - radius) > LEADER_TOUCH_PT or dist(end) <= dist(start) + 1:

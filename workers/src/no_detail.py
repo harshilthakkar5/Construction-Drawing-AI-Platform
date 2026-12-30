@@ -64,7 +64,7 @@ ITEMS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern, str]] = {
 }
 NAMED_IS_ANSWERED = {"light pole bases"}  # the plan calls for the pole; only its detail says "pole base"
 _SITE_PAD = re.compile(r"\b(?:DUMPSTER|TRASH|REFUSE)\b")
-_LAYOUT = re.compile(r"\b(?:COORDINATE\s+WITH|LAYOUT\s+OF|MOUNTED|ON)\b[^.]*$|\b(?:TO|FROM)\s+(?:THE\s+)?$")
+_LAYOUT = re.compile(r"\b(?:COORDINATE\s+WITH|LAYOUT\s+OF|MOUNTED|ON)\b[^.]*$|\b(?:TO|FROM)\s+(?:(?:THE|ANY|ALL)\s+)?$")
 _NOT_NEW = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
 _OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|MANUFACTURER)\b|\bUTILITY\s+COMPANY\b|\bAIMED\s+AT\b|\bSHOP\s+DRAWINGS?\b|\bWITH\s+APPROVED\b")
 # A thickness, depth or height beside the item; the 6" a pad runs past its equipment is not one.
@@ -97,6 +97,21 @@ def answers(item: str, text: str) -> bool:
     return False
 
 
+# A symbols or abbreviations list names the item beside the other site symbols, or under its initials (Cooper ISD C100).
+_SYMBOL = re.compile(r"\b(?:HYDRANT|PEDESTAL|MANHOLE|MAILBOX|METER|VALVE|UTILITY POLE|POWER POLE|CLEAN[\s-]?OUT|INLET|ANTENNA|YARD DRAIN|MARKER|HUB|PLUG|GUY)\b")
+
+
+def _in_a_list(upper: str, start: int, end: int) -> bool:
+    """Whether the item stands alone on its line in a list of symbols or abbreviations. Pure."""
+    above, _, head = upper[:start].rpartition("\n")
+    tail, _, below = upper[end:].partition("\n")
+    if head.strip(" |") or tail.strip(" |"):
+        return False
+    before, after = above.split("\n")[-4:], below.split("\n")[:4]
+    initials = "".join(w[0] for w in upper[start:end].split())
+    return before[-1].strip(" |") == initials or sum(bool(_SYMBOL.search(x)) for x in before + after) >= 2
+
+
 def calls(item: str, text: str) -> list[tuple[int, int, str | None]]:
     """(start, end, discipline sent to) for every call for a new one of them. Pure."""
     upper = _upper(text)
@@ -104,7 +119,7 @@ def calls(item: str, text: str) -> list[tuple[int, int, str | None]]:
     for m in ITEMS[item][0].finditer(upper):
         before = upper[max(0, m.start() - 60):m.start()]
         near = before + m[0] + upper[m.end():m.end() + 90]
-        if not (_NOT_NEW.search(near) or _OTHERS.search(near) or _LAYOUT.search(before[-30:])):
+        if not (_NOT_NEW.search(near) or _OTHERS.search(near) or _LAYOUT.search(before[-30:]) or _in_a_list(upper, m.start(), m.end())):
             sent = _TO_TRADE.search(near)
             out.append((m.start(), m.end(), _OF[sent[1]] if sent else None))
     return out

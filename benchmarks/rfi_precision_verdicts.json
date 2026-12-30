@@ -2006,6 +2006,41 @@
    "subject": "No footing schedule in the set, but S-501 refers to one",
    "verdict": "real",
    "why": "15/S-501 marks the stoop footings SF1.5 and 11/S-501 leaves strip footing reinforcing to a schedule; no sheet has one"
+  },
+  {
+   "set": "Cooper-ES",
+   "check": "dangling_reference",
+   "subject": "Sheet A113 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A131 sends the reader to A113 for the under-floor grading plan; G101's list has no A113"
+  },
+  {
+   "set": "Cooper-ES",
+   "check": "dangling_reference",
+   "subject": "Sheet A521 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "A501-A503 put the brick expansion joint and brick ledge details on A521; G101's list has no A521"
+  },
+  {
+   "set": "Cooper-ES",
+   "check": "dangling_reference",
+   "subject": "Sheet M602 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "MP200 points to detail 9/M602; the mechanical details stop at M601"
+  },
+  {
+   "set": "Cooper-ES",
+   "check": "element_value_conflict",
+   "subject": "Sidewalk and flatwork subgrade treatment: LIME STABILIZED on A111, CHEMICAL INJECTION on C104",
+   "verdict": "real",
+   "why": "Bidder question 13; Addendum 02 changed the architect's note to chemical injection"
+  },
+  {
+   "set": "Cooper-ES",
+   "check": "unscheduled_mark",
+   "subject": "C4 has no entry in the steel column schedule",
+   "verdict": "false",
+   "why": "C4 is a partition type listed on A301 and a C-shape bent plate on S510; the project scan leaves it out, only this text-only re-run raises it"
   }
  ]
 }

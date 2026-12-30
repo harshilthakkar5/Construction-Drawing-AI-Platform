@@ -2654,7 +2654,7 @@ false one is a question someone has to answer:
     S-101P — possibly another package). The suffix case was first written to DROP the finding,
     and the first screenshot of the review list is what showed a real reference missing.
     NOT UPLOADED IS NOT NOT ISSUED, and only the second is an RFI: the project's own SHEET INDEX
-    (`sheet_index`: a page carrying "SHEET INDEX"/"DRAWING LIST" and ≥5 sheet numbers that are
+    (`sheet_index`: a page carrying "SHEET INDEX"/"DRAWING LIST" or titled just "INDEX" and ≥5 sheet numbers that are
     not themselves pointed-at references) decides. A sheet the index lists, and EVERY reference in
     a project with no index uploaded, goes to the notes ("upload the cover sheet") and never
     becomes a candidate. A full scan of eleven client sheets proposed A5.14 and A3.31 — ramp
@@ -2748,7 +2748,7 @@ false one is a question someone has to answer:
     hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
     turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen;
     a park shelter (9359: 1 real) and a bus wash addition (8238: 2 real, 6 false) sixteen, the first two picked because their bidders asked questions (0 of 2 findable
-    ones found by the untouched code, 1 after). Quote 32%, the sixteen unseen sets together, for new drawings until another unseen set is run.
+    ones found by the untouched code, 1 after). A Texas school addition (Cooper-ES: 0 real, 7 false) is the seventeenth. Quote 31%, the seventeen unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's
@@ -2849,6 +2849,8 @@ false one is a question someone has to answer:
     The FINISH of exposed block walls too: 9740 S102 glazed, A101 burnished (structural and architectural sheets only; CE-07-06, CE-07-11).
     A site retaining wall's MATERIAL too: CONCRETE RETAINING WALL sent to civil against civil's MODULAR / BLOCK one (9086 A101 / C500, bidder
     question 14; its only one over 15 sets), answering only retaining wall elements (CE-04-12, CE-10-07).
+    The SOIL TREATMENT under sidewalks and flatwork too: Cooper ISD A100 lime stabilized, C104 chemical injection (bidder question 13; its only one
+    over 24 sets), answering only the sidewalk element (CE-10-01).
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
     CE-09-03-Q02, CE-10-01-Q02, and by default to the elements CE-01-04 and CE-02-03 (their questions start unticked) and CE-04-06: a MAT's
     strength and thickness are read too (inches or feet). One DISCIPLINE printing two pads, mats or insulations has several, not only one sheet.
@@ -3844,7 +3846,7 @@ line 5pt below Ops S2's "BL" bubble is not a jog). 8027 S102's A, 8.1 and 13 sat
 lines and A-B read 4'-11" against the 2'-11 1/2" both sheets print — a false `grid_spacing` finding.
 Over 1,287 local pages it moves lines on 7 sheets (8027 S101-S104, Ops S2 x2, Victaulic A-series
 14.6/14.7), each checked on the picture to be a bubble jogged onto its own line (`GRID_CACHE_VERSION` 9,
-`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). A leader leads AWAY from its bubble: the white mask behind a label (its box and one diagonal) moved line 10 of 7952 by 1'-9" (`STYLED_VERSION` 12, `FACTS_VERSION` 11). Whole numbers on BOTH axes are detail numbers, no grid (`GridSystem.usable_axes`). Bubbles are
+`STYLED_VERSION` 9, `FACTS_VERSION` 8, so stored grids are read again). A leader also points at its bubble's CENTRE (`LEADER_OFF_CENTRE`: a wall's edge under Cooper ISD A200.1's D9 moved that line 3'-9"; `STYLED_VERSION` 13, `GRID_CACHE_VERSION` 13, `FACTS_VERSION` 12). A leader leads AWAY from its bubble: the white mask behind a label (its box and one diagonal) moved line 10 of 7952 by 1'-9" (`STYLED_VERSION` 12, `FACTS_VERSION` 11). Whole numbers on BOTH axes are detail numbers, no grid (`GridSystem.usable_axes`). Bubbles are
 still GROUPED by printed position — grouping by the moved one chained A3.01's dense secondaries
 into false axes and hid RFI 002. And a line with two names (S2.105/S2.106 bubble one line 2.3 at
 one end and 2.4 at the other) matched the architectural 2.3 to "2.4"; `rfi_grid._match` now lets
