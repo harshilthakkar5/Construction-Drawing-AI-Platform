@@ -33,6 +33,11 @@ def test_two_touching_columns_are_one_pair_and_lone_or_unlike_ones_are_not():
     assert [(round(r.x0), round(r.y0)) for r in pairs] == [(100, 100)]
 
 
+def test_a_wall_ends_two_fills_are_not_two_columns():
+    """Gatesville SJ-01: a wall end 3.65 x 0.75 ft beside a 0.75 x 3.46 ft one, alike in area only."""
+    assert pc.twins([fitz.Rect(451.6, 606.2, 517.3, 619.8), fitz.Rect(438.1, 606.2, 451.6, 668.5)]) == []
+
+
 def test_a_pair_drawn_twice_is_one_pair():
     fills = [fitz.Rect(100, 100, 115, 113), fitz.Rect(100, 113.5, 115, 126.5),
              fitz.Rect(100.5, 100.2, 115, 113), fitz.Rect(100.5, 113.6, 115, 126.5)]

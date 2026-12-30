@@ -1915,6 +1915,62 @@
    "subject": "PC1, PC2 tagged with a dash where the others print a length",
    "verdict": "real",
    "why": "76 pile cap tags print a pile length, three print a dash"
+  },
+  {
+   "set": "Gatesville-WWTF",
+   "check": "dangling_reference",
+   "subject": "Sheet C-18 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "MI-04 sends line J's plan to C-18; the index stops at C-17 (then CZ-1)"
+  },
+  {
+   "set": "Gatesville-WWTF",
+   "check": "dangling_reference",
+   "subject": "Sheet C-19 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "MK-01 sends the fill requirements to C-19, not in the index"
+  },
+  {
+   "set": "Gatesville-WWTF",
+   "check": "twin_column_cap",
+   "subject": "Pier caps carrying two columns on page 49: no detail called out",
+   "verdict": "false",
+   "why": "wall ends and pilasters whose fills are drawn in pieces, no columns"
+  },
+  {
+   "set": "Gatesville-WWTF",
+   "check": "wall_without_section",
+   "subject": "No section cut through a foundation wall on page 42",
+   "verdict": "false",
+   "why": "one is the sheet's frame, the other the wall's section drawn under the plan"
+  },
+  {
+   "set": "Gatesville-WWTF",
+   "check": "missing_detail",
+   "subject": "\"DOWEL FOOTING INTO EXISTING FOUNDATION\" points to 5/SZ-02, which is FLATWORK AT EXTERIOR DOORS",
+   "verdict": "false",
+   "why": "5/SZ-02 draws a smooth dowel into an existing flatwork or foundation"
+  },
+  {
+   "set": "B615-band",
+   "check": "open_item_note",
+   "subject": "Open item on S-001: \"FOR CASING IF REQUIRED (TO BE DETERMINED ON JOB SITE BY\"",
+   "verdict": "false",
+   "why": "the soils engineer decides it on site"
+  },
+  {
+   "set": "B615-band",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 3/S-304: 4\" and 6\" in the section, about 18\" on S-103",
+   "verdict": "false",
+   "why": "the 4\" and 6\" are dimensions of the portico stair details beside it"
+  },
+  {
+   "set": "B615-band",
+   "check": "wall_thickness_conflict",
+   "subject": "Wall at 7/S-301: 8\" in the section, about 18\" on S-101",
+   "verdict": "false",
+   "why": "the 8\" belongs to the elevator pit section above"
   }
  ]
 }

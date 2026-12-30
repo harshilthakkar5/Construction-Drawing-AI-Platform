@@ -92,3 +92,14 @@ def test_a_schedules_ruled_row_is_not_a_wall():
     assert section_cuts.table_row(row, [title, *cells])
     assert not section_cuts.table_row(row, cells)  # a wall with words on it
     assert not section_cuts.table_row(row, [title])  # a wall under a schedule
+
+
+def test_a_section_drawn_under_the_plan_and_the_frame_are_not_its_walls():
+    """Gatesville SF-02: a basin's plan above its section, inside a drawn frame."""
+    sheet = fitz.Rect(0, 0, 2448, 1584)
+    titles = [("1", "FOUNDATION PLAN", fitz.Rect(281, 865, 658, 885)), ("2", "SECTION", fitz.Rect(281, 1450, 350, 1469)),
+              (None, "FOUNDATION SECTION", fitz.Rect(281, 1436, 498, 1446))]
+    assert section_cuts.off_plan(((624, 1311), (1815, 1321)), sheet, titles)
+    assert section_cuts.off_plan(((107, 1566), (2412, 1566)), sheet, titles)
+    assert not section_cuts.off_plan(((340, 230), (1830, 230)), sheet, titles)
+    assert not section_cuts.off_plan(((340, 230), (1830, 230)), sheet, [("1", "FOUNDATION PLAN & SECTIONS", fitz.Rect(281, 865, 658, 885))])

@@ -244,6 +244,23 @@ def wrong_details(sources, targets) -> list[dict]:
     return list(found.values())
 
 
+def covers(wrong: dict, page) -> bool:
+    """The detail's own notes carry the words its title lacks: Gatesville's "DOWEL FOOTING INTO
+    EXISTING FOUNDATION" at 5/SZ-02 FLATWORK AT EXTERIOR DOORS, which draws a dowel into an
+    existing foundation."""
+    import fitz
+    import pilaster_width
+
+    lines = pilaster_width._display_lines(page)
+    area = pilaster_width.cell(wrong["detail"], lines, page.rect)
+    if area is None:
+        return False
+    drawn = " ".join(t for t, r, *_ in lines if area.contains(fitz.Point((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)))
+    want = subject(wrong["about"])
+    shared = want & subject(drawn)
+    return len(shared) >= 2 and 2 * len(shared) > len(want)
+
+
 # Details that apply everywhere are rarely pointed to, and that is not a gap.
 _APPLIES_EVERYWHERE = re.compile(r"\bTYP|\bPLANS?\b|\bELEV|DIAGRAM|SCHEDULE|\bTYPES\b|RISER")
 # Under this share of a sheet's details pointed to, the set does not call out
@@ -417,6 +434,9 @@ def findings(pages, chunks, open_page, every=None, progress=None) -> tuple[list,
             facts={"sheet": m["sheet"], "detail": m["detail"], "details": m["details"][:12], "from": from_sheets},
         ))
     for w in wrong_details([(p, entry(p)) for p in pages], [(p, entry(p)) for p in every]):
+        there = open_page(w["target"].document_id, w["target"].page_number)
+        if there is not None and covers(w, there):
+            continue
         ref = f"{w['detail']}/{w['sheet']}"
         from_sheets = sorted({page_label(p) for p, _ in w["places"]})
         likely = [(f"{k}/{sheet}", title) for (sheet, k), title in w["meant"][:3]]

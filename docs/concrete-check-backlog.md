@@ -345,3 +345,30 @@ The amendments answer about ten bidder questions on these volumes but publish on
 Source: solicitation W912PL20R0004 on `imlive.s3.amazonaws.com`. The title-block step needs the AI reader or a box with the sheet number alone: AE, SF and SJ are not in the prefix table.
 
 After the changes the set has 12 findings, 11 real. Over all 19 sets: 216 findings, 89% real; 37 of 42 findable bidder questions found. Not an unseen result any more.
+
+## Unseen sets, eighth run (30 Dec 2026)
+
+Two more public sets. Same rules: the code as committed, no AI, OCR off, judged before any change.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Building 615 band hall, Fort Sam Houston (renovation: elevator, porticos, ramps; sheets 41-81 of 191) | 39 | 3 | 0 | 0 | 0 | 3 |
+| Gatesville wastewater plant, Texas (concrete basins and pump stations; first 113 of 203 sheets) | 113 | 5 | 0 | 2 | 0 | 3 |
+| **All fourteen unseen sets** | 2,146 | 192 | 26 | 34 | 3 | 129 |
+
+**2 of 8 real, neither concrete; still 32% over the fourteen unseen sets** (unclear left out). Real: MI-04 and MK-01 send the reader to sheets C-18 and C-19, and the index stops at C-17.
+
+Changed afterwards; the findings on the 19 earlier sets are identical before and after:
+
+- **Sheet numbers with a letter pair the table lacks** (`SB-01`, `SF-02`, `MJ-03`), read when the box itself says DRAWING NO. or SHEET NO. and holds one such number. 42 of Gatesville's sheets had none, so findings said "page 42" and no reference to those sheets could be checked. It changes no sheet of the other sets.
+- `wall_without_section` skips the drawing's frame and a wall line inside a section or elevation drawn on the plan's sheet.
+- `twin_column_cap` wants the two fills alike in width and in height, not in area alone (a wall end and its pilaster).
+- `wall_thickness_conflict` gives a dimension to a detail only when no other detail's title stands nearer to it sideways.
+- "TO BE DETERMINED ON JOB SITE BY SOILS ENGINEER" is settled on site.
+- With the numbers read, one note looked wrong and was not ("DOWEL FOOTING INTO EXISTING FOUNDATION" at 5/SZ-02 FLATWORK AT EXTERIOR DOORS): a detail whose own notes carry most of the note's words is the right one.
+
+After them: band hall 0 findings, Gatesville 2, both real. Not an unseen result any more.
+
+Neither set has bidder questions (Gatesville's four addenda ask none), so nothing here says what was MISSED. About 40 Gatesville sheets have no text layer and were not read. The band hall's column marks are drawn, not text, so its COLUMN SCHEDULE was not checked.
+
+Sources: `https://matous-docs-files.s3.us-west-2.amazonaws.com/Stillhouse+Branch+Wastewater+Treatment+Facility+Improvements/GATESVILLE-WWTP-Plans+CONFORMED+SET.pdf`; solicitation W9126G-19-B-3286.

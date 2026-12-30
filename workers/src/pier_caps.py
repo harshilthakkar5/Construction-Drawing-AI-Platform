@@ -30,7 +30,7 @@ MIN_SHORT_FT = 0.6
 # Two fills this close are touching (drafted as one pair, a line apart).
 TOUCH_PT = 1.5
 OVERLAP_PT = 0.5
-SIMILAR_AREA = 0.3
+SIMILAR_SIZE = 0.3
 NEAR_CALLOUT_FT = 8.0
 CAP_PAD_FT = 1.5
 MAX_EVIDENCE = 5
@@ -57,8 +57,10 @@ def twins(fills: list[fitz.Rect]) -> list[fitz.Rect]:
     for i, a in enumerate(fills):
         for b in fills[i + 1:]:
             gap = max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1)
-            big = max(a.get_area(), b.get_area())
-            if -OVERLAP_PT <= gap <= TOUCH_PT and big and abs(a.get_area() - b.get_area()) <= SIMILAR_AREA * big:
+            # Alike each way, not in area alone: a wall end's fill beside its pilaster's is one
+            # T-shaped support drawn in pieces (Gatesville SJ-01).
+            alike = all(abs(p - q) <= SIMILAR_SIZE * max(p, q) for p, q in ((a.width, b.width), (a.height, b.height)))
+            if -OVERLAP_PT <= gap <= TOUCH_PT and alike:
                 out.append(a | b)
     # One pair drawn twice (a fill repeated under its outline) is one pair.
     kept: list[fitz.Rect] = []

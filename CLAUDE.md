@@ -475,7 +475,7 @@ Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), 
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
 still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
 it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
-stored as plumbing sheet P2. Letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
+stored as plumbing sheet P2. A pair the table lacks (Gatesville SB-01, MF-05) is also read in a box that says DRAWING NO. or SHEET NO. (`_labelled_pair`). Other letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
 (or a model reported it): DS501 / GS002 are structural (a trade's own detail and general sheets), D101 is demolition, AR000 / EL121N take their
 first letter. Madison 9289's foundation details had been filed as electrical, after the sheet before them. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
@@ -2746,7 +2746,8 @@ false one is a question someone has to answer:
     checks were built on), and neither bidder question the drawings could answer. The false ones were legend samples and tokens shaped like sheets, each now a
     rule; `docs/concrete-check-backlog.md` "Unseen sets" has the table. Two more (9289, 8595): 15 real, 15 false (50%); then 9086: 3 real, 4 false, 8587: none, and 7662: 3 real, 5 false. Two concrete sets (7952, an underground garage: 1 real, 13 false; 7528, a fleet shop: 15 real, 10 false) make ten; 9740 (a small pump house: 2 false) eleven; a 383-sheet VA
     hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
-    turned on the sheet). Quote 32%, the twelve unseen sets together, for new drawings until another unseen set is run.
+    turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen. Quote 32%, the
+    fourteen unseen sets together, for new drawings until another unseen set is run.
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's

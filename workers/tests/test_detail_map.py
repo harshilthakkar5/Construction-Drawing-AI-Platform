@@ -240,6 +240,14 @@ def test_a_note_is_left_alone(monkeypatch, why, kw):
     assert dm.findings(pages, [], lambda d, n: doc[n - 1])[0] == [], why
 
 
+def test_a_detail_whose_own_notes_carry_the_words_is_the_right_one(monkeypatch):
+    """Gatesville: "DOWEL FOOTING INTO EXISTING FOUNDATION" at FLATWORK AT EXTERIOR DOORS, which draws that dowel."""
+    monkeypatch.setitem(sys.modules, "db", _FakeDb())
+    doc, pages = _wrong()
+    doc[1].insert_text((260, 420), "DOWEL STAIR INTO FOOTING", fontsize=8)
+    assert dm.findings(pages, [], lambda d, n: doc[n - 1])[0] == []
+
+
 # --- details numbered by sheet zone, and where they are called out (navy-tower bidder Q25) ---
 
 STAIR = [["CONCRETE", "FILLED", "METAL", "PAN", "STAIR"]]

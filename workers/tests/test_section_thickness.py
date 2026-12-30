@@ -81,3 +81,10 @@ def test_a_section_broken_along_its_length_dimensions_no_wall():
     length = ("1'-0\"", (103, 40, 115, 47), "h")
     assert [d[0] for d in st.dimensioned([length], segs, 18.0)] == [12]
     assert st.dimensioned([length, ("20'-6\" NTS", (40, 40, 80, 47), "h")], segs, 18.0) == []
+
+
+def test_a_dimension_nearer_another_title_sideways_is_nobodys():
+    """Building 615 S-304: 4" of the portico stairs (titled at x 1512, drawn from x 1121) read as the awning's (x 504)."""
+    titles = [("3", "AWNING", fitz.Rect(504, 1153, 733, 1187)), ("1", "STAIR LANDING", fitz.Rect(1512, 1353, 1752, 1388))]
+    assert st.owner(560, 1000, titles)[0] == "3"
+    assert st.owner(1133, 1100, titles) is None and st.owner(1600, 1000, titles) is None

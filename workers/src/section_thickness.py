@@ -142,6 +142,20 @@ def cut_line(symbol: tuple[float, float], segs) -> tuple | None:
     return best[1:] if best else None
 
 
+def owner(x: float, y: float, titles):
+    """The detail a dimension at (x, y) belongs to: the title in the first row under it that
+    starts left of it. None when another title stands nearer to it sideways: a drawing may run
+    out to the left of its title (Building 615 S-304), and then nothing says whose it is. Pure."""
+    under = [t for t in titles if t[2].y1 > y]
+    row = [t for t in under if t[2].y1 - min(u[2].y1 for u in under) < 60 and t[2].x0 - 60 <= x]
+    if not row:
+        return None
+    best = max(row, key=lambda t: t[2].x0)
+    away = lambda t: max(t[2].x0 - x, 0, x - t[2].x1)
+    free = [t for t in under if not any(u[2].y1 < t[2].y0 - 60 and u[2].x0 < t[2].x1 and t[2].x0 < u[2].x1 for u in under)]
+    return best if away(best) <= min(map(away, free), default=0) + 1 else None
+
+
 def _sections(page) -> dict[str, dict]:
     """{detail number: {title, inches: [...], rect}} of the sheet's wall sections (display space)."""
     import plan_match
@@ -152,7 +166,7 @@ def _sections(page) -> dict[str, dict]:
     if not scales:
         return {}
     lines = review_aids._display_lines(page)
-    titles = [t for t in review_aids.detail_titles(lines) if t[0]]
+    titles = review_aids.detail_titles(lines)
     segs = _segs(page) if titles else []
     texts = [(t, r, "v" if vertical else "h") for t, r, vertical in lines]
     spans = [s for ppf in scales for s in dimensioned(texts, segs, ppf)]
@@ -164,10 +178,9 @@ def _sections(page) -> dict[str, dict]:
         need = FACE_THICKNESSES * (b - a)
         if any(_run(dark, x, y, 0, 1, need) < need for x in (a, b)):
             continue
-        under = [t for t in titles if t[2].y1 > y]
-        row = [t for t in under if t[2].y1 - min(u[2].y1 for u in under) < 60 and t[2].x0 - 60 <= (a + b) / 2]
-        if row:
-            number, title, _ = max(row, key=lambda t: t[2].x0)
+        mine = owner((a + b) / 2, y, titles)
+        if mine and mine[0]:
+            number, title, _ = mine
             d = out.setdefault(number, {"title": title, "inches": [], "rect": [a, y - need, b, y + need]})
             d["inches"].append(inches)
     return out
@@ -182,7 +195,7 @@ def _size(inches: float) -> str:
 def _read_sections(page) -> dict:
     import page_memo
 
-    return page_memo.memo("section_thickness@2", page, lambda: _sections(page))
+    return page_memo.memo("section_thickness@3", page, lambda: _sections(page))
 
 
 def findings(pages, chunks, open_page, every=None) -> tuple[list, list[str]]:

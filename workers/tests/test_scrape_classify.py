@@ -65,3 +65,14 @@ def test_a_trades_own_general_and_detail_sheets_are_that_trades():
     # Letters the table lacks are trusted only when the number leads the box and nothing else is numbered.
     assert confident_sheet_from_region("EL101 LEVEL 2") is None
     assert confident_sheet_from_region("EL 100 SLAB") is None
+
+
+def test_a_letter_pair_is_a_sheet_number_beside_its_label():
+    """Gatesville's 53 building-by-building sheets (SB-01, MF-05) read as nothing and one sheet was cited as "page 42"."""
+    from classify import classify_region_text, confident_sheet_from_region
+
+    assert confident_sheet_from_region("DRAWING NO.\nSB-01") == ("SB-01", "structural")
+    assert classify_region_text("DRAWING NO. PROJECT NO. 2-01590 MF-05") == ("MF-05", "mechanical", "region_rules")
+    assert confident_sheet_from_region("SB-01 SUMP") is None                       # nothing says it is the number
+    assert confident_sheet_from_region("DRAWING NO. SB-01 SB-02") is None          # two of them
+    assert confident_sheet_from_region("DRAWING NO 1234") is None

@@ -638,6 +638,8 @@ def test_an_unfilled_reference_asks_for_the_reference():
         # Madison 7662 A151, A101.1: the note carries on under the marker.
         "FINAL HEIGHT \nTO BE DETERMINED BY \nARCHITECT IN THE FIELD",
         "FINAL LOCATION TO BE DETERMINED \nWITH ARCHITECT/OWNER THROUGH \nSHOW DRAWING PROCESS",
+        # Building 615 S-001: settled where the hole is drilled.
+        "FOR CASING IF REQUIRED (TO BE DETERMINED ON JOB SITE BY \nSOILS ENGINEER)",
     ],
 )
 def test_an_open_item_handed_to_another_party_is_not_an_rfi(text):

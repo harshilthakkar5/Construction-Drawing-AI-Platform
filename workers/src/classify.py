@@ -146,6 +146,23 @@ _WHOLE_BOX = re.compile(
 )
 
 
+# A letter pair SHEET_TOKEN lacks, in a box that itself says "DRAWING NO." (Gatesville's
+# SB-01, MF-05: 53 sheets read as nothing).
+_NUMBER_LABEL = re.compile(r"\b(?:DRAWING|SHEET|DWG)\.?\s*(?:NO\b|NUMBER\b|ID\b|#)")
+_PAIR_NUMBER = re.compile(r"\b(?!NO)([A-Z]{2})[-. ]?\d{2,4}(?:[.-]\d{1,3}){0,2}[A-Z]{0,2}\b")
+
+
+def _labelled_pair(text: str) -> tuple[str, str] | None:
+    """(sheet number, discipline) of the one letter-pair number in a labelled box. Pure."""
+    text = text.upper()
+    found = {m.group(0): m.group(1) for m in _PAIR_NUMBER.finditer(text)} if _NUMBER_LABEL.search(text) else {}
+    if len(found) != 1:
+        return None
+    (number, letters), = found.items()
+    discipline = prefix_discipline(letters)
+    return (number, discipline) if discipline else None
+
+
 def _is_strong(match: re.Match) -> bool:
     """A formal sheet number (A17-11, S201, E1.1) versus a weak content token
     (equipment/detail callouts like 'TYPE E2', 'C1'). Strong tokens have a
@@ -461,6 +478,7 @@ def confident_sheet_from_region(region_text: str | None) -> tuple[str, str] | No
         number, letters, digits = (whole[1] and whole.group(1, 2, 3) or whole.group(4, 5, 6)) if whole else ("", "", "")
         if len(letters + digits) >= 3 and prefix_discipline(letters):
             return number, prefix_discipline(letters)
+        return _labelled_pair(text)
     if len(tokens) != 1:
         return None
 
@@ -733,6 +751,9 @@ def _region_fallback(
         match = _rules_match(text)
         if match:
             return match.group(0), PREFIX_TO_DISCIPLINE[match.group(1)], "region_rules"
+        labelled = _labelled_pair(text)
+        if labelled:
+            return *labelled, "region_rules"
 
     from_filename = classify_by_filename(filename)
     if from_filename:

@@ -35,6 +35,8 @@ PAD_FT = 3.0
 MARK = re.compile(r"^[A-Z]{1,2}\d{1,3}[A-Z]?$")
 EXISTING = re.compile(r"^(EXISTING|EXIST\.?|EX\.?|\(E\))$", re.I)
 EXISTING_FT = 6.0           # an EXISTING label this close: the wall is not new work
+FRAME_SHARE = 0.75          # a "wall" this much of the sheet long is the drawing's frame
+_NOT_A_PLAN = re.compile(r"\b(?:SECTIONS?|ELEVATIONS?)\b", re.I)
 LEADER_START_PT = 30.0      # a leader starts this close to its label's text line
 
 Seg = tuple[tuple[float, float], tuple[float, float]]
@@ -263,6 +265,22 @@ def table_row(run: Seg, words: list[tuple]) -> bool:
     return bool(near) and centred >= 2
 
 
+def off_plan(run: Seg, page_rect, titles: list[tuple]) -> bool:
+    """The drawing's own frame, or a line of a section or elevation drawn on the plan's
+    sheet (Gatesville SF-02: a basin's plan above its section). `titles` are
+    `review_aids.detail_titles`. Pure."""
+    import review_aids
+
+    (x0, y0), (x1, y1) = run
+    if abs(x1 - x0) >= FRAME_SHARE * page_rect.width or abs(y1 - y0) >= FRAME_SHARE * page_rect.height:
+        return True
+    for x, y in (run[0], ((x0 + x1) / 2, (y0 + y1) / 2), run[1]):
+        title = review_aids.title_of(x, y, titles)
+        if title and title[2].y0 >= y and _NOT_A_PLAN.search(title[1]) and not re.search(r"\bPLANS?\b", title[1], re.I):
+            return True
+    return False
+
+
 def leader_lines(page) -> list[Seg]:
     """Every vector line and curve as (start, end) in DISPLAY space."""
     m = page.rotation_matrix
@@ -284,6 +302,7 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     """(uncut runs with their mark, how many long runs, note) for one plan."""
     import callouts
     import plan_match
+    import review_aids
 
     scales = plan_match.page_scales(page)
     if not scales:
@@ -294,7 +313,9 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     if len(symbols) < MIN_SYMBOLS:
         return [], 0, None
     leaders = leader_lines(page)
-    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders) and not table_row(r, words)]
+    titles = review_aids.detail_titles(review_aids._display_lines(page))
+    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders) and not table_row(r, words)
+            and not off_plan(r, page.rect, titles)]
     missing, total = uncut(runs, symbols, ppf)
     return [(r, mark_on(r, words, ppf)) for r in missing], total, None
 
