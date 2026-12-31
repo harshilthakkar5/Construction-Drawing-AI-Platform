@@ -2356,6 +2356,13 @@
    "subject": "Open item on S100: \"T/F=XXX'-XX\"\"",
    "verdict": "false",
    "why": "the plan legend's sample"
+  },
+  {
+   "set": "Rockford",
+   "check": "existing_foundation_joint",
+   "subject": "New footing meets the existing footing with no connection shown (S101 and S102)",
+   "verdict": "real",
+   "why": "Addendum 3 added \"drilled and epoxy rebar from footing and foundation wall into the existing\" on both sheets"
   }
  ]
 }

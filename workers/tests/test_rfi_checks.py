@@ -756,6 +756,8 @@ def test_run_all_runs_every_check():
     chunks.append(chunk("pit", "p15", "FIRE TEST PIT\nDESIGN OF CONCRETE FIRE TEST PIT DELEGATED TO CONTRACTOR\n12\" THICK SLAB #6@12\""))
     chunks.append(chunk("pit2", "p15", filler))
     chunks.append(chunk("ej", "p10", "WALL EXP. JOINT DETAIL @ GRID 17"))
+    # New footings matched to the existing building's, and no sheet joining them: existing_foundation_joint.
+    chunks.append(chunk("xf", "p9", "BOTTOM OF NEW\nFOOTING TO MATCH\nBOTTOM OF EXIST.\nFOOTING, TYP."))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

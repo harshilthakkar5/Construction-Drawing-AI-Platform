@@ -381,3 +381,25 @@ def test_a_text_layer_with_no_letters_is_no_text_layer(monkeypatch):
 
     assert page_ocr.plan(Sheet(["%#$---05:9%.(+", "!&\'\'#$+%+$%&"] * 20)) == "no text layer"
     assert page_ocr.plan(Sheet(["20'-0\"", "FOOTING"] * 20)) is None
+
+
+def test_a_symbol_letter_repeated_is_no_text(monkeypatch):
+    # Rockford S401: 393 X's of slab mesh over notes drawn as strokes read as a sheet with text.
+    monkeypatch.setattr(page_ocr.config, "OCR_SHAPE_TEXT_MIN_DRAWINGS", 0)
+    monkeypatch.setattr(page_ocr.config, "OCR_SHAPE_TEXT_MAX_WORDS", 100)
+
+    class Sheet:
+        def __init__(self, words):
+            self.words = [(0, 0, 0, 0, w) for w in words]
+
+        def get_text(self, _kind):
+            return self.words
+
+        def get_cdrawings(self):
+            return []
+
+        def get_image_info(self):
+            return []
+
+    assert page_ocr.plan(Sheet(["FOOTING"] * 48 + ["X"] * 393)) == "text drawn as shapes"
+    assert page_ocr.plan(Sheet(["FOOTING"] * 300 + ["X"] * 200)) is None

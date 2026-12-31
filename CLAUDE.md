@@ -2466,7 +2466,8 @@ Step 1 now also READS what the text layer does not hold (`workers/src/page_ocr.p
 exported as strokes (SHX) has no text layer: JETRIGHT's M0.02 has 164 words over 10,905 drawings
 and its fan and rooftop-unit schedules are strokes; ten pages have no text layer at all. The old
 FR-7 path OCR'd only a page with NO text, as ONE image, which PaddleOCR shrinks to 960px — a 36x24
-sheet at 27 DPI. `page_ocr.plan` picks pages (no text; ≤ `OCR_SHAPE_TEXT_MAX_WORDS` words over ≥
+sheet at 27 DPI. `page_ocr.plan` picks pages (no text; ≤ `OCR_SHAPE_TEXT_MAX_WORDS` words, one letter that is
+half of them left out (Rockford S401's slab mesh is 393 X's), over ≥
 `OCR_SHAPE_TEXT_MIN_DRAWINGS` drawings — checked FIRST, because M0.02 has pictures too and read for
 its pictures alone missed its schedules; or a picture ≥ 2in), `read` renders 1600px tiles at 200
 DPI with 25% overlap and keeps a line only from the tile whose CORE holds its centre (lines up to
@@ -2983,6 +2984,10 @@ false one is a question someone has to answer:
     wall or lintel size to a schedule no sheet has: Madison 8981 S-541 "(SEE COLUMN SCHEDULE)" eleven times, S-501 "FOOTING REINFORCING (SEE SCHEDULE)"
     (added by Addendum 2). A mark legend's sample is skipped; silent without a sheet index, or when a structural sheet it lists is not uploaded or not read.
     Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
+  * `existing_foundation_joint` (`workers/src/existing_joints.py`, text, `SHEET_CODE_CHECKS`) — a structural note matches the new footing's bottom, top or
+    step to the existing one (or abuts it) and no structural sheet dowels, drills, isolates or details new foundation to existing. Rockford S101 / S102, which
+    Addendum 3 answered with drilled rebar. A slab's dowels are no answer, an EXISTING FOOTING label alone no meeting; an answer counts in any word order (a turned
+    sheet's OCR lines come last line first). Medium. Its only finding over 35 sets; three others meet and all detail the joint.
   * `parapet_not_structural` (`workers/src/parapets.py`, PDF) — an architectural detail titled a parapet draws CMU standing on metal deck and
     no structural sheet mentions a parapet beyond typical notes and load tables. Navy tower bidder Q30/Q31 (A-522 A1, C2, C4). One finding per
     detail sheet, citing the framing plans of the floors the details are called out on. Medium. CE-07-08; `every=`.

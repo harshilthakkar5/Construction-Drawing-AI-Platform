@@ -199,6 +199,11 @@ def plan(page) -> str | None:
         return "no text layer"
     if not config.OCR_SHAPE_TEXT:
         return None
+    # One letter that is most of the "words" is a symbol: Rockford S401 draws slab mesh as 393 X's
+    # over notes drawn as strokes, and counted as words they hid every note on the sheet.
+    marks = max((said.count(ch) for ch in {w for w in said if len(w) == 1}), default=0)
+    if marks * 2 >= words:
+        words -= marks
     # Shapes first: a whole-page read covers the pictures too, and M0.02 has
     # both — read for its pictures alone, its stroke-drawn schedules were missed.
     if words <= config.OCR_SHAPE_TEXT_MAX_WORDS and len(page.get_cdrawings()) >= config.OCR_SHAPE_TEXT_MIN_DRAWINGS:

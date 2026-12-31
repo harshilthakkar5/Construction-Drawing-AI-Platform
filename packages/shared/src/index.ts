@@ -1417,6 +1417,8 @@ export const RFI_CHECK_LABELS = {
   // workers/src/roof_plans.py
   roof_plan_missing: "Roof deck called out with no roof plan",
   schedule_missing: "Schedule referred to that the set does not have",
+  // workers/src/existing_joints.py
+  existing_foundation_joint: "New footing meets an existing one with no connection shown",
   // workers/src/pits.py: 7528 AS-003's fire test pit.
   design_delegated_drawn: "Design left to the contractor on a detail that gives it",
   pit_base_missing: "Concrete pit with nothing shown under its slab",
@@ -3286,6 +3288,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "opening_wider_than_lintels",
   "roof_plan_missing",
   "schedule_missing",
+  "existing_foundation_joint",
   "design_delegated_drawn",
   "pit_base_missing",
   "expansion_joint_no_floor",

@@ -146,6 +146,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "roof_plan_missing",
                # missing_schedules.py: a structural detail sending a size to a schedule the set does not have
                "schedule_missing",
+               # existing_joints.py: new footings matched to an existing foundation, with nothing joining them
+               "existing_foundation_joint",
                # pits.py: a pit whose design is left to the contractor and drawn, or with nothing under its slab
                "design_delegated_drawn", "pit_base_missing",
                # expansion_joints.py: a joint detailed in the walls that no drawing carries into the floor
@@ -2277,6 +2279,12 @@ def run_all(
         import missing_schedules
 
         found, said = missing_schedules.missing_schedules(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("existing_foundation_joint"):
+        import existing_joints
+
+        found, said = existing_joints.existing_foundation_joints(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("design_delegated_drawn"):

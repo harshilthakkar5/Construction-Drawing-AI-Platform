@@ -901,7 +901,7 @@ TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", 
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
                     "level_elevation_conflict", "footing_top_at_slab", "mark_note_conflict",
-                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing", "schedule_missing",
+                    "concrete_item_no_detail", "datum_conflict", "roof_plan_missing", "schedule_missing", "existing_foundation_joint",
                     "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
 # a level missing from a series stands on the sheet index and the plans either
@@ -916,7 +916,7 @@ SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_confl
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
 # landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
 SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell",
-                     "missing_detail", "schedule_missing", "mark_note_conflict")
+                     "missing_detail", "schedule_missing", "mark_note_conflict", "existing_foundation_joint")
 SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
@@ -965,6 +965,7 @@ CODE_CHECK_WORDS = {
     "opening_wider_than_lintels": "brick over a glazed opening wider than any lintel structure schedules",
     "roof_plan_missing": "roof deck called out in a set with no roof plan",
     "schedule_missing": "a structural detail leaving a size to a schedule (column, footing, pier …) the set does not have",
+    "existing_foundation_joint": "a new footing matched to an existing one with no dowels or joint shown between them",
     "design_delegated_drawn": "a concrete item whose design a note leaves to the contractor while the detail gives its thickness and bars",
     "pit_base_missing": "a concrete pit or tank detailed off the structural sheets with nothing shown under its slab",
     "expansion_joint_no_floor": "a building expansion joint detailed in the walls that no drawing shows in the floor",

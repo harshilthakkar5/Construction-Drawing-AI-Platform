@@ -507,3 +507,13 @@ Not fixed: Lake Myra numbers its sheets by building ("PC-S102", "MF-S102", "ES-S
 | Blue Ridge | `https://s3.us-west-1.amazonaws.com/wakegov.com.if-us-west-1/s3fs-public/documents/2026-11/26-096%20Addendum%204.pdf`, pages 17-40 | .905,.895,.07,.047 |
 | Rockford | `https://core-docs.s3.us-east-1.amazonaws.com/documents/asset/uploaded_file/4629/rps/`, `5454549/25-21_Addendum_One_COMPLETE.pdf` pages 19-29 and `5472076/25-21_Addendum_Two_COMPLETE.pdf` pages 34-46 (needs OCR) | .955,.949,.035,.022 |
 | VA Lexington | `https://imlive.s3.amazonaws.com/Federal%20Government/ID69667425761550912918265972087336762030/`, Rev Drawings pp 1-28 and pp 29-60 | .932,.929,.056,.03 |
+
+## New footings against an existing foundation (31 Dec 2026)
+
+New check `existing_foundation_joint` (`workers/src/existing_joints.py`, a sheet check, so every By element review runs it): a structural note sets the new footing against the existing one (matches its bottom, top or step, or abuts it) and no structural sheet dowels, drills, isolates or details new foundation to existing. Found on Rockford S101 and S102; the engineer's Addendum 3 added "DRILLED AND EPOXY REBAR FROM FOOTING AND FOUNDATION WALL INTO THE EXISTING", and those two corrected sheets, read by OCR, are taken as answered.
+
+- Of the 35 sets, three others match a new foundation to an existing one (8981, 9289, State Center); each details the joint and stays silent. No other finding on any set changed. One positive case, so its precision on other sets is unmeasured.
+- A slab dowelled to the old slab or wall (Rockford S401 details 1 and 7) is no answer. An EXISTING FOOTING label alone is not a meeting (7952's belongs to the neighbour), nor is "WHERE NEW FOOTINGS ABUT EXISTING" in the general notes (9361).
+- Any order of words counts as an answer: a turned sheet's OCR lines come last line first.
+
+Found on the way: S401 and S402 had never been read by OCR. Their notes are drawn as strokes, but the slab mesh is 393 typed X's, which counted as words. `page_ocr.plan` now leaves out one letter that is at least half of a sheet's words; over ~4,100 cached pages it changes those two only. `OCR_VERSION` is unchanged, so a sheet already examined is read this way only when its PDF is uploaded again.
