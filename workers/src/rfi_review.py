@@ -900,7 +900,7 @@ _TRUST_RULES = (
 TEXT_CODE_CHECKS = ("dangling_reference", "unscheduled_mark", "open_item_note", "tag_value_conflict", "missing_plan_level",
                     "undefined_tag", "door_not_on_plan", "deferral_loop", "schedule_not_used",
                     "pit_depth_conflict", "stair_gap", "slab_thickness_conflict", "element_value_conflict",
-                    "level_elevation_conflict", "footing_top_at_slab",
+                    "level_elevation_conflict", "footing_top_at_slab", "mark_note_conflict",
                     "concrete_item_no_detail", "datum_conflict", "roof_plan_missing", "schedule_missing",
                     "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor")
 # Checks whose finding is about the SET, kept whatever sheets the review read:
@@ -916,7 +916,7 @@ SET_CODE_CHECKS = ("missing_plan_level", "concrete_item_no_detail", "datum_confl
 # over six bid sets their findings on structural sheets were all real, while an electrical, kitchen or
 # landscape TBD is another trade's. Before this only the project scan ran them, and its button is hidden.
 SHEET_CODE_CHECKS = ("open_item_note", "deferral_loop", "schedule_not_used", "dangling_reference", "schedule_blank_cell",
-                     "missing_detail", "schedule_missing")
+                     "missing_detail", "schedule_missing", "mark_note_conflict")
 SHEET_CREDIT = "sheets"
 PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "untagged_pile_cap", "missing_detail",
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
@@ -949,6 +949,7 @@ CODE_CHECK_WORDS = {
     "element_value_conflict": "one concrete element's strength or thickness (pad, mat, slab on deck, insulation), a retaining wall's material, a block wall's finish or the soil treatment under walks given two values",
     "level_elevation_conflict": "one named floor level marked at two different elevations on two sheets",
     "footing_top_at_slab": "a footing top printed as high as the slab on the same plan",
+    "mark_note_conflict": "a plan note at a mark giving another length than that mark's schedule entry",
     "missing_plan_level": "a level missing from a series of plans",
     "unmarked_element": "an element drawn with no type mark",
     "unsized_column": "a column in the schedule with no size",

@@ -458,7 +458,7 @@ Changed afterwards:
 
 Rescanned with these: 1 finding, the real one. All 30 local sets: 229 findings, 89% of the judged ones real; 39 of 46 findable bidder questions found.
 
-Seen by eye and still missed: Grand Island S201 and S202 note "EXTEND KEYWAY TO 7'-0" BELOW TOP OF FTG." at footing CF11-0C, whose schedule row says 7'-6". A note's value against the same mark's schedule row is not compared anywhere. Comparing any two notes with the same words and another number was tried: 1,496 pairs over the local sets, nearly all noise.
+Seen by eye and missed by that run: Grand Island S201 and S202 note "EXTEND KEYWAY TO 7'-0" BELOW TOP OF FTG." at footing CF11-0C, whose schedule row says 7'-6". **Now found** (`mark_note_conflict`, `workers/src/mark_notes.py`): a note that names a mark and its element ("AT 'CF11-0C' FOOTING") against the same mark's own schedule entry, when the length stands between the same words in both. It fires once over the thirty local sets (1,075 places where a mark is printed with its element), on that keyway, so its precision on other sets is unmeasured. A note against a schedule's bare number column (a THICKNESS cell) is not read. Comparing any two notes with the same words and another number was tried first: 1,496 pairs over the local sets, nearly all noise. It does not change the unseen score above, since it was built after looking.
 
 | Set | Source | Box |
 |---|---|---|

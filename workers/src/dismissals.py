@@ -31,6 +31,7 @@ ITEM_FACT = {
     "element_value_conflict": "element",
     "level_elevation_conflict": "level",
     "footing_size_conflict": "mark",
+    "mark_note_conflict": "mark",
     "pier_above_grade_beam": "mark",
     "pilaster_width": "detail",
     "detail_location": "detail",

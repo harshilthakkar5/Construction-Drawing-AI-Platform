@@ -2090,6 +2090,13 @@
    "subject": "Open item on S001: \"SITE ARE UNKNOWN, BUT ARE TO BE DETERMINED DURING SPECIAL…\"",
    "verdict": "false",
    "why": "soft soil found by the special inspector, priced per unit"
+  },
+  {
+   "set": "Grand-Island",
+   "check": "mark_note_conflict",
+   "subject": "CF11-0C footing: 7'-0\" in the plan note, 7'-6\" in its schedule entry",
+   "verdict": "real",
+   "why": "S201 and S202 note the keyway 7'-0\" below the top of footing CF11-0C; its row in the schedule on S201 says 7'-6\"."
   }
  ]
 }

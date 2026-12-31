@@ -1378,6 +1378,8 @@ export const RFI_CHECK_LABELS = {
   level_elevation_conflict: "Level marked at two different elevations",
   // workers/src/footing_tops.py: a footing top printed as high as the slab on the same plan.
   footing_top_at_slab: "Top of footing as high as the slab",
+  // workers/src/mark_notes.py: a plan note at a mark giving another length than the mark's own schedule entry.
+  mark_note_conflict: "Plan note at a mark differs from its schedule entry",
   // workers/src/footing_sizes.py: W24 (2'-4" in the schedule) tagged at a detail showing a 20" footing.
   footing_size_conflict: "Footing detail sized differently from its schedule mark",
   // workers/src/section_cuts.py: a foundation wall run no section symbol cuts, on a plan that cuts most of its walls.
@@ -3263,6 +3265,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "element_value_conflict",
   "level_elevation_conflict",
   "footing_top_at_slab",
+  "mark_note_conflict",
   "footing_size_conflict",
   "wall_without_section",
   "wall_material_conflict",

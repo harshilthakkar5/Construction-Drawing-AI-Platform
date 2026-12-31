@@ -96,6 +96,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "level_elevation_conflict",
                # footing_tops.py: a footing top printed as high as the slab
                "footing_top_at_slab",
+               # mark_notes.py: a plan note at a mark, another length in that mark's schedule entry
+               "mark_note_conflict",
                # pier_geometry.py: a pier a little off its grid line, a pier top above its grade beam
                "pier_off_grid", "pier_above_grade_beam",
                # pilaster_width.py: a pilaster drawn a different width from its detail
@@ -2306,6 +2308,12 @@ def run_all(
         import footing_tops
 
         found, said = footing_tops.footing_tops_at_slab(pages, chunks)
+        findings.extend(found)
+        notes.extend(said)
+    if wanted("mark_note_conflict"):
+        import mark_notes
+
+        found, said = mark_notes.mark_note_conflicts(pages, chunks)
         findings.extend(found)
         notes.extend(said)
     if wanted("illegible_schedule"):

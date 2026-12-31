@@ -30,7 +30,7 @@ TEXT_CHECKS = {"dangling_reference", "unscheduled_mark", "open_item_note", "tag_
                "undefined_tag", "door_not_on_plan", "deferral_loop", "missing_plan_level",
                "schedule_not_used", "pit_depth_conflict", "stair_gap",
                "slab_thickness_conflict", "element_value_conflict", "level_elevation_conflict",
-               "footing_top_at_slab", "concrete_item_no_detail", "datum_conflict", "roof_plan_missing",
+               "footing_top_at_slab", "mark_note_conflict", "concrete_item_no_detail", "datum_conflict", "roof_plan_missing",
                "schedule_missing", "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor"}
 
 

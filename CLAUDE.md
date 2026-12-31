@@ -2867,6 +2867,9 @@ false one is a question someone has to answer:
     (TOP OF SLAB / T/SLAB), with ≥ 2 other tops, more of them, below it; the section sheet it points to is cited when its tops differ.
     Navy tower bidder Q23 (S-120 "TOF 100'-0\"" against D3/S-320's 97'-2"). Medium. Its only finding over the eight bid sets. Linked to F02
     and CE-04-04.
+  * `mark_note_conflict` (`workers/src/mark_notes.py`, text, `SHEET_CODE_CHECKS`) — a plan note naming a mark and its element ("AT 'CF11-0C' FOOTING:
+    … EXTEND KEYWAY TO 7'-0" BELOW TOP OF FTG.") against that mark's own schedule entry (7'-6"), when the length stands between the same words in
+    both. Notes that differ among themselves, or two entries, say nothing. Medium. Its only finding over thirty sets; a schedule's bare number columns are not read.
   * `level_elevation_conflict` (`workers/src/level_elevations.py`, text; a head whose height is printed ABOVE its name is not read, 7662) — one named floor level marked at two heights
     on two sheets (a level head "SECOND FLOOR" over "114'-0\"" not updated after a floor moved). Only a line holding
     just the level's name (FIRST/2ND FLOOR, LEVEL 3, MEZZANINE, BASEMENT; never ROOF, never "… PLAN") with the height
