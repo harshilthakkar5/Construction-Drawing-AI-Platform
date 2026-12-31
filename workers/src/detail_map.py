@@ -28,6 +28,7 @@ import json
 import logging
 import re
 import statistics
+from collections import Counter
 
 log = logging.getLogger("worker.detail_map")
 
@@ -190,19 +191,31 @@ def missing_details(sources, targets) -> list[dict]:
         t["details"].update({_key(k): v for k, v in (entry.get("details") or {}).items()})
         for k, v in (entry.get("printed") or {}).items():
             t["printed"][_key(k)] = max(t["printed"].get(_key(k), 0.0), v)
+    cuts = {((page.sheet_number or "").upper(), link["sheet"].upper(), _key(link["detail"]))
+            for page, entry in targets for link in entry.get("links") or []}
+    # The building's number over the sheet number in the title block ("204" over "S301") reads as a
+    # symbol on every sheet; three sheets missing one same number of their own is that (VA Lexington).
+    stamped = Counter(num for a, b, num in cuts if a == b and num not in by_sheet.get(a, {"details": {}})["details"])
     found: dict[tuple[str, str], dict] = {}
     for page, entry in sources:
+        own = {_key(k) for k in entry.get("details") or {}}
         for link in entry.get("links") or []:
             # "208V" or "100A" over E-501 is a rating, not a detail.
             if re.fullmatch(r"\d{3}[A-Z]", link["detail"]):
                 continue
             num, sheet = _key(link["detail"]), link["sheet"].upper()
             t = by_sheet.get(sheet)
+            if sheet == (page.sheet_number or "").upper() and stamped[num] >= 3:
+                continue
             # A sheet not in the set is dangling_reference's finding.
             if t is None or len(t["details"]) < MIN_TITLED or num in t["details"]:
                 continue
             # "21B" where the sheet titles 21: view B of it, labelled in small print ("B. DOOR HEAD").
             if num[-1].isalpha() and num[:-1] in t["details"]:
+                continue
+            # Its own title bubble, naming the sheet it is CUT on ("4" over "S1.2" on S1.3, whose detail 4
+            # S1.2 calls out as 4/S1.3: Wake County's Lake Myra boardwalk).
+            if num in own and (sheet, (page.sheet_number or "").upper(), num) in cuts:
                 continue
             sizes = [t["printed"][n] for n in t["details"] if n in t["printed"]]
             if not sizes or t["printed"].get(num, 0.0) >= LARGE_SHARE * statistics.median(sizes):

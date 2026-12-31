@@ -38,7 +38,7 @@ ITEMS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern, str]] = {
         re.compile(r"bollard", re.I), "the bollard detail, with the footing diameter and depth"),
     "generator pad": (
         re.compile(r"\bGENERATOR\s+(?:CONC(?:RETE|\.)?\s+)?PADS?\b"),
-        re.compile(r"\bGENERATOR\s+(?:CONC(?:RETE|\.)?\s+)?PADS?\b"),
+        re.compile(r"\bGENERATOR\s+(?:AND\s+|CONC(?:RETE|\.)?\s+)?PADS?\b"),
         re.compile(r"generator pads", re.I), "its size and thickness"),
     "light pole bases": (
         re.compile(r"\bLIGHT\s+POLES?\b"),
@@ -71,9 +71,9 @@ _OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|
 _SIZE = re.compile(r"""\d\s*["”]\s*(?:THICK|THK|DEEP|HIGH|H\b|TALL|DEPTH)|(?:DEPTH|THICKNESS|HEIGHT|EMBED\w*)\s*(?:OF\s*|=\s*|:\s*)?\d""")
 _SIZE_BEFORE = re.compile(r"""(?<!['\d-])\d{1,2}(?:\s\d/\d)?\s*["”]\s*(?:THICK\s+|DEEP\s+|DEPTH\s+)?(?:CONC(?:RETE|\.)?\s+)?(?:HOUSE[\s-]?KEEPING\s+|EQUIP(?:MENT|\.)?\s+)?$""")
 _TITLE = re.compile(r"""=\s*1'\s*-\s*0|\bN\.?T\.?S\b|\bNO(?:T\s+TO)?\s+SCALE\b|\bDETAILS?\b|\bSECTION\b""")
-_TO_DETAIL = re.compile(r"\b(?:SEE|REFER\s+TO|PER|RE:?)\s+(?:DETAILS?\s+)?(?:ON\s+(?:SHEET\s+)?)?(?:[A-Z]?\d{1,2}\s*/\s*)?[A-Z]{1,3}[\s-]?\d{1,3}(?:\.\d+)?\b")
-_TO_TRADE = re.compile(r"\b(?:SEE|REFER\s+TO|REFERENCE|RE:?)\s+(ARCH|CIVIL|STRUCT)")
-_OF = {"ARCH": "architectural", "CIVIL": "civil", "STRUCT": "structural"}
+_TO_DETAIL = re.compile(r"\b(?:SEE|REFER\s+TO|PER|RE:?)\s+(?:DETAILS?\s+)?(?:(?:ON\s+)?(?:(?:SHEET|DRAWING)\s+)?)?(?:[A-Z]?\d{1,2}\s*/\s*)?[A-Z]{1,3}[\s.-]?\d{1,3}(?:\.\d+)?\b")
+_TO_TRADE = re.compile(r"\b(?:SEE|REFER\s+TO|REFERENCE|RE:?)\s+(ARCH|CIVIL|STRUCT|ELEC|MECH)")
+_OF = {"ARCH": "architectural", "CIVIL": "civil", "STRUCT": "structural", "ELEC": "electrical", "MECH": "mechanical"}
 
 
 def is_about(item: str, element_name: str) -> bool:

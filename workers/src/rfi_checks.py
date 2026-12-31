@@ -1204,6 +1204,7 @@ def title_names_family(title: str, family: str) -> bool:
     return False
 
 
+_FAULT_POINT = re.compile(r"(?m)^[ \t]*X ([A-Z]{1,2})\d{1,2}[ \t]*$")
 # "W6 STAIR COLUMN" is a steel section, not wall mark W6 (Navy tower S-435).
 _STEEL_AFTER = re.compile(r"\s+(?:[A-Z]+\s+){0,2}(?:COLUMNS?|BEAMS?|POSTS?|GIRDERS?)\b")
 _EXISTING_AFTER = re.compile(r"\s*\((?:E|EX|EXIST(?:ING)?)\)|\s+EXISTING\b")
@@ -1447,6 +1448,8 @@ def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_n
             for family, marks in marks_of(chunk).items():
                 if len(marks) >= MIN_SCHEDULE_MARKS and not any(title_names_family(t, family) for t in titles):
                     foreign.add((family, chunk.page_id))
+        # A fault point on a one-line diagram, "x F5" (Ray-Pec E202 beside light fixtures F1..F3).
+        foreign |= {(m[1], chunk.page_id) for m in _FAULT_POINT.finditer(chunk.text.upper())}
     for family, marks in on_plans.items():
         in_schedule = scheduled.get(family, set())
         per_page: dict[str, tuple[set[str], set[str]]] = {}
@@ -1657,6 +1660,8 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAILS?\s+|SHEETS?\s+)?"
                 r"(?:(?:X{1,3}|_+|#{1,3}|\d{1,3})\s*/\s*[A-Z]{1,3}[-. ]?(?:X{2,}|_{2,}|#+)|_{3,})"),
      "medium", _NO_REFERENCE),
+    # "REFER TO DETAIL XXXX FOR ADDITIONAL INFORMATION" (Lake Myra S1.1): the word says a detail, the X's no number.
+    (re.compile(r"\b(?:SEE|REFER(?:ENCE)?\s+TO|PER)\s+(?:DETAIL|SECTION|SHEET)\s+X{2,4}(?![\w/.-])"), "medium", _NO_REFERENCE),
     # Revit prints this where the tagged elements hold different values: "TSE = <varies>" on a
     # slab, a footing schedule's size (Madison 9289 02 S101, 01 S101). Structural sheets only:
     # an electrical schedule groups its circuits this way on purpose (9610 E602).
@@ -1676,12 +1681,16 @@ _OTHER_PARTY = re.compile(
     r"OWNER|ALLOWANCES?|"
     # UT Law A1.02: "TO BE CONFIRMED AT LATER DATE BY FIELD TESTING IF FULL
     # ERRC SYSTEM IS REQUIRED" — settled by a test on site, not by a designer.
+    # VA Lexington S005: "SPACING OF DIAGONALS TO BE DETERMINED BY TRUSS DESIGNER".
+    r"TRUSS\s+DESIGNER|"
     # State Center S001: "ARE TO BE DETERMINED DURING SPECIAL INSPECTIONS".
     r"FIELD\s+TEST(?:S|ING)?|DURING\s+(?:SPECIAL\s+)?INSPECTIONS?)\b"
 )
 # The note carries on under the marker: "TO BE DETERMINED BY" over "ARCHITECT IN THE FIELD",
 # "TO BE DETERMINED" over "WITH ARCHITECT/OWNER THROUGH SHOP DRAWING" (Madison 7662).
 _CARRIES_ON = re.compile(r"^[ \t]*(?:(?:BY|WITH)[ \t]*\n|\n[ \t]*(?=(?:BY|WITH|THROUGH|DURING)\b))([^.\n]+)")
+# A panel's terminals, "TBL AND TBC" (Rockford E111).
+_TERMINALS = re.compile(r"\bTB[A-Z]\s*(?:AND|&|,|/)\s*$")
 # TBD is also a model: Titus's plenum slot diffuser, beside its return, the TBR.
 _TITUS = re.compile(r"\bTITUS[\s|]+$")
 # An abbreviation legend's row ("TBD = TO BE DETERMINED") defines the marker; it
@@ -1720,7 +1729,10 @@ def _rule_follows(after: str) -> bool:
 # A colour left open is picked by the architect from submitted samples
 # ("COLOR TBD" on Denver's materials legends and signage, nine of them).
 # 8027 E300: "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT".
-_COLOR_BEFORE = re.compile(r"\bCOLOU?RS?(?:\s+(?:SELECTIONS?|CHOICES?|SAMPLES?))?\s*[:=-]?\s*$")
+# Ray-Pec A701's mosaic: "33% SPLIT BETWEEN THREE GRAYS, TBD BY ARCHITECT".
+_COLOR_BEFORE = re.compile(r"\bCOLOU?RS?(?:\s+(?:SELECTIONS?|CHOICES?|SAMPLES?))?\s*[:=-]?\s*$|\b(?:GR[AE]Y|WHITE|BLACK|BEIGE|BRONZE)S?,\s*$")
+# The names on the sign at the site gate ("CIVIL ENGINEER: TO BE DETERMINED", Ray-Pec G201).
+_SITE_SIGN = re.compile(r"\b(?:JOB\s?SITE|PROJECT|CONSTRUCTION)\s+SIGN\b")
 # "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC)": the letters are a name the
 # set defines, and every TBC in it means that conductor (Bartillon E-sheets).
 _DEFINED = re.compile(r"((?:[A-Z]+\s+){2,5})\((T\.?B\.?[CD]\.?)\)")
@@ -1766,8 +1778,10 @@ def legend_symbol(upper: str, start: int, end: int) -> bool:
         _SAMPLE_BEFORE.search(upper[max(0, start - 40) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
     ):
         return True
-    m = re.fullmatch(r"\s*([A-Z]{2,4})\s*X{1,3}'\s*-\s*XX+\"\s*", line)
-    return bool(m) and bool(re.search(r"\b" + r"\s+".join(f"{ch}[A-Z]+" for ch in m.group(1)) + r"\b", upper))
+    # or "T/F=XXX'-XX\"" beside "INDICATES TOP OF FOOTING ELEVATION" (VA Lexington S100)
+    m = re.fullmatch(r"\s*([A-Z]{2,4}|[A-Z]/[A-Z])\s*=?\s*X{1,3}'\s*-\s*XX+\"\s*", line)
+    return bool(m) and bool(re.search(
+        r"\b" + r"\s+(?:OF\s+)?".join(f"{ch}[A-Z]+" for ch in m.group(1).replace("/", "")) + r"\b", upper))
 
 
 def open_items(text: str) -> list[tuple[int, int, str, str]]:
@@ -1816,7 +1830,7 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
                 continue
             if chunk.page_id in nic and _BLANK_BARS.search(upper[max(0, start - 6) : start]):
                 continue
-            if _TITUS.search(upper[max(0, start - 30) : start]):
+            if _TITUS.search(upper[max(0, start - 30) : start]) or _TERMINALS.search(upper[max(0, start - 12) : start]):
                 continue
             if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
                 handed_off += 1
@@ -1841,9 +1855,12 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             bare = key == normalize(chunk.text[start:end])
             if bare and chunk.page_id in glossaries:
                 continue
+            if bare and _SITE_SIGN.search(upper):
+                handed_off += 1
+                continue
             # Inches alone on a sheet with a legend are its sample (8981's life
-            # safety plans: XX" over XX", required and provided egress width).
-            if bare and re.fullmatch(r'X+"', upper[start:end]) and chunk.page_id in legends:
+            # safety plans: XX" over XX", required and provided egress width; Ray-Pec M000: XX" x XX").
+            if re.fullmatch(r'X+"', upper[start:end]) and not re.search(r"[A-WYZ0-9]", quote.upper()) and chunk.page_id in legends:
                 continue
             if bare and meaning == _NO_REFERENCE:
                 # 9361 L1.1 prints "SEE X/CXXX" on the line under what it is about.

@@ -2749,7 +2749,9 @@ false one is a question someone has to answer:
     turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen;
     a park shelter (9359: 1 real) and a bus wash addition (8238: 2 real, 6 false) sixteen, the first two picked because their bidders asked questions (0 of 2 findable
     ones found by the untouched code, 1 after). A Texas school addition (Cooper-ES: 0 real, 7 false) is the seventeenth. Six small sets (Durham, Grand Island, State
-    Center, VA Tucson, two Suwannee: 1 real, 10 false) make twenty-three. Quote 30%, the twenty-three unseen sets together, for new drawings until another unseen set is run.
+    Center, VA Tucson, two Suwannee: 1 real, 10 false) make twenty-three. Five more (Ray-Pec,
+    Lake Myra, Blue Ridge, Rockford, VA Lexington: 5 real, 28 false, ten of those one building number stamped over every sheet number) make
+    twenty-eight. Quote 28%, the twenty-eight unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2770,7 +2772,8 @@ false one is a question someone has to answer:
     1 and 2 (bidder Q5, "where do these apply?"); as an RFI it was ~1 real sheet in 20 (Madison 7, UT Law 12, Denver 1).
     Reasoning and verification are told such a problem is WHERE the detail applies: the first paid run (Madison S8.10,
     anchor bolts) used the hint but asked 2/S8.10's rod embedment instead. Measured before shipping: 2 on Leland
-    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A callout's padded number is its title's ("01/A-421" is detail 1), "21B/AE644" is view B of a titled detail 21 (VA-SCI), and a number BESIDE the
+    (24/S4.02, "SEE 0/S4.00"), 1 on UT Law. A title bubble naming the sheet its own detail is cut on, and a building's number stamped over
+    every sheet number, are no pointers. A callout's padded number is its title's ("01/A-421" is detail 1), "21B/AE644" is view B of a titled detail 21 (VA-SCI), and a number BESIDE the
     sheet in a tag ("7 A-410") beats a room number printed above it (Denver: 7 findings → 3, all real). Tried and rejected at the same time: saving one AI
     reading per picture for reuse — a "note everything" reading held 69% of what element reviews
     needed, ran ~1,350 tokens, and at that length saves 7–10% on a whole-library run and costs more

@@ -149,6 +149,8 @@ def test_a_roofs_retarder_a_walks_base_and_a_minimum_are_not_the_slabs():
     assert readings("4\" CONCRETE SIDEWALK SLAB ON 6\" CRUSHED STONE BASE") == []
     assert readings("A 10-MIL. (MIN.) POLYETHYLENE VAPOR BARRIER UNDER ALL SLABS ON GRADE") == []
     assert readings("SLAB ON GROUND ON A MINIMUM OF 6\" OF CRUSHED STONE OR GRANULAR FILL") == []
+    # VA Lexington C002's asphalt section, beside "SUBGRADE COMPACTION".
+    assert readings("SUBGRADE COMPACTION, REFERENCE KYTC\nSTANDARD SPECIFICATIONS\n8\" AGGREGATE BASE\n2\" ASPHALT CONCRETE") == []
 
 
 def test_a_concrete_retaining_wall_the_civil_drawings_build_of_block():

@@ -334,3 +334,21 @@ def test_a_number_kerned_into_two_pieces_is_one_number():
             return {"blocks": [line("1", "9")]} if kind == "dict" else []
 
     assert dm.read_page(Page())["printed"]["19"] == 14.0
+
+
+def test_a_title_bubble_naming_the_sheet_it_is_cut_on_is_no_pointer():
+    """Lake Myra S1.3 titles its detail 4 "4" over "S1.2", the plan that calls it out as 4/S1.3."""
+    big = {"1": 20, "2": 20, "3": 20}
+    plan = (_page("p1", "S1.2", 1), _entry({"1": "A", "2": "B", "3": "C"}, links=[("4", "S1.3")]) | {"printed": big})
+    details = (_page("p2", "S1.3", 2), _entry({"1": "A", "2": "B", "4": "POST BASE"}, links=[("4", "S1.2"), ("5", "S1.2")]) | {"printed": big})
+    assert [m["detail"] for m in dm.missing_details([plan, details], [plan, details])] == ["5"]
+
+
+def test_the_buildings_number_stamped_over_every_sheet_number_is_no_detail():
+    """VA Lexington prints "204" over "S301" in each title block; one sheet missing its own detail is still found."""
+    sheet = lambda n, link: (_page(f"p{n}", f"S30{n}", n),
+                             _entry({"1": "A", "2": "B", "3": "C"}, links=[(link, f"S30{n}")]) | {"printed": {"1": 20, "2": 20, "3": 20}})
+    stamped = [sheet(n, "204") for n in (1, 2, 3)]
+    assert dm.missing_details(stamped, stamped) == []
+    two = stamped[:2] + [sheet(3, "9")]
+    assert [m["detail"] for m in dm.missing_details(two, two)] == ["204", "204", "9"]

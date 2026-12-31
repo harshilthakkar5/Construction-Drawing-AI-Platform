@@ -86,7 +86,7 @@ _MUD = re.compile(rf"""{_NOT_FEET}\b{_INCHES}\s*(?:THICK\s+|THK\.?\s+)?(?:CONC(?
 # A layer is the slab on grade's only when the slab, or the layer next to it, is named beside it;
 # a roof or deck has a vapor retarder too, and a walk, stoop or drive its own base.
 _ON_GRADE = re.compile(r"\b(?:SLABS?|S\.?O\.?G\.?|VAPOU?R|SUB[\s-]?(?:GRADE|BASE))\b")
-_NOT_ON_GRADE = re.compile(r"\b(?:ROOF|ROOFING|DECK|CLT|TPO|EPDM|EXTERIOR|SIDEWALKS?|WALKS?|STOOPS?|PAV\w*|APRONS?|DRIVE\w*|CURBS?|FOOTINGS?|TRENCH)\b")
+_NOT_ON_GRADE = re.compile(r"\b(?:ROOF|ROOFING|DECK|CLT|TPO|EPDM|EXTERIOR|SIDEWALKS?|WALKS?|STOOPS?|PAV\w*|ASPHALT|APRONS?|DRIVE\w*|CURBS?|FOOTINGS?|TRENCH)\b")
 
 
 def _under_slab(upper: str, start: int, end: int) -> bool:

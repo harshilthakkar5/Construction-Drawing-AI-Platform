@@ -467,3 +467,43 @@ Seen by eye and missed by that run: Grand Island S201 and S202 note "EXTEND KEYW
 | State Center | `https://s3.amazonaws.com/media.cloversites.com/e1/e18e2132-470b-4cfb-bc00-5e37ec5a99eb/documents/2026-01-06_SCFD_-_Addendum_01.pdf` (drawing pages) | .955,.92,.035,.07 |
 | VA Tucson | `https://imlive.s3.amazonaws.com/Federal%20Government/ID298266929965284747393018052834858277273/`, Attachments 5 and 11 | .875,.925,.04,.035 |
 | Suwannee (both) | `files-backend.assets.thrillshare.com`, folder `4355/Scsd` | .945,.895,.042,.045 |
+
+## Unseen sets, twelfth run (31 Dec 2026): five more sets from five other design teams
+
+A school district house, a county park, a county renovation, a school addition and a VA nursing home. Same rules: scanned with the untouched code first, no AI.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Ray-Pec Future's House (complete permit set) | 45 | 11 | 3 | 0 | 0 | 8 |
+| Lake Myra County Park (Addendum 3 sheets) | 36 | 3 | 0 | 0 | 1 | 2 |
+| Blue Ridge Road (Addendum 4 sheets) | 24 | 4 | 1 | 0 | 1 | 2 |
+| Rockford Conklin school addition (Addenda 1 and 2 sheets) | 24 | 4 | 0 | 1 | 1 | 2 |
+| VA Lexington nursing home, phase 2 | 60 | 14 | 0 | 0 | 0 | 14 |
+| **All twenty-eight unseen sets** | 2,715 | 255 | 34 | 35 | 6 | 180 |
+
+**5 of 33 judged findings real: 28% over the twenty-eight unseen sets** (unclear left out). Ten of the 28 false ones had one cause: VA Lexington prints the building's number, 204, over the sheet number in every title block, and that read as "detail 204".
+
+The real ones: A501 (glass schedule), A502 (door details) and S104 (braced walls) are pointed to and exist nowhere in the Ray-Pec set or its index; Blue Ridge marks the second floor at 10'-9" on the architectural sheets and 10'-8" on S201; Rockford E112's third general note reads only "TBD".
+
+**No bidder question on the drawings can be scored.** The three partial sets are the sheets as re-issued with an addendum. Rockford's Addendum 3 asks one concrete question (the precast panel's layers), and that is a drawing against the specification. The same addendum has the engineer adding drilled and epoxied dowels into the existing foundation on S101 and S102, which the earlier sheets lacked: **missed**, no check looks at how a new foundation joins an existing one.
+
+Changed afterwards:
+
+- `detail_map.missing_details`: a detail's own title bubble that names the sheet it is cut ON ("4" over "S1.2" on S1.3, called out there as 4/S1.3) is no pointer; one number over a sheet's own number on three or more sheets is the building's.
+- `missing_schedules`: "SCHEDULE - SPREAD FOOTING" is a heading.
+- `open_item_note`: not open are a colour named before TBD, the names on a job site sign, "XX\" x XX\"" in a symbols list, "T/F=XXX'-XX\"" beside TOP OF FOOTING in a legend, a value left to the truss designer, the terminals TBL and TBC. Now found: "REFER TO DETAIL XXXX", a number never typed in (Lake Myra S1.1, real).
+- `unscheduled_mark`: "x F5" on a one-line diagram is a fault point, no light fixture.
+- `concrete_item_no_detail`: "GENERATOR AND PAD … DETAILS PER DRAWING E.502" is an answer, and a note leaving the item to an electrical or mechanical set that is not in the project says nothing.
+- `element_value_conflict`: a base under asphalt is not the slab's.
+
+Rescanned with these: 11 findings, 6 of them real (one electrical), 3 unclear, 2 false. No finding on the thirty older sets changed. All 35 local sets: 241 findings, 88% of the judged ones real; still 39 of 46 findable bidder questions.
+
+Not fixed: Lake Myra numbers its sheets by building ("PC-S102", "MF-S102", "ES-S102", "WS-S102") and all four are stored as S102.
+
+| Set | Source | Box |
+|---|---|---|
+| Ray-Pec | `https://core-docs.s3.us-east-1.amazonaws.com/documents/asset/uploaded_file/2642/RPSD/4775830/RPSD_-_Futures_House_Permit_Set_07312024.pdf` | .935,.948,.045,.027 |
+| Lake Myra | `https://s3.us-west-1.amazonaws.com/wakegov.com.if-us-west-1/s3fs-public/documents/2026-09/26-077%20Addendum%203.pdf`, pages 33-35, 44-64, 124-135 | .92,.94,.06,.036 |
+| Blue Ridge | `https://s3.us-west-1.amazonaws.com/wakegov.com.if-us-west-1/s3fs-public/documents/2026-11/26-096%20Addendum%204.pdf`, pages 17-40 | .905,.895,.07,.047 |
+| Rockford | `https://core-docs.s3.us-east-1.amazonaws.com/documents/asset/uploaded_file/4629/rps/`, `5454549/25-21_Addendum_One_COMPLETE.pdf` pages 19-29 and `5472076/25-21_Addendum_Two_COMPLETE.pdf` pages 34-46 (needs OCR) | .955,.949,.035,.022 |
+| VA Lexington | `https://imlive.s3.amazonaws.com/Federal%20Government/ID69667425761550912918265972087336762030/`, Rev Drawings pp 1-28 and pp 29-60 | .932,.929,.056,.03 |

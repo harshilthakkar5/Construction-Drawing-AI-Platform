@@ -38,6 +38,7 @@ _BARE = re.compile(r"\(\s*(?:SEE|REFER\s+TO)\s+SCHEDULE\s*\)")
 _BARE_NEAR = 60
 _LEGEND_MARK = re.compile(r"\bMARKS?\b[^A-Z]*$")
 _HEADING = re.compile(r"\bSCHED(?:ULE)?S?\b")
+_TITLE = re.compile(r"\s*SCHED(?:ULE)?S?\s*[-–:]")  # "SCHEDULE - SPREAD FOOTING", a heading whatever stands above it
 _POINTS = re.compile(r"\b(?:SEE|PER|REFER\s+TO|TO|IN|AND|FROM)\s+[^\n]*$")
 MIN_CHARS = 400                 # less text than this and the sheet was not really read
 
@@ -62,7 +63,7 @@ def missing_schedules(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
                 a, b = text.rfind("\n", 0, m.start()) + 1, text.find("\n", m.end())
                 line = text[a : b if b != -1 else len(text)]
                 before = text[max(0, a - 40) : m.start()]
-                if not _POINTS.search(before.replace("\n", " ")) and re.search(rf"\b(?:{words})S?\b", line):
+                if (_TITLE.match(line) or not _POINTS.search(before.replace("\n", " "))) and re.search(rf"\b(?:{words})S?\b", line):
                     return True
         return False
 

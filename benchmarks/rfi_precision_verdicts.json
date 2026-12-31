@@ -2097,6 +2097,265 @@
    "subject": "CF11-0C footing: 7'-0\" in the plan note, 7'-6\" in its schedule entry",
    "verdict": "real",
    "why": "S201 and S202 note the keyway 7'-0\" below the top of footing CF11-0C; its row in the schedule on S201 says 7'-6\"."
+  },
+  {
+   "set": "RayPec",
+   "check": "dangling_reference",
+   "subject": "Sheet S104 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S101 and S102 send braced wall information to S104; the index stops at S102"
+  },
+  {
+   "set": "RayPec",
+   "check": "dangling_reference",
+   "subject": "Sheet A501 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "the glass schedule is on A501, which is neither in the set nor in its index"
+  },
+  {
+   "set": "RayPec",
+   "check": "dangling_reference",
+   "subject": "Sheet A502 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "door details are on A502, which is neither in the set nor in its index"
+  },
+  {
+   "set": "RayPec",
+   "check": "open_item_note",
+   "subject": "Open item on A701: \"THREE GRAYS, TBD\"",
+   "verdict": "false",
+   "why": "a tile colour picked by the architect"
+  },
+  {
+   "set": "RayPec",
+   "check": "open_item_note",
+   "subject": "Open item on G201: \"TO BE DETERMINED\" in JOBSITE SIGN (4 entries)",
+   "verdict": "false",
+   "why": "names to be painted on the site sign"
+  },
+  {
+   "set": "RayPec",
+   "check": "open_item_note",
+   "subject": "Open item on M000: \"XX\" / XX\" »\"",
+   "verdict": "false",
+   "why": "a symbols list's sample"
+  },
+  {
+   "set": "RayPec",
+   "check": "open_item_note",
+   "subject": "Open item on M000: \"XX\" x XX\"\"",
+   "verdict": "false",
+   "why": "a symbols list's sample"
+  },
+  {
+   "set": "RayPec",
+   "check": "schedule_missing",
+   "subject": "No footing schedule in the set, but S100 refers to one",
+   "verdict": "false",
+   "why": "S100 has it, titled \"SCHEDULE - SPREAD FOOTING\""
+  },
+  {
+   "set": "RayPec",
+   "check": "unscheduled_mark",
+   "subject": "F4 has no entry in the light fixture schedule",
+   "verdict": "false",
+   "why": "a fault point on the one-line diagram, not a fixture"
+  },
+  {
+   "set": "RayPec",
+   "check": "unscheduled_mark",
+   "subject": "F5 has no entry in the light fixture schedule",
+   "verdict": "false",
+   "why": "a fault point on the one-line diagram, not a fixture"
+  },
+  {
+   "set": "RayPec",
+   "check": "unscheduled_mark",
+   "subject": "F6 has no entry in the light fixture schedule",
+   "verdict": "false",
+   "why": "a fault point on the one-line diagram, not a fixture"
+  },
+  {
+   "set": "LakeMyra",
+   "check": "open_item_note",
+   "subject": "Open item on S1.1: \"REFER TO DETAIL XXXX FOR ADDITIONAL INFORMATION.\"",
+   "verdict": "real",
+   "why": "the detail number of the pile note was never typed in"
+  },
+  {
+   "set": "LakeMyra",
+   "check": "missing_detail",
+   "subject": "Detail 4/S1.2 referenced but not on S1.2",
+   "verdict": "false",
+   "why": "the title bubble of S1.3's own detail, naming the sheet it is cut on"
+  },
+  {
+   "set": "LakeMyra",
+   "check": "missing_detail",
+   "subject": "Detail 5/S1.2 referenced but not on S1.2",
+   "verdict": "false",
+   "why": "the title bubble of S1.3's own detail, naming the sheet it is cut on"
+  },
+  {
+   "set": "LakeMyra",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the equipment pads (M601, M701)",
+   "verdict": "unclear",
+   "why": "only part of the set is published; the structural sheets not re-issued may size them"
+  },
+  {
+   "set": "BlueRidge",
+   "check": "level_elevation_conflict",
+   "subject": "Second Floor elevation: 10' - 9\" on A408, 10' - 8\" on S201",
+   "verdict": "real",
+   "why": "A408 and A501 mark the second floor at 10'-9\", S201 at 10'-8\""
+  },
+  {
+   "set": "BlueRidge",
+   "check": "open_item_note",
+   "subject": "Open item on A131 and A130: \"LATICRETE SPECTRALOCK: TBD\"",
+   "verdict": "false",
+   "why": "the grout product is named; its colour is picked from samples"
+  },
+  {
+   "set": "BlueRidge",
+   "check": "undefined_tag",
+   "subject": "EWH-3 on P301, P201, E201 is not identified on the drawings",
+   "verdict": "unclear",
+   "why": "P002's fixture schedule has no EWH at all, but only part of the plumbing set is published"
+  },
+  {
+   "set": "BlueRidge",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the generator pad (E300)",
+   "verdict": "false",
+   "why": "E002 sends it to E.502, a sheet not in this addendum"
+  },
+  {
+   "set": "Rockford",
+   "check": "open_item_note",
+   "subject": "Open item on E112: \"3. TBD\"",
+   "verdict": "real-other-trade",
+   "why": "a numbered electrical general note with nothing in it"
+  },
+  {
+   "set": "Rockford",
+   "check": "open_item_note",
+   "subject": "Open item on C203: \"TO BE CONFIRMED WITH COMED\"",
+   "verdict": "false",
+   "why": "the utility's connection point, settled with the utility"
+  },
+  {
+   "set": "Rockford",
+   "check": "open_item_note",
+   "subject": "Open item on E111: \"TBL AND TBC\"",
+   "verdict": "false",
+   "why": "two terminals of a fire alarm panel"
+  },
+  {
+   "set": "Rockford",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the generator pad (A402)",
+   "verdict": "unclear",
+   "why": "sent to the mechanical drawings, of which three are published"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/S301 referenced but not on S301",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/C002 referenced but not on C002",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A115 referenced but not on A115",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A123 referenced but not on A123",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A301 referenced but not on A301",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A311 referenced but not on A311",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A313 referenced but not on A313",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A405 referenced but not on A405",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/A611 referenced but not on A611",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "missing_detail",
+   "subject": "Detail 204/S201 referenced but not on S201",
+   "verdict": "false",
+   "why": "204 is the building's number, printed over the sheet number in the title block"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "concrete_item_no_detail",
+   "subject": "No detail or size given for the light pole bases (C300)",
+   "verdict": "false",
+   "why": "the note sends them to the electrical plan, not in this upload"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "element_value_conflict",
+   "subject": "Granular base under the slab thickness: 6\" on A311, 8\" on C002",
+   "verdict": "false",
+   "why": "C002's 8\" is under asphalt paving"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "open_item_note",
+   "subject": "Open item on S005: \"45° ANGLE TO WEB MEMBERS. SPACING OF DIAGONALS TO BE DETE…\"",
+   "verdict": "false",
+   "why": "left to the truss designer, a supplier's engineer"
+  },
+  {
+   "set": "VA-Lexington",
+   "check": "open_item_note",
+   "subject": "Open item on S100: \"T/F=XXX'-XX\"\"",
+   "verdict": "false",
+   "why": "the plan legend's sample"
   }
  ]
 }

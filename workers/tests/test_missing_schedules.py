@@ -32,6 +32,8 @@ def test_a_schedule_the_set_does_not_have():
 def test_a_schedule_somewhere_in_the_set_answers_it():
     assert found(BASE, "STEEL COLUMN SCHEDULE\nC1") == []
     assert found("FTG (SEE FOUNDATION SCHEDULE)", "CONTINUOUS FOOTING SCHEDULE") == []
+    # Ray-Pec S100: the heading names it after the dash, under a title ending in AND's reach.
+    assert found("SEE FOOTING SCHEDULE", "FOUNDATION AND FRAMING PLAN\nSCHEDULE - SPREAD FOOTING") == []
     # Another pointer is no schedule.
     assert found(BASE, "BASE PLATE PER COLUMN SCHEDULE") == ["column"]
 

@@ -1601,3 +1601,31 @@ def test_one_disciplines_own_sheet_index_does_not_speak_for_the_others():
     assert any("P-502" in n and "does not cover" in n for n in notes)
     whole = [index(sheets=("S-101", "S-102", "S-103", "P-101", "P-102")), *chunks[1:]]
     assert {f.facts["missingSheet"] for f in rfi_checks.dangling_references(pages, whole)[0]} == {"S-501", "P-502"}
+
+
+def test_ray_pecs_samples_choices_and_site_sign_are_not_open_items():
+    for text in ("MECHANICAL SYMBOLS\nXX\" x XX\"\nXX\" / XX\" »",
+                 "33% SPLIT BETWEEN\nTHREE GRAYS, TBD\nBY ARCHITECT",
+                 "JOBSITE SIGN\nCIVIL ENGINEER:\nTO BE DETERMINED"):
+        assert open_item_notes([page("p1", "A-101")], [chunk("c1", "p1", text)])[0] == [], text
+    # Lake Myra S1.1: a detail number never typed in; the same X's as a legend's word are not a pointer.
+    [f] = open_item_notes([page("p1", "S1.1")], [chunk("c1", "p1", "REFER TO DETAIL XXXX  FOR ADDITIONAL INFORMATION.")])[0]
+    assert "give the reference" in f.question
+    assert open_items("DETAIL XXXX\nSECTION XX") == []
+
+
+def test_a_fault_point_is_no_light_fixture():
+    pages = [page("p1", "E202", discipline="electrical"), page("p2", "E101", discipline="electrical")]
+    schedule = chunk("c2", "p2", "LIGHT FIXTURE SCHEDULE\nF1\nF2\nF3", ("F1", "F2", "F3"))
+    run = lambda text: rfi_checks.unscheduled_marks(pages, [chunk("c1", "p1", text, ("F3", "F5")), schedule])[0]
+    assert run("x F3\n45 KVA\nx F5") == []
+    assert len(run("F3\n45 KVA\nF5")) == 1
+
+
+def test_va_lexington_and_rockford_notes_that_are_not_open_items():
+    for text in ("FOUNDATION PLAN LEGEND:\nINDICATES TOP OF FOOTING\nELEVATION\nT/F=XXX'-XX\"\nGBX",
+                 "SPACING OF DIAGONALS TO BE DETERMINED BY TRUSS DESIGNER TO\nRESIST FORCES",
+                 "-CORE PANEL TERMINALS\nTBL AND TBC\n-SEE FIGURE 4"):
+        assert open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", text)])[0] == [], text
+    # The same label on a plan, spelled out nowhere, was never filled in.
+    assert len(open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", "HD-A\nT/F=XXX'-XX\"\nWCB")])[0]) == 1
