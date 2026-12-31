@@ -564,7 +564,9 @@ _DATED_SET = re.compile(r"\b(?:DWGS?|DRAWINGS?)\s+DATED\b")
 # A symbols legend shows a sample callout beside its label (8027 A001:
 # "DETAIL REFERENCE" / "MATCH LINE" / "A1 / A112"); the sheet is an example.
 _LEGEND_LABEL = re.compile(
-    r"(?m)^[ \t]*(?:(?:DETAIL|SECTION|ELEVATION)\s+(?:REFERENCE|TAG|CALLOUT|SYMBOL|INDICATOR|MARKER)S?|MATCH\s*LINE)[ \t:]*$"
+    r"(?m)^[ \t]*(?:(?:DETAIL|SECTION|ELEVATION)\s+(?:REFERENCE|TAG|CALLOUT|SYMBOL|INDICATOR|MARKER)S?|MATCH\s*LINE|"
+    # Solon A000: "TAG REFERENCES" / "CORRESPONDING" / "VIEW" / "A1 / A112"
+    r"TAG\s+REFERENCES)[ \t:]*$"
 )
 
 
@@ -1712,9 +1714,10 @@ _RULE_GIVEN = re.compile(
 )
 # "DETERMINED BY <what decides it>": Bartillon's Halton sheet, "VFD PHYSICAL DIMENSIONS TO BE
 # DETERMINED BY" over "MOTOR HORSEPOWER AND VOLTAGE." A BY at a line's end carries on onto the
-# next line. Still open when the BY names whoever designs it ("BY ARCHITECT", "BY STRUCTURAL");
+# next line, and may itself start one (Solon L101: "BY GRADING AND CONSTRUCTION ACTIVITIES").
+# Still open when the BY names whoever designs it ("BY ARCHITECT", "BY STRUCTURAL");
 # another party (contractor, owner…) is `_OTHER_PARTY`'s.
-_DECIDED_BY = re.compile(r"^[ \t]*BY(?:[ \t]+([^.\n]+)|[ \t]*\n[ \t]*([^.\n]+))")
+_DECIDED_BY = re.compile(r"^[ \t]*(?:\n[ \t]*)?BY(?:[ \t]+([^.\n]+)|[ \t]*\n[ \t]*([^.\n]+))")
 # the geotechnical engineer decides from the soil found on site (Madison 9289 S301).
 _DESIGNER = re.compile(
     r"\b(?<!GEOTECH )(?<!GEOTECHNICAL )(?:ARCHITECTS?|ENGINEERS?|E\.?O\.?R|DESIGNERS?|CONSULTANTS?|A/?E|STRUCTURAL|ARCHITECTURAL|"

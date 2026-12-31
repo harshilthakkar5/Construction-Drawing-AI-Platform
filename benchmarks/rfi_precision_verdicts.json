@@ -2363,6 +2363,48 @@
    "subject": "New footing meets the existing footing with no connection shown (S101 and S102)",
    "verdict": "real",
    "why": "Addendum 3 added \"drilled and epoxy rebar from footing and foundation wall into the existing\" on both sheets"
+  },
+  {
+   "set": "Solon",
+   "check": "dangling_reference",
+   "subject": "Sheet A800 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "the casework legend sends countertop specifications to A800; the set has A801 and A811 only"
+  },
+  {
+   "set": "Solon",
+   "check": "dangling_reference",
+   "subject": "Sheet C200 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "C501 sends the accessible sign locations to C200; the set has no C200"
+  },
+  {
+   "set": "Solon",
+   "check": "dangling_reference",
+   "subject": "Sheet E-100A referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "E500 riser: \"#6 GROUND SEE E-100A\"; no such sheet"
+  },
+  {
+   "set": "Solon",
+   "check": "open_item_note",
+   "subject": "Open item on A811: \"THICK, FONT TBD\"",
+   "verdict": "real-other-trade",
+   "why": "lettering on the feature wall"
+  },
+  {
+   "set": "Solon",
+   "check": "open_item_note",
+   "subject": "Open item on C201: \"??? ME\"",
+   "verdict": "real-other-trade",
+   "why": "two match-existing elevations of the street patch were never filled in"
+  },
+  {
+   "set": "WISSC",
+   "check": "element_value_conflict",
+   "subject": "Concrete strength: 5,000 PSI for all concrete on S-001, 4000 PSI on S-301",
+   "verdict": "real",
+   "why": "7/S-301 equipment pad is 4000 PSI against the notes' 5,000 PSI for all normal weight concrete"
   }
  ]
 }

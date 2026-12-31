@@ -186,3 +186,15 @@ def test_the_soil_treatment_under_walks():
     for other in ("CHEMICAL INJECTION FOR BUILDING PAD", "LIME STABILIZED SUBGRADE AT FIRE LANE. SIDEWALKS BY OTHERS",
                   "STATIC MIXER w/ CHEMICAL INJECTION PORTS", "ALL SIDEWALKS SHALL HAVE LIME STABILIZED SUBGRADE"):
         assert _run(a, ("C104", "civil", other)) == []
+
+
+def test_a_detail_of_weaker_concrete_than_the_notes_give_for_all():
+    """Weldon Spring S-001 and S-301."""
+    notes = ("S-001", "structural", "MINIMUM CONCRETE COMPRESSIVE STRENGTH SHALL BE 5,000 PSI IN 28 DAYS FOR ALL NORMAL\nWEIGHT CONCRETE.")
+    weak = ("S-301", "structural", "4000 PSI CONCRETE\nSLAB-ON-GRADE")
+    found = _run(notes, weak)
+    assert [f.facts["values"] for f in found] == [["5,000 PSI", "4000 PSI"]]
+    assert _run(notes, ("S-301", "structural", "5000 PSI CONCRETE\nSLAB-ON-GRADE")) == []
+    # One strength for ALL footings says nothing of a slab; civil's own concrete is not structure's.
+    assert _run(("S-001", "structural", "CONCRETE COMPRESSIVE STRENGTH SHALL BE 5,000 PSI FOR ALL CONCRETE FOOTINGS."), weak) == []
+    assert _run(notes, ("C-501", "civil", "4000 PSI CONCRETE CURB")) == []

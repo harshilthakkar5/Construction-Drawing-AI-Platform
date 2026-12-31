@@ -186,6 +186,8 @@ def test_a_sample_callout_in_a_symbols_legend_is_not_a_reference():
     legend = chunk("c1", "p1", "DOOR IDENTIFICATION\nDETAIL REFERENCE\nMATCH LINE\nA1 / S-501\nSIM")
     findings, notes = dangling_references(SET, [legend, index()])
     assert findings == [] and any("symbols legend" in n for n in notes)
+    legend = chunk("c1", "p1", "TAG REFERENCES \nCORRESPONDING \nVIEW \nA1 / S-501\nDENOTES")  # Solon A000
+    assert dangling_references(SET, [legend, index()])[0] == []
     # Cooper ISD A201: the plan's own list of symbols prints its blank sample beside it. A pointer there still counts.
     symbols = "Floor Drain\nX/SXXX\n1/S-501\nSIM\nPartition Type - See schedule sheet S-502"
     findings, _ = dangling_references(SET, [chunk("c1", "p1", symbols), index()])
@@ -1082,6 +1084,7 @@ def test_determined_by_what_decides_it_is_not_open_but_by_a_designer_is():
         chunk("a", "p1", "VFD PHYSICAL DIMENSIONS TO BE DETERMINED BY\nMOTOR HORSEPOWER AND VOLTAGE.\nVFD TO BE MOUNTED."),
         chunk("b", "p2", "BEAM SIZE TO BE DETERMINED BY STRUCTURAL ENGINEER."),
         chunk("c", "p3", "OPENING LOCATION TO BE DETERMINED BY\nARCHITECT."),
+        chunk("d", "p1", "SEEDING LIMITS - TO BE DETERMINED\nBY GRADING AND CONSTRUCTION ACTIVITIES"),  # Solon L101
     ]
     found, _ = rfi_checks.open_item_notes(pages, chunks)
     assert sorted(f.evidence[0]["sheetNumber"] for f in found) == ["S-101", "S-102"]

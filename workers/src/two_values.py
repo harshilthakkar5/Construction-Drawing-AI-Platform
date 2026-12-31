@@ -184,6 +184,14 @@ _SUBGRADE = re.compile(
     rf"|\bCHEMICAL(?:LY)?[\s-]+INJECT(?:ION|ED)\s+(?:SUB[\s-]?GRADE\s+)?(?:UNDER|BELOW|BENEATH|FOR|AT)\s+(?:ALL\s+)?{_FLATWORK}\b"
 )
 
+# One strength for all the concrete, and a detail of weaker concrete: Weldon Spring S-001 "MINIMUM CONCRETE COMPRESSIVE
+# STRENGTH SHALL BE 5,000 PSI IN 28 DAYS FOR ALL NORMAL WEIGHT CONCRETE", S-301 "4000 PSI CONCRETE / SLAB-ON-GRADE".
+_ALL_CONCRETE = re.compile(
+    r"\bCONC(?:RETE|\.)?\s+COMPRESSIVE\s+STRENGTH\b[^.;]{0,40}?\b(\d{1,2},?\d00)\s*PSI\b[^.;]{0,40}?\bFOR\s+ALL\s+"
+    r"(?:(?:NORMAL[\s-]*WEIGHT|STRUCTURAL|CAST[\s-]IN[\s-]PLACE)\s+)*CONC(?:RETE|\.)?(?=\s*(?:[.;,]|$))"
+)
+_THIS_CONCRETE = re.compile(r"(?<![\d,])(\d{1,2},?\d00)\s*PSI\s+CONC(?:RETE|\.)?\b")
+
 # Values closer than this are one value printed two ways.
 MIN_DIFF = {"strength": 250.0, "pad": 1.0, "mat": 1.0, "vapor": 1.0, "base": 1.0, "mud": 1.0, "insulation": 0.5, "deck": 0.25, "wall": 1.0, "finish": 1.0, "soil": 1.0}
 # A pad, insulation or slab printed differently by ONE engineer is usually two of them.
@@ -255,6 +263,34 @@ def readings(text: str) -> list[tuple[str, str, float, str, int, int]]:
     return out
 
 
+def weaker_concrete(pages: list[Page], chunks: list[Chunk]) -> Finding | None:
+    """A structural detail of weaker concrete than the structural notes give for ALL concrete. Pure."""
+    structural = {p.id: p for p in pages if p.discipline == "structural" and p.sheet_number}
+    text = [(structural[c.page_id], c, _upper(c.text)) for c in chunks if c.page_id in structural and not c.ocr]
+    psi = lambda m: float(m[1].replace(",", ""))
+    rules = [(p, c, m) for p, c, u in text for m in _ALL_CONCRETE.finditer(u)]
+    if len({psi(m) for *_, m in rules}) != 1:
+        return None
+    p1, c1, rule = rules[0]
+    weak = next(((p, c, m) for p, c, u in text for m in _THIS_CONCRETE.finditer(u)
+                 if p.id != p1.id and 2500 <= psi(m) <= psi(rule) - MIN_DIFF["strength"]), None)
+    if weak is None:
+        return None
+    p2, c2, m = weak
+    q1, q2 = _quote(c1.text, rule.start(), rule.end()), _quote(c2.text, m.start(), m.end())
+    return Finding(
+        check_type=CHECK,
+        fingerprint=fingerprint(CHECK, "strength", "all concrete"),
+        confidence="medium",
+        subject=f"Concrete strength: {rule[1]} PSI for all concrete on {p1.sheet_number}, {m[1]} PSI on {p2.sheet_number}",
+        question=(f"{p1.sheet_number} gives {rule[1]} PSI for all concrete (\"{q1}\"), but {p2.sheet_number} calls for "
+                  f"\"{q2}\". Please confirm the concrete strength for this work."),
+        evidence=[_evidence(p1, c1, q1, term=f"{rule[1]} PSI"), _evidence(p2, c2, q2, term=f"{m[1]} PSI")],
+        facts={"element": "all concrete", "kind": "strength", "values": [f"{rule[1]} PSI", f"{m[1]} PSI"],
+               "sheets": [p1.sheet_number, p2.sheet_number]},
+    )
+
+
 def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding], list[str]]:
     by_page = {p.id: p for p in pages}
     seen: dict[tuple[str, str], list] = {}
@@ -268,7 +304,8 @@ def element_value_conflicts(pages: list[Page], chunks: list[Chunk]) -> tuple[lis
             quote = _quote(chunk.text, start, end)
             seen.setdefault((kind, element), []).append((page, chunk, value, printed, quote))
 
-    findings: list[Finding] = []
+    weaker = weaker_concrete(pages, chunks)
+    findings: list[Finding] = [weaker] if weaker else []
     notes: list[str] = []
     sums: set[tuple] = set()
     for chunk in chunks:

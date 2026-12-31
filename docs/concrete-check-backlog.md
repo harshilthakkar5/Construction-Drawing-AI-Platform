@@ -508,6 +508,35 @@ Not fixed: Lake Myra numbers its sheets by building ("PC-S102", "MF-S102", "ES-S
 | Rockford | `https://core-docs.s3.us-east-1.amazonaws.com/documents/asset/uploaded_file/4629/rps/`, `5454549/25-21_Addendum_One_COMPLETE.pdf` pages 19-29 and `5472076/25-21_Addendum_Two_COMPLETE.pdf` pages 34-46 (needs OCR) | .955,.949,.035,.022 |
 | VA Lexington | `https://imlive.s3.amazonaws.com/Federal%20Government/ID69667425761550912918265972087336762030/`, Rev Drawings pp 1-28 and pp 29-60 | .932,.929,.056,.03 |
 
+## Unseen sets, thirteenth run (31 Dec 2026): two complete new buildings
+
+A school district office and an Army Corps visitor centre. Same rules: scanned with the untouched code first, no AI, OCR off.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Solon school administration building (100% bid set) | 62 | 8 | 0 | 5 | 0 | 3 |
+| Weldon Spring Interpretive Center (solicitation Amendment 2) | 162 | 1 | 0 | 0 | 0 | 1 |
+| **All thirty unseen sets** | 2,939 | 264 | 34 | 40 | 6 | 184 |
+
+**5 of 9 real, none of them concrete: 29% over the thirty unseen sets** (unclear left out). Neither project's bidder questions are public, so nothing can be scored against them. Weldon Spring is a well coordinated set: 13 sheet pairs' grids agree, every callout lands on its detail, civil's stair table answers the architect.
+
+Seen by eye and missed by that run: Weldon Spring S-001 asks for 5,000 PSI "for all normal weight concrete" and 7/S-301 draws the equipment pad in 4000 PSI. **Now found** (`two_values.weaker_concrete`, part of `element_value_conflict`). It needs one structural note giving ALL concrete one strength, and another structural sheet printing a lower one; Weldon Spring is the only one of the 37 sets with such a note, so its precision elsewhere is unmeasured.
+
+Not built: Weldon Spring's elevations mark TOF at -3'-0" while structure's footings (B/FTG -3'-6", 1'-0" thick) top out at -2'-6". Structure prints no top of footing there, so it has to be worked out, and only three of the 37 sets print TOF on an architectural sheet at all. Its wall sections also draw 2" of insulation down the stem wall that no structural section shows.
+
+Changed afterwards:
+
+- `concrete_item_no_detail`: survey symbols (SATELLITE DISH, BENCH MARK, SOIL BORINGS ...) mark a symbols list; a flagpole or monument sign one sheet calls EXISTING is the one another sheet only names; EXST is existing.
+- `dangling_reference`: a sample callout under "TAG REFERENCES" is the legend's.
+- `open_item_note`: "TO BE DETERMINED" over "BY GRADING AND CONSTRUCTION ACTIVITIES" says what decides it.
+
+Rescanned with these: 6 findings, 1 real, 5 real other trade, none false. No finding on the 35 older sets changed. All 37 local sets: 248 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
+
+| Set | Source | Box |
+|---|---|---|
+| Solon | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1213/Solon_Csd/c33b4247-cc3f-4955-81a5-68b37aa191e5/Administration-Building-Drawings.pdf` | .96,.968,.036,.026 |
+| Weldon Spring | `https://imlive.s3.amazonaws.com/Federal%20Government/ID161322641101450995146043502936479201512/A02WISSCPlans_Part1.pdf` to `_Part8.pdf` | .925,.925,.055,.036 |
+
 ## New footings against an existing foundation (31 Dec 2026)
 
 New check `existing_foundation_joint` (`workers/src/existing_joints.py`, a sheet check, so every By element review runs it): a structural note sets the new footing against the existing one (matches its bottom, top or step, or abuts it) and no structural sheet dowels, drills, isolates or details new foundation to existing. Found on Rockford S101 and S102; the engineer's Addendum 3 added "DRILLED AND EPOXY REBAR FROM FOOTING AND FOUNDATION WALL INTO THE EXISTING", and those two corrected sheets, read by OCR, are taken as answered.

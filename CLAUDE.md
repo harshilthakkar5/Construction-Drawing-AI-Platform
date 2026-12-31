@@ -2752,7 +2752,8 @@ false one is a question someone has to answer:
     ones found by the untouched code, 1 after). A Texas school addition (Cooper-ES: 0 real, 7 false) is the seventeenth. Six small sets (Durham, Grand Island, State
     Center, VA Tucson, two Suwannee: 1 real, 10 false) make twenty-three. Five more (Ray-Pec,
     Lake Myra, Blue Ridge, Rockford, VA Lexington: 5 real, 28 false, ten of those one building number stamped over every sheet number) make
-    twenty-eight. Quote 28%, the twenty-eight unseen sets together, for new drawings until another unseen set is run.
+    twenty-eight. Two complete new buildings (Solon, Weldon Spring: 0 concrete, 5 other trade, 4 false on 224 sheets) make thirty.
+    Quote 29%, the thirty unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2857,6 +2858,8 @@ false one is a question someone has to answer:
     question 14; its only one over 15 sets), answering only retaining wall elements (CE-04-12, CE-10-07).
     The SOIL TREATMENT under sidewalks and flatwork too: Cooper ISD A100 lime stabilized, C104 chemical injection (bidder question 13; its only one
     over 24 sets), answering only the sidewalk element (CE-10-01).
+    One strength FOR ALL CONCRETE in the structural notes against a lower one on another structural sheet too (`weaker_concrete`: Weldon Spring S-001
+    5,000 PSI, 7/S-301's equipment pad 4000; its only one over 37 sets).
     Medium. Silent on all five bid sets; positive cases are tests. Linked to CE-01-04-Q01, CE-02-03-Q02,
     CE-09-03-Q02, CE-10-01-Q02, and by default to the elements CE-01-04 and CE-02-03 (their questions start unticked) and CE-04-06: a MAT's
     strength and thickness are read too (inches or feet). One DISCIPLINE printing two pads, mats or insulations has several, not only one sheet.
@@ -2964,7 +2967,8 @@ false one is a question someone has to answer:
     bases a sheet calls for and NO sheet sizes (9358 M301 "REFER TO ARCHITECTURAL PLANS FOR HOUSEKEEPING PAD DETAILS", AS1.1 "SEE MEP AND
     CIVIL"). Any structural mention, a size beside it, a detail title or a pointer to a detail answers it; OCR text answers, never raises; silent
     unless every S and A sheet's text was read. A finding answers only its own item's element (`mark_is_element`). Medium. Four over the
-    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read. A slab the architect calls THICKENED and sends to structure is one of them (7528 A-521); a pad sized WITH APPROVED SHOP DRAWINGS is not.
+    eight bid sets (9358 two, 8027, 9782 Parks), all real. Transformer pads are the utility's and not read. A slab the architect calls THICKENED and sends to structure is one of them (7528 A-521); a pad sized WITH APPROVED SHOP DRAWINGS is not,
+    nor a flagpole or monument sign another sheet calls EXISTING (Weldon Spring).
   * `datum_conflict` (`workers/src/datums.py`, text) — the project's floor tied to two civil elevations: 9502 P201 "ARCHITECTURAL FFE: 0.00' /
     CIVIL FFE: 862.00'" beside A100's 100'-0" = 862.00'. Two SHEETS measuring from 0 and 100 is a convention, one sheet doing both is not. Medium,
     CE-01-03. Its only finding over the eight sets. Both are `SET_CODE_CHECKS`: kept whatever sheets the review read.

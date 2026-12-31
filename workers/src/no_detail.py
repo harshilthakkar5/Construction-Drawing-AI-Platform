@@ -63,9 +63,12 @@ ITEMS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern, str]] = {
         re.compile(r"thicken", re.I), "its depth, width and extent"),
 }
 NAMED_IS_ANSWERED = {"light pole bases"}  # the plan calls for the pole; only its detail says "pole base"
+# A site has one: existing on one sheet (Weldon Spring A-101 "EXISTING FLAGPOLE"), it is the bare name on another (C-102).
+_THE_EXISTING = {"flagpole base": re.compile(r"\bEXIST(?:ING|\.)?\s+FLAG\s?POLES?\b"),
+                 "monument sign footing": re.compile(r"\bEXIST(?:ING|\.)?\s+MONUMENT\s+SIGNS?\b")}
 _SITE_PAD = re.compile(r"\b(?:DUMPSTER|TRASH|REFUSE)\b")
 _LAYOUT = re.compile(r"\b(?:COORDINATE\s+WITH|LAYOUT\s+OF|MOUNTED|ON)\b[^.]*$|\b(?:TO|FROM)\s+(?:(?:THE|ANY|ALL)\s+)?$")
-_NOT_NEW = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
+_NOT_NEW = re.compile(r"\b(?:EX(?:IST(?:ING|\.)?|ST)?|\(E\)|REMOVE\w*|DEMO\w*|RELOCATE\w*|EXPAND)\b|\bLEGEND\b")
 _OTHERS = re.compile(r"\b(?:PER|BY)\s+(?:THE\s+)?(?:UTILITY|OTHERS|OWNER|VENDOR|MANUFACTURER)\b|\bUTILITY\s+COMPANY\b|\bAIMED\s+AT\b|\bSHOP\s+DRAWINGS?\b|\bWITH\s+APPROVED\b")
 # A thickness, depth or height beside the item; the 6" a pad runs past its equipment is not one.
 _SIZE = re.compile(r"""\d\s*["”]\s*(?:THICK|THK|DEEP|HIGH|H\b|TALL|DEPTH)|(?:DEPTH|THICKNESS|HEIGHT|EMBED\w*)\s*(?:OF\s*|=\s*|:\s*)?\d""")
@@ -97,8 +100,10 @@ def answers(item: str, text: str) -> bool:
     return False
 
 
-# A symbols or abbreviations list names the item beside the other site symbols, or under its initials (Cooper ISD C100).
-_SYMBOL = re.compile(r"\b(?:HYDRANT|PEDESTAL|MANHOLE|MAILBOX|METER|VALVE|UTILITY POLE|POWER POLE|CLEAN[\s-]?OUT|INLET|ANTENNA|YARD DRAIN|MARKER|HUB|PLUG|GUY)\b")
+# A symbols or abbreviations list names the item beside the other site symbols, or under its initials (Cooper ISD C100;
+# Solon C001's survey symbols, "SATELLITE DISH" over "FLAG POLE" over "SOIL BORINGS").
+_SYMBOL = re.compile(r"\b(?:HYDRANT|PEDESTAL|MANHOLE|MAILBOX|METER|VALVE|UTILITY POLE|POWER POLE|CLEAN[\s-]?OUT|INLET|ANTENNA|YARD DRAIN|MARKER|HUB|PLUG|GUY|"
+                     r"SATELLITE DISH|BENCH\s?MARK|CONTROL POINT|SOIL BORINGS?|MONITORING WELL|STUMP)\b")
 
 
 def _in_a_list(upper: str, start: int, end: int) -> bool:
@@ -141,6 +146,8 @@ def items_without_detail(pages: list[Page], chunks: list[Chunk]) -> tuple[list[F
             page = by_page.get(c.page_id)
             if page is None:
                 continue
+            if item in _THE_EXISTING and _THE_EXISTING[item].search(_upper(c.text)):
+                break
             if answers(item, c.text) or (page.discipline == "structural" and named.search(_upper(c.text))):
                 break
             if not c.ocr and page.sheet_number:
