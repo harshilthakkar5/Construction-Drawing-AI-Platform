@@ -77,3 +77,6 @@ def test_a_letter_pair_is_a_sheet_number_beside_its_label():
     assert confident_sheet_from_region("SB-01 SUMP") is None                       # nothing says it is the number
     assert confident_sheet_from_region("DRAWING NO. SB-01 SB-02") is None          # two of them
     assert confident_sheet_from_region("DRAWING NO 1234") is None
+    # VA Tucson, building 90: the pair after its building's number, with the page count beside it
+    assert confident_sheet_from_region("120 90-AE-101 40") == ("AE-101", "architectural")
+    assert confident_sheet_from_region("90-AE-101 90-AE-102") is None

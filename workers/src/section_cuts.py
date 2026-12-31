@@ -248,23 +248,28 @@ def _line_box(word: tuple, words: list[tuple]) -> tuple[float, float, float, flo
     return x0, y0, x1, y1
 
 
-def existing(run: Seg, words: list[tuple], ppf: float, leaders: list[Seg] = ()) -> bool:
-    """An EXISTING label beside the run, or one whose leader line ends on it:
-    not new work, so no section is owed."""
-    if _near_words(run, words, EXISTING, EXISTING_FT, ppf):
-        return True
-    length = math.dist(*run)
+def existing_ends(words: list[tuple], leaders: list[Seg]) -> list[tuple[float, float]]:
+    """Where the leader lines that start at an EXISTING label end. Once a page, never once a
+    wall run: State Center S101 (EXISTING on every note, a dense drawing) took minutes."""
+    out = []
     for w in words:
         if not EXISTING.match(w[4].strip(".,;:")):
             continue
         x0, y0, x1, y1 = _line_box(w, words)
         for a, b in leaders:
             for start, end in ((a, b), (b, a)):
-                gap = math.hypot(max(x0 - start[0], 0, start[0] - x1), max(y0 - start[1], 0, start[1] - y1))
-                t, off = _along(end, run)
-                if gap <= LEADER_START_PT and -ppf <= t <= length + ppf and off <= 1.5 * ppf:
-                    return True
-    return False
+                if math.hypot(max(x0 - start[0], 0, start[0] - x1), max(y0 - start[1], 0, start[1] - y1)) <= LEADER_START_PT:
+                    out.append(end)
+    return out
+
+
+def existing(run: Seg, words: list[tuple], ppf: float, ends: list[tuple[float, float]] = ()) -> bool:
+    """An EXISTING label beside the run, or one whose leader line ends on it (`existing_ends`):
+    not new work, so no section is owed."""
+    if _near_words(run, words, EXISTING, EXISTING_FT, ppf):
+        return True
+    length = math.dist(*run)
+    return any(-ppf <= t <= length + ppf and off <= 1.5 * ppf for t, off in (_along(e, run) for e in ends))
 
 
 def table_row(run: Seg, words: list[tuple]) -> bool:
@@ -327,9 +332,9 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     symbols = [(c["x"], c["y"]) for c in callouts.any_callouts(words)]
     if len(symbols) < MIN_SYMBOLS:
         return [], 0, None
-    leaders = leader_lines(page)
+    ends = existing_ends(words, leader_lines(page))
     titles = review_aids.detail_titles(review_aids._display_lines(page))
-    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, leaders) and not table_row(r, words)
+    runs = [r for r in read_runs(page, ppf) if not existing(r, words, ppf, ends) and not table_row(r, words)
             and not off_plan(r, page.rect, titles)]
     missing, total = uncut(runs, symbols, ppf)
     typ = [((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) for w in words if re.match(r"TYP(?:ICAL)?\b", w[4], re.I)]

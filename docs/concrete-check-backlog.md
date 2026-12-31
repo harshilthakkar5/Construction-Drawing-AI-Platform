@@ -429,3 +429,41 @@ Rescanned with these: 4 findings, all real (M602 is mechanical). All 24 local se
 Lake Myra County Park (Wake County, about 50 questions, three of them concrete) was looked at and left: its drawings need an account at planscope.com.
 
 Source: `https://www.cooperisd.net/documents/810282`. Title-block box: `.925,.948,.065,.03`.
+
+## Unseen sets, eleventh run (31 Dec 2026): six small sets from five other owners
+
+Schools in North Carolina and Florida, a waste transfer station in Nebraska, a fire station in Iowa, a VA clinic in Arizona. Same rules: scanned with the untouched code first, no AI.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Durham Elementary School C | 34 | 0 | 0 | 0 | 0 | 0 |
+| Grand Island transfer station | 16 | 1 | 0 | 0 | 0 | 1 |
+| State Center fire station | 12 | 5 | 0 | 0 | 0 | 5 |
+| VA Tucson building 90 | 37 | 4 | 0 | 0 | 0 | 4 |
+| Suwannee data and transportation building | 19 | 1 | 1 | 0 | 0 | 0 |
+| Suwannee covered play structure | 10 | 0 | 0 | 0 | 0 | 0 |
+| **All twenty-three unseen sets** | 2,526 | 219 | 30 | 34 | 3 | 152 |
+
+**1 of 11 real: 30% over the twenty-three unseen sets** (unclear left out). The real one: 4/S-1.1 on the Suwannee building says "HAIRPIN AS PER 7/S-3.1", and S-3.1 stops at detail 6 (`missing_detail`; the hairpin is detail 6).
+
+**No bidder question can be scored.** Durham, Grand Island and State Center are the drawings as re-issued WITH an addendum, so its answers are already in them; the others published no questions.
+
+Changed afterwards:
+
+- `pier_geometry.ring_centres`: most pieces at a ring's radius must run along it. A floor grating (Grand Island S202), gravel hatch and dashed square footings (State Center S101) had read as round piers. Cooper ISD S201 keeps its dashed drilled piers (59 rings of 65; the 3 dropped ones looked at were section markers). Not re-tested on Denver, whose drawings are not on this machine; its dashed ring is held by a test.
+- An index that lists one discipline's sheets only (State Center S001: structural) says nothing about the others: M5.1 and P5.2 go to the notes. An index covering two or more disciplines works as before (it must: 9358's and 8595's real finds come from sets whose readable index is a consultant's).
+- "TO BE DETERMINED DURING SPECIAL INSPECTIONS" is the inspector's; "EXISTING" over "FOOTING" is not a wall's label; a sheet that is only a furniture and equipment schedule is out of scope with the interiors (54 "TBD" models the VA buys itself).
+- "90-AE-101" (building number, letter pair, sheet) is read as AE-101 without AI: 23 of the VA set's 37 sheets had no number.
+- `section_cuts.existing_ends` finds the EXISTING labels' leader ends once a page, not once a wall: State Center S101 took minutes, now 27 s. Same findings on 8238, 9358, 9359 and 9502.
+
+Rescanned with these: 1 finding, the real one. All 30 local sets: 229 findings, 89% of the judged ones real; 39 of 46 findable bidder questions found.
+
+Seen by eye and still missed: Grand Island S201 and S202 note "EXTEND KEYWAY TO 7'-0" BELOW TOP OF FTG." at footing CF11-0C, whose schedule row says 7'-6". A note's value against the same mark's schedule row is not compared anywhere. Comparing any two notes with the same words and another number was tried: 1,496 pairs over the local sets, nearly all noise.
+
+| Set | Source | Box |
+|---|---|---|
+| Durham | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/5035/Dps/98de7274-8aef-4790-bc59-5f02188acf18/RFP_179-2021-567-ELEMENTARY_SCHOOL_C_Addendum_.pdf` (drawing pages) | .922,.935,.066,.055 |
+| Grand Island | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/5042/Cgi/5c1a6a77-51ec-4cf5-b870-14e79630ee12/Addendum__2_-_Transfer_Station_Facility_Improv.pdf` (drawing pages) | .925,.93,.06,.055 |
+| State Center | `https://s3.amazonaws.com/media.cloversites.com/e1/e18e2132-470b-4cfb-bc00-5e37ec5a99eb/documents/2026-01-06_SCFD_-_Addendum_01.pdf` (drawing pages) | .955,.92,.035,.07 |
+| VA Tucson | `https://imlive.s3.amazonaws.com/Federal%20Government/ID298266929965284747393018052834858277273/`, Attachments 5 and 11 | .875,.925,.04,.035 |
+| Suwannee (both) | `files-backend.assets.thrillshare.com`, folder `4355/Scsd` | .945,.895,.042,.045 |

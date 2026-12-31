@@ -821,6 +821,19 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
     if examples:
         notes.append(f"Sheet-reference check: {examples} sample callout(s) in a symbols legend were left out.")
     index = sheet_index(pages, chunks)
+    # One discipline's own index says nothing about the others: State Center's S001 lists S sheets only,
+    # and P1.1 pointing at P5.2 is a sheet not uploaded.
+    spoken = {s[0] for n in known if n in (index or ()) and (s := signature(n))}
+    silent = {s[0] for n in known if (s := signature(n))} - spoken if len(spoken) == 1 else set()
+    other_index = sorted(ref for ref in hits if ref not in (index or ()) and signature(ref)[0] in silent)
+    if other_index:
+        notes.append(
+            f"Sheet-reference check: the drawings refer to {len(other_index)} sheet(s) not in this upload "
+            f"({', '.join(raw_form[r] for r in other_index[:12])}{'…' if len(other_index) > 12 else ''}), and the sheet index "
+            "uploaded does not cover their discipline, so none is proposed as an RFI. Upload the full drawing list to check them."
+        )
+        for ref in other_index:
+            hits.pop(ref)
     not_uploaded = sorted(ref for ref in hits if index is None or ref in index)
     if not_uploaded:
         shown = ", ".join(raw_form[r] for r in not_uploaded[:12]) + ("…" if len(not_uploaded) > 12 else "")
@@ -1661,7 +1674,8 @@ _OTHER_PARTY = re.compile(
     r"OWNER|ALLOWANCES?|"
     # UT Law A1.02: "TO BE CONFIRMED AT LATER DATE BY FIELD TESTING IF FULL
     # ERRC SYSTEM IS REQUIRED" — settled by a test on site, not by a designer.
-    r"FIELD\s+TEST(?:S|ING)?)\b"
+    # State Center S001: "ARE TO BE DETERMINED DURING SPECIAL INSPECTIONS".
+    r"FIELD\s+TEST(?:S|ING)?|DURING\s+(?:SPECIAL\s+)?INSPECTIONS?)\b"
 )
 # The note carries on under the marker: "TO BE DETERMINED BY" over "ARCHITECT IN THE FIELD",
 # "TO BE DETERMINED" over "WITH ARCHITECT/OWNER THROUGH SHOP DRAWING" (Madison 7662).

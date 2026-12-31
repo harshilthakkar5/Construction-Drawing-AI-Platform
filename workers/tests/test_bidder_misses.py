@@ -144,12 +144,14 @@ MARK = (60, 45, 80, 55, "W24")
 def test_an_existing_label_on_a_wall_with_a_new_footings_mark():
     found = ew.flagged([("EXISTING", (0, 0, 50, 10))], [MARK], LEADER, {"W24"}, 9.0)
     assert [(t, m) for t, _, m, _ in found] == [("EXISTING", "W24")]
+    assert ew.flagged([("EXISTING", (0, 0, 50, 10)), ("WALL", (0, 11, 45, 21))], [MARK], LEADER, {"W24"}, 9.0)
 
 
 @pytest.mark.parametrize("lines, marks", [
     ([("NEW OPENING IN EXISTING WALL", (0, 0, 50, 10))], {"W24"}),               # says what is new
     ([("EXISTING", (0, 0, 50, 10)), ("EX TF", (60, 20, 75, 28))], {"W24"}),      # described as existing
     ([("EXISTING", (0, 0, 50, 10))], {"W30"}),                                   # not a scheduled footing
+    ([("EXISTING", (0, 0, 50, 10)), ("FOOTING", (0, 11, 45, 21))], {"W24"}),     # State Center S101: the footing's label
     ([("EXISTING", (0, 100, 50, 110))], {"W24"}),                                # its leader is not there
 ])
 def test_an_existing_wall_that_is_clear_is_left_alone(lines, marks):

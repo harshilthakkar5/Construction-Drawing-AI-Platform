@@ -59,6 +59,11 @@ def flagged(lines, words, leaders, marks, ppf: float) -> list[tuple[str, tuple, 
     for text, box in lines if tags else []:
         if not LABEL.fullmatch(" ".join(text.split())):
             continue
+        # "EXISTING" over "FOOTING" (State Center S101) labels something else than a wall.
+        under = [t for t, r in lines if 0 <= r[1] - box[1] and abs(r[1] - box[3]) <= (box[3] - box[1]) / 2
+                 and r[0] < box[2] and r[2] > box[0]]
+        if any(not re.match(r"\(?(?:FOUNDATION|CONC|CMU|MASONRY|WALL)", t.strip(), re.I) for t in under):
+            continue
         for tip in tips(box, leaders):
             near = min(tags, key=lambda w: _gap(tip, w[:4]))
             if _gap(tip, near[:4]) <= NEAR_FT * ppf and not any(_gap(tip, r) <= 2 * NEAR_FT * ppf for r in given):

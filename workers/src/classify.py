@@ -151,12 +151,15 @@ _WHOLE_BOX = re.compile(
 # SB-01, MF-05: 53 sheets read as nothing).
 _NUMBER_LABEL = re.compile(r"\b(?:DRAWING|SHEET|DWG)\.?\s*(?:NO\b|NUMBER\b|ID\b|#)")
 _PAIR_NUMBER = re.compile(r"\b(?!NO)([A-Z]{2})[-. ]?\d{2,4}(?:[.-]\d{1,3}){0,2}[A-Z]{0,2}\b")
+# Or one written after its building's number: "90-AE-101" (VA Tucson, building 90; 23 sheets read as nothing).
+_BUILDING_PAIR = re.compile(r"\b\d{1,4}-(([A-Z]{2})-\d{3}[A-Z]{0,2})\b")
 
 
 def _labelled_pair(text: str) -> tuple[str, str] | None:
-    """(sheet number, discipline) of the one letter-pair number in a labelled box. Pure."""
+    """(sheet number, discipline) of the one letter-pair number in a labelled box, or after its building's number. Pure."""
     text = text.upper()
     found = {m.group(0): m.group(1) for m in _PAIR_NUMBER.finditer(text)} if _NUMBER_LABEL.search(text) else {}
+    found = found or {m.group(1): m.group(2) for m in _BUILDING_PAIR.finditer(text)}
     if len(found) != 1:
         return None
     (number, letters), = found.items()

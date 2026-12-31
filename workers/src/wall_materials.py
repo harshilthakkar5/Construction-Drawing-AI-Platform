@@ -144,8 +144,8 @@ def on_page(page, links: list[dict], titles: dict[tuple[str, str], str]) -> tupl
     ppf = min(scales)
     img = sc.render(page)
     words = callouts.display_words(page)
-    leaders = sc.leader_lines(page)
-    runs = [r for r in sc.read_runs(page, ppf, img) if not sc.existing(r, words, ppf, leaders)]
+    ends = sc.existing_ends(words, sc.leader_lines(page))
+    runs = [r for r in sc.read_runs(page, ppf, img) if not sc.existing(r, words, ppf, ends)]
     out = []
     for c in cuts:
         x0, y0, x1, y1 = c["rect"]

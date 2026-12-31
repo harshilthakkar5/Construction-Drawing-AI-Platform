@@ -2132,7 +2132,7 @@ export const RFI_SCOPE_TOPICS: RfiScopeTopic[] = [
       // Narrow on purpose: a finish schedule shares a sheet with the rated assembly matrix (slab fire ratings), and
       // interior details can carry a shower's slab recess. Only sheets that are wholly casework are matched.
       // CASEWORK / MILLWORK / SIGNAGE only beside a sheet noun: alone they are a keynote or legend item ("35 BUILDING SIGNAGE").
-      "\\b(?:INTERIOR ELEVATIONS?|FINISH (?:FLOOR )?PLANS?|FURNITURE (?:(?:&|AND) EQUIPMENT )?(?:PLANS?|LAYOUTS?)" +
+      "\\b(?:INTERIOR ELEVATIONS?|FINISH (?:FLOOR )?PLANS?|FURNITURE (?:(?:&|AND) EQUIPMENT )?(?:PLANS?|LAYOUTS?|SCHEDULES?)" +
       "|SIGN (?:MESSAGE SCHEDULES?|LOCATION (?:PLANS?|ELEVATIONS?))" +
       "|(?:CASEWORK|MILLWORK|SIGNAGE)(?:\\s*-)?\\s+(?:PLANS?|ELEVATIONS?|DETAILS?|SCHEDULES?)" +
       "|(?:DETAILS?|ELEVATIONS?|PLANS?)(?:\\s*-)?\\s+(?:CASEWORK|MILLWORK|SIGNAGE))\\b",

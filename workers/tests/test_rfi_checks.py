@@ -1060,6 +1060,8 @@ def test_an_item_settled_by_field_testing_or_a_given_rule_is_not_open():
                          "AT LATER DATE BY FIELD TESTING IF FULL ERRC SYSTEM IS REQUIRED."),
         chunk("b", "p2", "Width to be determined on the basis of protection thickness and column size."),
         chunk("c", "p3", "PILE TIP ELEVATION TO BE DETERMINED."),
+        # State Center S001
+        chunk("e", "p2", "EXTENTS ON THE\nSITE ARE UNKNOWN, BUT ARE TO BE DETERMINED DURING SPECIAL INSPECTIONS."),
         # VA San Diego SJ531
         chunk("d", "p1", "OVERSTRENGTH FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%"),
     ]
@@ -1584,3 +1586,15 @@ def test_a_keynote_tag_under_the_word_sheets_is_not_an_old_sheet_number():
     """VA San Diego AE100B: "REMOVED PER STRUC. / SHEETS" over the next keynote's tag."""
     text = "REMOVED PER STRUC.\nSHEETS\nD5\nREFER TO STRUCTURAL\nSHEETS\nD15\nPER CIVIL\nSHEETS\nD6\nPER 1/DS1"
     assert rfi_checks.old_numbering(SET, [chunk("c1", "p1", text)]) == []
+
+
+def test_one_disciplines_own_sheet_index_does_not_speak_for_the_others():
+    """State Center S001 lists the S sheets only: P1.1's "REFER TO P-502" is a sheet not uploaded."""
+    pages = SET + [page("p4", "P-101", 4), page("p5", "P-102", 5)]
+    chunks = [index(sheets=("S-101", "S-102", "S-103", "S-104", "S-105")), chunk("a", "p4", "REFER TO SHEET P-502 FOR PIPING"),
+              chunk("b", "p2", "SEE 5/S-501")]
+    found, notes = rfi_checks.dangling_references(pages, chunks)
+    assert [f.facts["missingSheet"] for f in found] == ["S-501"]
+    assert any("P-502" in n and "does not cover" in n for n in notes)
+    whole = [index(sheets=("S-101", "S-102", "S-103", "P-101", "P-102")), *chunks[1:]]
+    assert {f.facts["missingSheet"] for f in rfi_checks.dangling_references(pages, whole)[0]} == {"S-501", "P-502"}

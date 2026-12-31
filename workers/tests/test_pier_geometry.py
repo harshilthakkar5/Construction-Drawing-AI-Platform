@@ -49,6 +49,17 @@ def test_ring_centres_need_most_of_the_circle():
     assert (round(x), round(y)) == (100, 100)
 
 
+def test_a_hatch_and_a_dashed_square_are_not_rings():
+    """Grand Island S202's floor grating and State Center S101's gravel and dashed footings read as piers."""
+    r = 13.5
+    gravel = [(60 + x * 0.7, 60 + y * 0.7, math.cos(x * 1.7 + y * 2.9), math.sin(x * 1.7 + y * 2.9)) for x in range(80) for y in range(80)]
+    assert g.ring_centres(gravel, r) == []
+    side = [t * r / 12 for t in range(-12, 13)]
+    square = [(100 + t, 100 + s * r, 1.0, 0.0) for t in side for s in (1, -1)] + [(100 + s * r, 100 + t, 0.0, 1.0) for t in side for s in (1, -1)]
+    stones = [q for q in gravel if math.hypot(q[0] - 100, q[1] - 100) < 1.5 * r][::7]
+    assert g.ring_centres(square + stones, r) == []
+
+
 def test_a_pier_a_few_inches_off_its_line_with_no_dimension_is_found():
     cols, rows = {"3": 1393.6, "2": 1706.2}, {"C": 785.7, "D": 1034.5}
     at = (1443.0, 1038.3)  # S-101A: 3.8pt = 5" below grid D

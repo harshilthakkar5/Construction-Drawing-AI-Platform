@@ -475,7 +475,7 @@ Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), 
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
 still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
 it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
-stored as plumbing sheet P2. A pair the table lacks (Gatesville SB-01, MF-05) is also read in a box that says DRAWING NO. or SHEET NO. (`_labelled_pair`). Other letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
+stored as plumbing sheet P2. A pair the table lacks (Gatesville SB-01, MF-05) is also read in a box that says DRAWING NO. or SHEET NO. (`_labelled_pair`), or after its building's number ("90-AE-101", VA Tucson). Other letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
 (or a model reported it): DS501 / GS002 are structural (a trade's own detail and general sheets), D101 is demolition, AR000 / EL121N take their
 first letter. Madison 9289's foundation details had been filed as electrical, after the sheet before them. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
@@ -2748,7 +2748,9 @@ false one is a question someone has to answer:
     hospital wing (VA-SCI) twelve: 3 real, 63 false (5%), 52 of them from two drawing habits (lettered views of a detail, a building
     turned on the sheet). A band hall renovation (B615: 3 false) and a wastewater plant (Gatesville: 2 real, 3 false) make fourteen;
     a park shelter (9359: 1 real) and a bus wash addition (8238: 2 real, 6 false) sixteen, the first two picked because their bidders asked questions (0 of 2 findable
-    ones found by the untouched code, 1 after). A Texas school addition (Cooper-ES: 0 real, 7 false) is the seventeenth. Quote 31%, the seventeen unseen sets together, for new drawings until another unseen set is run.
+    ones found by the untouched code, 1 after). A Texas school addition (Cooper-ES: 0 real, 7 false) is the seventeenth. Six small sets (Durham, Grand Island, State
+    Center, VA Tucson, two Suwannee: 1 real, 10 false) make twenty-three. Quote 30%, the twenty-three unseen sets together, for new drawings until another unseen set is run.
+    An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
     11, 21 and 26 (a paid review had accepted that pointer as the answer). The map is each page's

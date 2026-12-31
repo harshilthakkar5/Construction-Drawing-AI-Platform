@@ -211,5 +211,6 @@ def test_words_on_a_sheet_that_are_not_its_title_do_not_put_it_out_of_scope():
             ("d", 6, None, "DKB JWH INTERIOR ELEVATIONS"),
             ("d", 7, None, "SIGNAGE SCHEDULE"),
             ("d", 8, None, "4:35:16 PM\nA-711 FINISH FLOOR PLAN -\nLEVEL 1"),  # Denver
-            ("d", 9, None, "SIGN LOCATION ELEVATIONS & DETAILS")]
-    assert set(sheets_out_of_scope(rows, ["interiors"])) == {("d", 6), ("d", 7), ("d", 8), ("d", 9)}
+            ("d", 9, None, "SIGN LOCATION ELEVATIONS & DETAILS"),
+            ("d", 10, None, "FURNITURE AND EQUIPMENT\nSCHEDULE")]  # VA Tucson AE-602: 54 models TBD, bought by the owner
+    assert set(sheets_out_of_scope(rows, ["interiors"])) == {("d", 6), ("d", 7), ("d", 8), ("d", 9), ("d", 10)}

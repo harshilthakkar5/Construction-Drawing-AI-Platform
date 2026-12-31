@@ -2041,6 +2041,55 @@
    "subject": "C4 has no entry in the steel column schedule",
    "verdict": "false",
    "why": "C4 is a partition type listed on A301 and a C-shape bent plate on S510; the project scan leaves it out, only this text-only re-run raises it"
+  },
+  {
+   "set": "Suwannee-Bldg",
+   "check": "missing_detail",
+   "subject": "Detail 7/S-3.1 referenced but not on S-3.1",
+   "verdict": "real",
+   "why": "4/S-1.1 says HAIRPIN AS PER 7/S-3.1; the hairpin is detail 6 and S-3.1 has six details"
+  },
+  {
+   "set": "Grand-Island",
+   "check": "pier_off_grid",
+   "subject": "Piers drawn off the grid with no dimension on S202",
+   "verdict": "false",
+   "why": "a floor grating, no piers there"
+  },
+  {
+   "set": "State-Center",
+   "check": "pier_off_grid",
+   "subject": "Piers drawn off the grid with no dimension on S101",
+   "verdict": "false",
+   "why": "gravel hatch and dashed square footings"
+  },
+  {
+   "set": "State-Center",
+   "check": "existing_wall_new_footing",
+   "subject": "Wall labeled existing with new footing mark TF16 on S101 near grid X4/XD",
+   "verdict": "false",
+   "why": "the label is EXISTING over FOOTING, the footings either side of TF16"
+  },
+  {
+   "set": "State-Center",
+   "check": "dangling_reference",
+   "subject": "Sheet M5.1 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "the sheet index on S001 lists the S sheets only"
+  },
+  {
+   "set": "State-Center",
+   "check": "dangling_reference",
+   "subject": "Sheet P5.2 referenced but not in the drawing set",
+   "verdict": "false",
+   "why": "the sheet index on S001 lists the S sheets only"
+  },
+  {
+   "set": "State-Center",
+   "check": "open_item_note",
+   "subject": "Open item on S001: \"SITE ARE UNKNOWN, BUT ARE TO BE DETERMINED DURING SPECIAL…\"",
+   "verdict": "false",
+   "why": "soft soil found by the special inspector, priced per unit"
   }
  ]
 }

@@ -81,12 +81,19 @@ def ring_centres(pieces: list[tuple[float, float, float, float]], radius: float)
             votes[(round(x - s * uy * radius), round(y + s * ux * radius))] += 1
     tol = max(0.8, 0.12 * radius)
     # Arrays, not a loop over every piece for every centre: 4 minutes a sheet on 8238 S-101 (33,000 pieces).
-    xs_all, ys_all = np.array([p[:2] for p in pieces]).reshape(-1, 2).T
+    xs_all, ys_all, ux_all, uy_all = np.array(pieces, dtype=float).reshape(-1, 4).T
     out = []
     for (cx, cy), n in votes.items():
         if n < MIN_VOTES:
             continue
-        mask = np.abs(np.hypot(xs_all - cx, ys_all - cy) - radius) < tol
+        dx, dy = xs_all - cx, ys_all - cy
+        band = np.abs(np.hypot(dx, dy) - radius) < tol
+        # Most pieces there must run ALONG the circle: a hatch puts short lines at every radius, any
+        # way round (a floor grating on Grand Island S202, gravel on State Center S101), and the sides of a
+        # square run along it only at their middles.
+        mask = band & (np.abs(dx * ux_all + dy * uy_all) < 0.25 * radius)
+        if mask.sum() < 0.6 * band.sum():
+            continue
         near = list(zip(xs_all[mask].tolist(), ys_all[mask].tolist()))
         sectors = {int(((math.degrees(math.atan2(y - cy, x - cx)) + 360) % 360) // 30) for x, y in near}
         if len(sectors) >= MIN_SECTORS:
@@ -125,7 +132,7 @@ def _pieces(drawings, longest: float) -> list[tuple[float, float, float, float]]
 
 def pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
     """(x, y, diameter in inches) of every pier ring, in DISPLAY space."""
-    return page_memo.memo(f"pier_rings@1:{ppf}", page, lambda: _pier_rings(page, ppf))  # two checks ask
+    return page_memo.memo(f"pier_rings@2:{ppf}", page, lambda: _pier_rings(page, ppf))  # two checks ask
 
 
 def _pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
