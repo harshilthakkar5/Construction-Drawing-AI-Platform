@@ -19,6 +19,7 @@ import re
 CHECK = "schedule_blank_cell"
 _MARK = re.compile(r"[A-Z]{1,4}-?\d{1,3}[A-Z]?(?:[-.]\d{1,2})?")
 _SKIP = re.compile(r"REMARK|NOTE|COMMENT|DESCRIPTION|LOCATION|DETAIL|REINF|\bBARS?\b|\bTIES?\b|STIRRUP|HOOK|DOWEL|LAP", re.I)
+_REMARK = re.compile(r"REMARK|NOTE|COMMENT", re.I)
 MIN_ROWS = 5                    # the blank one and four that fill the column
 SAME_PT = 1.5
 MAX_ROW_PT = 90.0
@@ -146,6 +147,11 @@ def on_page(words, segs, by_mark: bool = False) -> list[dict]:
             table = [(t, [filled(c) for c in cells]) for _, t, cells in run]
             for i, k in lone_fields(table) if by_mark else lone_blanks(table):
                 header = heading(top[k])
+                # PC-3 on VA Gainesville SJ-506: no LONG or SHORT bars, "(9) #10 H - 3 EA WAY" under REMARKS.
+                # A remark most rows carry ("GALV") says nothing of the blank.
+                if any(f and _REMARK.search(heading(c)) and 2 * sum(r[1][n] for r in table) <= len(table)
+                       for n, (f, c) in enumerate(zip(table[i][1], top))):
+                    continue
                 if header and not _SKIP.search(header):
                     out.append({"mark": run[i][1], "header": header, "cell": run[i][2][k], "row": run[i][2],
                                 "others": f"its {len(top) - 2} other sizes are given" if by_mark
@@ -193,7 +199,7 @@ def findings(pages, chunks, open_page) -> tuple[list, list[str]]:
                 segs = _segs(page)
                 return on_page(words, segs) + across(words, segs)
 
-            blanks = page_memo.memo("schedule_blanks@2", page, compute)
+            blanks = page_memo.memo("schedule_blanks@3", page, compute)
         except Exception as exc:  # one unreadable drawing is a note, never a failed scan
             notes.append(f"Schedules on {page_label(row)}: could not read the drawing ({type(exc).__name__})")
             continue

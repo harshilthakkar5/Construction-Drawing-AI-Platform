@@ -537,6 +537,40 @@ Rescanned with these: 6 findings, 1 real, 5 real other trade, none false. No fin
 | Solon | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1213/Solon_Csd/c33b4247-cc3f-4955-81a5-68b37aa191e5/Administration-Building-Drawings.pdf` | .96,.968,.036,.026 |
 | Weldon Spring | `https://imlive.s3.amazonaws.com/Federal%20Government/ID161322641101450995146043502936479201512/A02WISSCPlans_Part1.pdf` to `_Part8.pdf` | .925,.925,.055,.036 |
 
+## Unseen sets, fourteenth run (31 Dec 2026): a VA office building and a school conversion
+
+Same rules: scanned with the untouched code first, no AI, OCR off. The first set tried, Durham Elementary School C, turned out to be one already tested (eleventh run) and is not counted.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| VA Gainesville administration building (structural sheets, Addendum 1) | 27 | 2 | 1 | 0 | 0 | 1 |
+| VIEW Transition Academy, Loudoun County (the sheets of Addenda 3 and 5) | 59 | 9 | 2 | 1 | 0 | 6 |
+| **All thirty-two unseen sets** | 3,025 | 275 | 37 | 41 | 6 | 191 |
+
+**4 of 11 real: still 29% over the thirty-two unseen sets** (unclear left out). VIEW's published bidder questions hold none about concrete, and its sheets already carry the addenda; Gainesville's questions are not public.
+
+The real ones: Gainesville's canopy foundation plan SJ-105 tags the stair pile cap PC-18 while SB-101 tags the same cap PC-21, and only PC-21 is in the pile cap schedule; VIEW's section 5/S515 is cut on 7/S204, a sheet that does not exist; its S502 sends the joist reinforcing to "X/SXX".
+
+**Hidden from that run by a title block:** Gainesville prints a dash before every sheet number ("-SF-101"), so no number was read and the missing-sheet check skipped the set. With the dash read, it finds three more, all real: S-400 (to S-403), S-500 and S-503, old numbers left in the elevator pit, sump pit and pile cap details. (With an AI key the model may read such a number; not tried.)
+
+Changed afterwards:
+
+- Sheet numbers: a dash before or after the number in the box is ignored.
+- `pier_off_grid`: the target symbol beside an elevation (a ring with two quarters filled) is no pier.
+- `schedule_blank_cell`: a row whose own remark fills in for the blank (PC-3: "(9) #10 H - 3 EA WAY") is not blank.
+- `dangling_reference`: "REFERENCE or REFER TO" in an abbreviation list points at nothing; "SHEETS A101 AND A102" points at both.
+- `unscheduled_mark`: a sheet named second in such a list is no mark (A112 read as an appliance).
+- `open_item_note`: a light fixture's "TBD FINISH" is chosen from samples like a colour. "FLOOR FINISH TBD" is still asked.
+
+Rescanned with these: 7 findings, 6 real, 1 real other trade, none false. No finding on the 37 older sets changed. All 39 local sets: 255 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
+
+Seen by eye and not built: Durham S1.2 stands an HSS8x8x1/2 column on footing CF9, and the base plate schedule on S5.1 lists only HSS4x4, HSS5x5, HSS7x7 and W8. Gainesville's typical pile cap detail 3/SJ-506 says "FIN FL EL. = 100'-0"" where the notes make the first floor 88'-2 3/4".
+
+| Set | Source | Box |
+|---|---|---|
+| VA Gainesville | `https://imlive.s3.amazonaws.com/Federal%20Government/ID331832159935804054826006418601293656325/Attachment%2021%20-%20Supplemental%20Drawings%20-%20STR.pdf` | .878,.93,.05,.022 |
+| VIEW Academy | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4461/Support/3ea83320-9f83-4b79-885a-e6bf438b7ff3/LCPS_VIEW-TA_ADDENDUM-3_20261029.pdf`, pages 55-81 without 60, 64 and 79, then `.../3624d157-3df4-4906-85cf-94e4a46c6747/LCPS_VIEW-TA_ADDENDUM-5_20261111.pdf`, pages 103-137 | .905,.93,.07,.045 |
+
 ## New footings against an existing foundation (31 Dec 2026)
 
 New check `existing_foundation_joint` (`workers/src/existing_joints.py`, a sheet check, so every By element review runs it): a structural note sets the new footing against the existing one (matches its bottom, top or step, or abuts it) and no structural sheet dowels, drills, isolates or details new foundation to existing. Found on Rockford S101 and S102; the engineer's Addendum 3 added "DRILLED AND EPOXY REBAR FROM FOOTING AND FOUNDATION WALL INTO THE EXISTING", and those two corrected sheets, read by OCR, are taken as answered.

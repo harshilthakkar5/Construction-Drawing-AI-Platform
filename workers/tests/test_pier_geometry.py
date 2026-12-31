@@ -38,6 +38,17 @@ def test_rings_are_found_and_a_ring_with_a_word_inside_is_not_a_pier():
     assert [(round(x), round(y), dia) for x, y, dia in found] == [(200, 300, 24), (500, 300, 48)]
 
 
+def test_the_target_beside_an_elevation_is_not_a_pier():
+    """VA Gainesville SB-101's "T/ PILE CAP EL. 83'-2 3/4\"" symbol: a ring with two quarters filled."""
+    page = fitz.open().new_page(width=800, height=600)
+    page.draw_circle((200, 300), 9)
+    for box in ((191, 300, 200, 309), (200, 291, 209, 300)):
+        page.draw_rect(fitz.Rect(box), color=None, fill=(0, 0, 0))
+    page.draw_circle((500, 300), 9)
+    page.draw_rect(fitz.Rect(497, 297, 503, 303), color=None, fill=(0, 0, 0))  # a column on its pier
+    assert [round(x) for x, _, _ in g.pier_rings(page, PPF)] == [500]
+
+
 def test_ring_centres_need_most_of_the_circle():
     r = 9.0
     arc = [(100 + r * math.cos(a), 100 + r * math.sin(a), -math.sin(a), math.cos(a))

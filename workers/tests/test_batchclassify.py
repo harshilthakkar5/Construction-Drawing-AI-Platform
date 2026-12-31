@@ -87,6 +87,7 @@ class TestRulesFirstPrePass:
 
     def test_a_bare_sheet_number_needs_no_model(self):
         assert classify.confident_sheet_from_region("S-003.0") == ("S-003.0", "structural")
+        assert classify.confident_sheet_from_region("-SF-101") == ("SF-101", "structural")  # VA Gainesville
 
     def test_sheet_number_with_a_drawing_title(self):
         assert classify.confident_sheet_from_region("A17-11 EQUIPMENT PLANS") == (

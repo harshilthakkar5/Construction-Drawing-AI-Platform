@@ -130,9 +130,17 @@ def _pieces(drawings, longest: float) -> list[tuple[float, float, float, float]]
     return out
 
 
+def is_quadrant(rect, x: float, y: float, r: float) -> bool:
+    """A filled quarter of the ring at (x, y): the target beside an elevation (VA Gainesville
+    SB-101, "T/ PILE CAP EL. 83'-2 3/4\""), never a pier. Pure."""
+    x0, y0, x1, y1 = rect
+    return min(abs(x - x0), abs(x - x1)) < 0.15 * r and min(abs(y - y0), abs(y - y1)) < 0.15 * r \
+        and all(0.7 * r < s < 1.2 * r for s in (x1 - x0, y1 - y0))
+
+
 def pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
     """(x, y, diameter in inches) of every pier ring, in DISPLAY space."""
-    return page_memo.memo(f"pier_rings@2:{ppf}", page, lambda: _pier_rings(page, ppf))  # two checks ask
+    return page_memo.memo(f"pier_rings@3:{ppf}", page, lambda: _pier_rings(page, ppf))  # two checks ask
 
 
 def _pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
@@ -142,8 +150,11 @@ def _pier_rings(page, ppf: float) -> list[tuple[float, float, float]]:
         found += [(x, y, dia, n) for x, y, n in ring_centres(_pieces(drawings, max(1.0, 0.7 * r)), r)]
     # A ring with a word inside is a section symbol or a grid bubble ("1" over "S2.206"), not a pier.
     words = [((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) for w in page.get_text("words")]
+    dark = [d["rect"] for d in drawings if d.get("fill") and max(d["fill"]) < 0.3]
     out: list[tuple[float, float, float, int]] = []
     for f in sorted(found, key=lambda f: -f[3]):  # one ring per place, the best-drawn size
+        if any(is_quadrant(r, f[0], f[1], f[2] / 24 * ppf) for r in dark):
+            continue
         inner = 0.8 * f[2] / 24 * ppf
         if all(math.hypot(f[0] - g[0], f[1] - g[1]) > 3 for g in out) \
                 and not any(math.hypot(x - f[0], y - f[1]) < inner for x, y in words):

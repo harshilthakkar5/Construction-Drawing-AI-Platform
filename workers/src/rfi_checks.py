@@ -407,9 +407,9 @@ _DETAIL_CALLOUT = re.compile(r"(?<![A-Z0-9/.])(\d{1,2}|[A-Z]\d?)\s*/\s*" + _SHEE
 # UT Law drawing index lists "COVER SHEET L000", which read as a pointer to a
 # missing sheet.
 _KEYWORD_REF = re.compile(
-    r"(?<!COVER\s)(?<!TITLE\s)(?<!KEY\s)\b(?:SEE|REFER\s+TO|REF\.?|REFERENCE|ON|SHEET|SHT\.?|DWG\.?|DRAWING)\s+"
-    r"(?:(?:SHEET|SHT\.?|DWG\.?|DRAWING)\s+)?"
-    r"(?:(?:DETAIL|DET\.?|SECTION|SECT\.?)\s+[A-Z0-9]{1,3}\s+(?:ON\s+)?(?:SHEET\s+)?)?"
+    r"(?<!COVER\s)(?<!TITLE\s)(?<!KEY\s)\b(?:SEE|REFER\s+TO|REF\.?|REFERENCE|ON|SHEETS?|SHT\.?|DWG\.?|DRAWING)\s+"
+    r"(?:(?:SHEETS?|SHT\.?|DWG\.?|DRAWING)\s+)?"
+    r"(?:(?:DETAIL|DET\.?|SECTION|SECT\.?)\s+[A-Z0-9]{1,3}\s+(?:ON\s+)?(?:SHEETS?\s+)?)?"
     + _SHEET_TOKEN
     + r"(?![A-Z0-9])"
 )
@@ -422,6 +422,9 @@ _SERIES_AFTER = re.compile(r"(?:-\d{1,2})?\s+(?:SERIES|SHEETS)\b|['\u2019]S\b")
 _SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})(?:\s+(?:SERIES|SHEETS)\b|['\u2019]S\b)")
 # "SEE S400 AND S401": a sheet listed after a pointed one is pointed at too.
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
+
+
+_REFER_MEANT = re.compile(r"\bREFERENCE\s+OR\s+REFER\s+TO\s*$")
 
 
 def sheet_references(text: str) -> list[tuple[str, int, int]]:
@@ -443,6 +446,9 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
             seen.add(token_start)
             # "REFER TO S0000 SERIES SHEETS": a run of sheets, not one sheet.
             if _SERIES_AFTER.match(upper, m.end()):
+                continue
+            # An abbreviation's meaning beside the sheet index: "REF." / "REFERENCE OR REFER TO" / "C1.07.09".
+            if _REFER_MEANT.search(upper[max(0, token_start - 30) : token_start]):
                 continue
             found.append((token, m.start(), m.end()))
             if pattern is _KEYWORD_REF:
@@ -1060,8 +1066,10 @@ _REFERENCE_BEFORE = re.compile(r"\b(?:SEE|REFER(?:\s+TO)?|REF\.?|PER)\s*[-:]?\s*
 
 
 def referenced(upper: str, start: int) -> bool:
-    """Whether the token starting at `start` follows SEE / REFER TO / PER. Pure."""
-    return bool(_REFERENCE_BEFORE.search(upper[max(0, start - 16) : start]))
+    """Whether the token starting at `start` follows SEE / REFER TO / PER, alone or later in
+    a list of sheets ("REFER TO SHEETS AD111 AND A112"). Pure."""
+    return bool(_REFERENCE_BEFORE.search(upper[max(0, start - 16) : start])) or any(
+        s == start and s + len(token) == end for token, s, end in sheet_references(upper))
 
 
 # A detail or drawing NUMBER: "D6/A3.11", or a sheet number beside it
@@ -1736,6 +1744,8 @@ def _rule_follows(after: str) -> bool:
 # 8027 E300: "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT".
 # Ray-Pec A701's mosaic: "33% SPLIT BETWEEN THREE GRAYS, TBD BY ARCHITECT".
 _COLOR_BEFORE = re.compile(r"\bCOLOU?RS?(?:\s+(?:SELECTIONS?|CHOICES?|SAMPLES?))?\s*[:=-]?\s*$|\b(?:GR[AE]Y|WHITE|BLACK|BEIGE|BRONZE)S?,\s*$")
+# So is a light fixture's ("TYPE 4 DISTRIBUTION, TBD FINISH, INTEGRAL MOTION SENSOR", VIEW Academy E002).
+_FINISH_AFTER = re.compile(r"\s+FINISH\s*(?:[,.;]|$)")
 # The names on the sign at the site gate ("CIVIL ENGINEER: TO BE DETERMINED", Ray-Pec G201).
 _SITE_SIGN = re.compile(r"\b(?:JOB\s?SITE|PROJECT|CONSTRUCTION)\s+SIGN\b")
 # "TELECOMMUNICATIONS BONDING CONDUCTOR (TBC)": the letters are a name the
@@ -1838,6 +1848,9 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             if _TITUS.search(upper[max(0, start - 30) : start]) or _TERMINALS.search(upper[max(0, start - 12) : start]):
                 continue
             if _COLOR_BEFORE.search(upper[max(0, start - 30) : start]):
+                handed_off += 1
+                continue
+            if _FINISH_AFTER.match(upper, end):
                 handed_off += 1
                 continue
             carried = _CARRIES_ON.match(upper[end:])

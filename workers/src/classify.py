@@ -470,7 +470,7 @@ def confident_sheet_from_region(region_text: str | None) -> tuple[str, str] | No
         the case a human would have to think about, so it goes to the model
         even when both map to the same discipline.
     """
-    text = (region_text or "").strip().upper()
+    text = (region_text or "").strip(" \t\n-_").upper()  # "-SF-101": a dash printed before the number (VA Gainesville)
     if not text:
         return None
     if DISQUALIFYING_CONTEXT.search(text) or CROSS_REFERENCE.search(text):

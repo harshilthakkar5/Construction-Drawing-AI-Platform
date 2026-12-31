@@ -278,6 +278,12 @@ def test_a_project_with_no_sheet_numbers_skips_the_check_out_loud():
     assert any("skipped" in n for n in notes)
 
 
+def test_the_meaning_of_ref_in_an_abbreviation_list_points_at_nothing():
+    """VIEW Academy G001: "REF." / "REFERENCE or REFER TO" beside the index entry C1.07.09."""
+    assert rfi_checks.sheet_references("REF.\nREFERENCE or REFER TO\nC1.07.09") == []
+    assert [r[0] for r in rfi_checks.sheet_references("REFER TO C1.07.09")] == ["C1.07.09"]
+
+
 def test_one_missing_sheet_referenced_everywhere_is_one_finding():
     pages = [page(f"p{i}", f"S-10{i}") for i in range(1, 9)]
     chunks = [chunk(f"c{i}", f"p{i}", "SEE 5/S-501") for i in range(1, 9)] + [index()]
@@ -1260,10 +1266,16 @@ def test_a_type_label_with_a_value_per_room_is_not_a_conflict():
 
 
 @pytest.mark.parametrize("text", ["8'-0\" HIGH, COLOR TBD", "CUSTOM COLOR - TBD", "COLOR: TBD",
-                                  "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT."])
+                                  "FINAL FIXTURE COLOR SELECTIONS TO BE CONFIRMED WITH ARCHITECT.",
+                                  "TYPE 4 DISTRIBUTION, TBD\nFINISH, INTEGRAL MOTION SENSOR"])
 def test_a_colour_left_open_is_picked_from_samples(text):
     findings, notes = open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])
     assert findings == [] and any("colour chosen from samples" in n for n in notes)
+
+
+def test_a_floor_finish_left_open_is_still_asked():
+    for text in ("CONCRETE FLOOR FINISH TBD", "FLOOD LIGHT, TBD DISTRIBUTION, TBD FINISH.", "TBD FINISH FLOOR ELEVATION"):
+        assert len(open_item_notes([page("p1", "A-633")], [chunk("c1", "p1", text)])[0]) == 1
 
 
 def test_an_abbreviation_list_split_over_two_lines_is_not_an_open_item():
@@ -1373,6 +1385,12 @@ def test_an_old_sheet_number_is_a_missing_sheet():
     assert found("REFER TO S400x-1 SERIES FOR SCHEDULES.") == []
     # Too short for a sheet of this set: a mark, as before.
     assert found("SEE 5/S41 AND 2/C3") == []
+
+
+def test_a_sheet_named_second_in_a_list_is_not_a_mark():
+    """VIEW Academy AD111: "Refer to sheets AD111 and A112" read as an appliance A112 with no schedule row."""
+    assert rfi_checks.referenced("REFER TO SHEETS AD111 AND A112 FOR", len("REFER TO SHEETS AD111 AND "))
+    assert not rfi_checks.referenced("PC3 AND PC4 AT GRID", len("PC3 AND "))
 
 
 def test_a_legend_sample_mark_is_not_a_missing_mark():

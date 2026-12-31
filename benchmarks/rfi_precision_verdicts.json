@@ -2405,6 +2405,55 @@
    "subject": "Concrete strength: 5,000 PSI for all concrete on S-001, 4000 PSI on S-301",
    "verdict": "real",
    "why": "7/S-301 equipment pad is 4000 PSI against the notes' 5,000 PSI for all normal weight concrete"
+  },
+  {
+   "set": "VA-Gainesville",
+   "check": "dangling_reference",
+   "subject": "Sheet S-400 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "SJ-501 and SJ-506 send pile cap plans at stairs and elevators to S-400 to S-403; the set numbers its sheets SA-/SB-/SF-/SJ- and has none"
+  },
+  {
+   "set": "VA-Gainesville",
+   "check": "dangling_reference",
+   "subject": "Sheet S-500 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "SJ-501 7: 'SEE 10/S-500', a sheet number the set no longer uses"
+  },
+  {
+   "set": "VA-Gainesville",
+   "check": "dangling_reference",
+   "subject": "Sheet S-503 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "SJ-501 6: auger cast pile 'SEE 1&2/S-503'; the pile details are on SJ-506"
+  },
+  {
+   "set": "VA-Gainesville",
+   "check": "unscheduled_mark",
+   "subject": "PC-18 has no entry in the pile cap schedule",
+   "verdict": "real",
+   "why": "SJ-105 tags the stair cap PC-18, SB-101 tags the same cap PC-21; only PC-21 is scheduled"
+  },
+  {
+   "set": "VIEW",
+   "check": "dangling_reference",
+   "subject": "Sheet S204 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "section 5/S515 is cut on 7/S204, a sheet the index does not list"
+  },
+  {
+   "set": "VIEW",
+   "check": "open_item_note",
+   "subject": "Open item on S502: \"JOIST WEB REINF SEE X/SXX\"",
+   "verdict": "real",
+   "why": "the detail reference was never filled in"
+  },
+  {
+   "set": "VIEW",
+   "check": "open_item_note",
+   "subject": "Open item on E002: \"LED SPECIALTY ARCHITECTURAL FLOOD LIGHT, TBD\"",
+   "verdict": "real-other-trade",
+   "why": "the flood light's distribution is not chosen"
   }
  ]
 }

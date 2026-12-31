@@ -55,6 +55,9 @@ def test_a_full_an_optional_and_a_merged_row_say_nothing():
     assert _found() == ([], [])
     assert _found({(4, 2): "", (5, 2): ""}) == ([], [])  # two blanks: the column is optional
     assert _found({(4, 3): ""}) == ([], [])              # remarks
+    own = {(i, 3): "" for i in range(1, 7)}
+    assert _found({**own, (4, 2): "", (4, 3): "SEE 3/S5"}) == ([], [])  # its own remark says it (VA Gainesville PC-3)
+    assert len(_found({**own, (4, 2): "", (5, 3): "SEE 3/S5"})[0]) == 1
     assert _found({(4, 2): "", (4, 3): ""}, merged=4) == ([], [])  # one wide cell, "SEE PLAN"
     assert _found({(0, 2): "STIRRUPS", (4, 2): ""}) == ([], [])    # reinforcing is out of scope
 
