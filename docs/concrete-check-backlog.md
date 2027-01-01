@@ -537,6 +537,38 @@ Rescanned with these: 6 findings, 1 real, 5 real other trade, none false. No fin
 | Solon | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1213/Solon_Csd/c33b4247-cc3f-4955-81a5-68b37aa191e5/Administration-Building-Drawings.pdf` | .96,.968,.036,.026 |
 | Weldon Spring | `https://imlive.s3.amazonaws.com/Federal%20Government/ID161322641101450995146043502936479201512/A02WISSCPlans_Part1.pdf` to `_Part8.pdf` | .925,.925,.055,.036 |
 
+## Unseen sets, fifteenth run (1 Jan 2027): a new VA clinic building and a hospital addition
+
+Same rules: scanned with the untouched code first, no AI, OCR off.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| VA Sioux Falls outpatient mental health building (100% bid documents) | 102 | 20 | 1 | 12 | 0 | 7 |
+| VA Providence, Building 1 addition (conformed general, structural and architectural sheets) | 70 | 1 | 0 | 0 | 0 | 1 |
+| **All thirty-four unseen sets** | 3,197 | 296 | 38 | 53 | 6 | 199 |
+
+**13 of 21 real, but nine of them were one problem** (grid line 2 drawn 4" off on every mechanical, plumbing and electrical plan). Over the thirty-four unseen sets: 31%, or 30% counting those nine once. Providence is a conformed set, its questions already answered on the sheets.
+
+The one real concrete finding: the condensate pump detail on MH502 shows a 5" concrete pad, and SF102 pours 6" pads in the penthouse where the pump stands. **Missed, and found since:** SB101's entry canopy mat, "2'-6\" THICK … SIZE & REINF TO BE CONFIRMED", because the words broke over two lines.
+
+Sioux Falls' 75 bidder questions are public and none is about concrete, so none went into the question list. Two others could be read off the drawings: question 74 (the mechanical plans cut sections on MH401, which is not in the set) is **now found**; question 50 (on AE201 the line marked EL 121'-7 1/2" is drawn above the one marked EL 125'-5 1/2") is not. A check for heights out of order was tried for it and dropped: over the older sets, columns of heights in tables and legends gave well over a hundred false ones.
+
+Changed afterwards:
+
+- `open_item_note`: "TO" and "BE CONFIRMED" may stand on two lines. On the older sets this also finds 9361's garage railing, "VERTICAL STEEL PIPE … OR HORIZONTAL CABLE RAILING, TO BE DETERMINED". Left out with it: a pier or pile designer's item (8027), "IF WIRED DIFFERENTLY … NEED TO BE CONFIRMED" (9610) and a supplier's sheet naming the "SITE DESIGN ENGINEER".
+- `dangling_reference`: a sheet one discipline's own list names, and the set's index leaves out between its neighbours, is raised when every other sheet of its letters was uploaded.
+- `grid_spacing`: one line out by one amount is one finding, whichever plans show it.
+- `missing_detail`: a number running straight on into words ("10 MECHANICAL" in the drawing list, "2 HOUR FIRE-RESISTANCE …") is no detail number (`MAP_VERSION` 6).
+- `schedule_missing`: "INDICATES CMU LINTEL LOCATION, SEE LINTEL SCHEDULE" in a plan's symbol list, with no lintel drawn, asks for nothing.
+- `schedule_not_used`: a piece of a long model number (SI-H-5-DW-SE150-D) is no mark.
+
+Rescanned with these: Sioux Falls 6 findings (2 real, 4 other trade), Providence none, none false on either. On the 37 older sets the text checks change one finding (the railing above) and the fleet shop's four grid findings become three. All 41 local sets: 262 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
+
+| Set | Source | Box |
+|---|---|---|
+| Sioux Falls | `https://imlive.s3.amazonaws.com/Federal%20Government/ID81835245380207038947375326045152109407/36E77619R0036-005.pdf`, then `…-006.pdf`; questions `…-0003001.pdf` | .93,.928,.045,.02 |
+| Providence | `https://imlive.s3.amazonaws.com/Federal%20Government/ID174102358122819770709406887618257332068/36E77619R0086-003.pdf`, `…-008.pdf`, `…-009.pdf` | .93,.932,.045,.025 |
+
 ## Unseen sets, fourteenth run (31 Dec 2026): a VA office building and a school conversion
 
 Same rules: scanned with the untouched code first, no AI, OCR off. The first set tried, Durham Elementary School C, turned out to be one already tested (eleventh run) and is not counted.

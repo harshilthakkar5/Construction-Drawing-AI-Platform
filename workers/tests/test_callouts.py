@@ -83,3 +83,14 @@ def test_a_room_area_over_an_elevation_marker_is_not_a_detail_number():
     words = [_w(2050, 600, 2062, 608, "107"), _w(2065, 600, 2073, 608, "SF"), _w(2046, 612, 2070, 620, "AE705")]
     assert callouts.section_callouts(words, "AE705") == []
     assert [c["detail"] for c in callouts.section_callouts(words[:1] + words[2:], "AE705")] == ["107"]
+
+
+def test_a_drawing_lists_part_number_is_not_a_detail_number():
+    # Sioux Falls GI102: "10 MECHANICAL" heads the rows MH000, MH101 of the drawing list.
+    head = [_w(400, 600, 410, 610, "10"), _w(413, 600, 470, 610, "MECHANICAL")]
+    assert callouts.any_callouts(head + [_w(400, 622, 430, 632, "MH101")]) == []
+    assert callouts.any_callouts([head[0], _w(413, 600, 416, 610, "-"), _w(419, 600, 450, 610, "MECH"),
+                                  _w(400, 622, 430, 632, "MH101")]) == []
+    # A label beside the bubble stands off its ring.
+    label = [_w(400, 600, 410, 610, "1"), _w(430, 600, 470, 610, "ALONG")]
+    assert [c["detail"] for c in callouts.any_callouts(label + [_w(392, 614, 420, 624, "SF502")])] == ["1"]

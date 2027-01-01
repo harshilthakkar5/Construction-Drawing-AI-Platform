@@ -2461,6 +2461,55 @@
    "subject": "HSS8x8 column on S1.2 is not in the base plate schedule",
    "verdict": "real",
    "why": "S1.2 stands an HSS8x8x1/2 on footing CF9; S5.1's schedule lists HSS4x4, HSS5x5, HSS7x7 and W8, and detail A/S1.5 at the column gives no base"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "dangling_reference",
+   "subject": "Sheet GI010 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "the fire protection notes send the reader to GI010 for the codes; the general sheets are GI101 to GI104"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "dangling_reference",
+   "subject": "Sheet F5.01 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "a note copied from another job: the set's fire protection details are FX501"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "dangling_reference",
+   "subject": "Sheet MH401 referenced but not in the drawing set",
+   "verdict": "real-other-trade",
+   "why": "bidder question 74: the mechanical plans cut sections on MH401, MH000 lists it, the cover index and the set leave it out"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "element_value_conflict",
+   "subject": "Housekeeping pads thickness: 5\" on MH502, 6\" on SF102",
+   "verdict": "real",
+   "why": "the condensate pump CP-1 stands in the penthouse, where SF102 pours 6\" equipment pads; its detail on MH502 shows a 5\" pad"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "open_item_note",
+   "subject": "Open item on SB101: \"REFER TO ARCH - SIZE & REINF TO BE CONFIRMED ONCE FINAL\"",
+   "verdict": "real",
+   "why": "the entry canopy's 2'-6\" mat foundation has no confirmed size"
+  },
+  {
+   "set": "SiouxFalls-MH",
+   "check": "grid_spacing",
+   "subject": "Grid spacing 1-2, 2-3 differs between AE105 and EL111",
+   "verdict": "real-other-trade",
+   "why": "architecture and structure agree; the mechanical, plumbing and electrical plans all draw line 2 4\" off"
+  },
+  {
+   "set": "9361-garage",
+   "check": "open_item_note",
+   "subject": "Open item on A1002-A, A1003-A, A3200-1, A1005-A and A1004-A: \"VERTICAL STEEL PIPE RAILING OR HORIZONTAL CABLE RAILING, …\"",
+   "verdict": "real",
+   "why": "the garage's edge railing is one of two types, \"TO BE DETERMINED\""
   }
  ]
 }

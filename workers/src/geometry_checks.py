@@ -34,6 +34,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import statistics
 from dataclasses import dataclass, field
 
 import fitz
@@ -137,6 +138,15 @@ def spacing_differences(axis_a: dict[str, float], axis_b: dict[str, float], scal
     return differing
 
 
+def _moved(axis_a: dict[str, float], axis_b: dict[str, float], scale: float, ptft: float) -> dict[str, float]:
+    """The shared lines standing out from where the others land, with how far in inches. Measured from the lines'
+    own median: the line-up may sit a point off it. Pure."""
+    off = {k: axis_b[k] - scale * axis_a[k] for k in axis_a if k in axis_b and "." not in k}
+    middle = statistics.median(off.values()) if off else 0.0
+    return {k: abs(o - middle) / ptft * 12 for k, o in off.items()
+            if abs(o - middle) > max(SPACING_MIN_PT, SPACING_TOL_IN / 12 * ptft)}
+
+
 def _bay_box(axis: str, first: float, second: float, other: dict[str, float]) -> fitz.Rect | None:
     """The bay between two lines of one axis, across the first two lines of
     the other axis — tight enough to point at, unlike the whole grid."""
@@ -170,11 +180,13 @@ def _evidence(page_row: Page, page: fitz.Page | None, rect: fitz.Rect | None, qu
 def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[list[Finding], list[str]]:
     """One finding per pair and axis whose shared grid lines are drawn a
     different distance apart; a second pair of the same two disciplines showing
-    the same distances (the floor's plans, then the roof's) joins it. Only pairs lined up by their GRIDS take part — a
+    the same distances (the floor's plans, then the roof's) joins it, and so does any pair of two disciplines showing
+    the same line out by the same amount (Sioux Falls: line 2, 4" off on every M, P and E plan, nine findings). Only pairs lined up by their GRIDS take part — a
     pair lined up by its walls has no grid to measure."""
     findings: list[Finding] = []
     notes: list[str] = []
     same: dict[tuple, Finding] = {}
+    out_of_place: list[tuple[str, dict[str, float], Finding]] = []
     compared = 0
     for pair in pairs:
         if pair.transform is None or pair.wall_shift is not None:
@@ -214,7 +226,10 @@ def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[lis
                 for d in diffs
                 for side, drawn, ft in ((pair.a.discipline, d["a"] / t.scale, ptft_a), (pair.b.discipline, d["b"], ptft))
             ))
-            if pair.a.discipline != pair.b.discipline and (earlier := same.get(key)):
+            moved = _moved(pair.a.grid[axis], pair.b.grid[axis], t.scale, ptft)
+            earlier = same.get(key) or next((f for ax, m, f in out_of_place if ax == axis and (both := m.keys() & moved.keys())
+                                             and all(abs(m[k] - moved[k]) <= 1 for k in both)), None)
+            if pair.a.discipline != pair.b.discipline and earlier:
                 earlier.question += f" {pair.a.label} and {pair.b.label} differ the same way."
                 earlier.evidence = (earlier.evidence + evidence)[:6]
                 earlier.facts["sheets"] += [s for s in (pair.a.label, pair.b.label) if s not in earlier.facts["sheets"]]
@@ -238,6 +253,7 @@ def grid_spacing_findings(pairs, pages: dict[str, Page], open_page) -> tuple[lis
                        "bays": [{k: (round(v, 2) if isinstance(v, float) else v) for k, v in d.items()} for d in diffs]},
             ))
             same[key] = findings[-1]
+            out_of_place.append((axis, moved, findings[-1]))
     if compared:
         notes.append(f"Grid spacing: compared the grid lines of {compared} sheet pair(s) at their printed scale.")
     return findings, notes

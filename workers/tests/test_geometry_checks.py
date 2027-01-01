@@ -284,3 +284,20 @@ def test_a_ceiling_or_code_plan_is_never_overlaid_for_columns():
                 "p2": Page("p2", "d", 2, 2, "A2.01", region_text=title)}
         gc.column_findings([fp.Pair("enlarged", a, b, "")], rows, open_page)
         assert opened == expect
+
+
+def test_one_line_out_by_one_amount_is_one_finding_whatever_the_two_disciplines():
+    """Sioux Falls: grid 2 sits 4" off on every M, P and E plan, and one sheet names only some of the lines."""
+    y = {"1": 100.0, "2": 300.0, "3": 500.0}
+    A = {k: 100.0 + 180 * i for i, k in enumerate("ABCDEFGH")}
+    off = dict(A, D=A["D"] + 4.0)
+    short = {k: v for k, v in off.items() if k != "C"}
+    names = {"p1": "A101", "p2": "M101", "p3": "S101", "p4": "E101", "p5": "S102", "p6": "P101"}
+    facts = lambda pid, disc, x: _facts(pid, names[pid], disc, x, y)
+    pairs = [fp.Pair("same_level", facts("p1", "architectural", A), facts("p2", "mechanical", off), "Level 1"),
+             fp.Pair("same_level", facts("p4", "electrical", off), facts("p3", "structural", A), "Level 1"),
+             fp.Pair("same_level", facts("p6", "plumbing", short), facts("p5", "structural", A), "Level 1")]
+    for p in pairs:
+        p.transform = fp.Transform(1.0, 0.0, 0.0)
+    found, _ = gc.grid_spacing_findings(pairs, {p: _page(p, s) for p, s in names.items()}, None)
+    assert [f.question.count("differ the same way") for f in found] == [2]

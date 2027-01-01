@@ -1655,3 +1655,32 @@ def test_va_lexington_and_rockford_notes_that_are_not_open_items():
         assert open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", text)])[0] == [], text
     # The same label on a plan, spelled out nowhere, was never filled in.
     assert len(open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", "HD-A\nT/F=XXX'-XX\"\nWCB")])[0]) == 1
+
+
+@pytest.mark.parametrize("text,found", [
+    ("REFER TO ARCH - SIZE & REINF TO\nBE CONFIRMED ONCE FINAL\nENTRY CANOPY IS SELECTED", 1),  # Sioux Falls SB101
+    ("RAILING, TO BE\nDETERMINED - 3'-6\" HEIGHT", 1),  # 9361 A1002-A
+    ("SIZE, SPACING AND DEPTH TO BE \nDETERMINED BY AP DESIGNER TO MEET", 0),  # 8027 S002
+    ("SUMP DEPTH TBD BY\nSITE DESIGN ENGINEER", 0),  # a chamber maker's standard sheet (Sioux Falls CJ108)
+    ("IF WIRED DIFFERENTLY THAN SHOWN, UNITS NEED TO\nBE CONFIRMED; SEE SHEET.", 0),  # 9610 E503
+])
+def test_an_open_item_broken_over_two_lines(text, found):
+    assert len(open_item_notes([page("p1", "S-101")], [chunk("c1", "p1", text)])[0]) == found
+
+
+def test_a_piece_of_a_long_model_number_is_not_a_mark():
+    assert {"SE150", "SE150D"} <= rfi_checks.catalogue_ids(["ACE HEATERS\nSI-H-5-DW-SE150-D"])
+    assert rfi_checks.catalogue_ids(["BP-1, F-10, S-101-A"]) == set()
+
+
+def test_a_sheet_one_list_has_and_the_sets_own_index_leaves_out_is_raised():
+    """Sioux Falls bidder question 74: MH000 lists MH401, the cover's index goes MH103, MH501."""
+    cover = index(sheets=("G-001", "S-101", "S-102", "S-104", "A-101"))
+    own = chunk("own", "p2", "DRAWING LIST\n" + "\n".join(f"S-10{n} TITLE" for n in (1, 2, 3, 4, 5)))
+    pages = [page("p1", "S-101"), page("p2", "S-102"), page("p4", "S-104"), page("p5", "S-105")]
+    plan = chunk("c1", "p4", "SEE 5/S-103")
+    [finding], _ = dangling_references(pages, [plan, cover, own])
+    assert finding.confidence == "medium" and "The sheet list on S-102 includes S-103, but the sheet index on S-101 does not" in finding.question
+    # The cover lists a sheet that was not uploaded: this upload is not the whole set.
+    partial = [p for p in pages if p.id != "p4"]
+    assert dangling_references(partial, [chunk("c1", "p5", "SEE 5/S-103"), cover, own])[0] == []

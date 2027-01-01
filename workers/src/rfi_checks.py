@@ -531,7 +531,13 @@ def without_index_entries(text: str) -> str:
 
 def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
     """Every sheet the project's SHEET INDEX lists, normalized — or None when
-    no index page was uploaded.
+    no index page was uploaded."""
+    lists = sheet_index_lists(pages, chunks)
+    return set().union(*lists.values()) if lists else None
+
+
+def sheet_index_lists(pages: list[Page], chunks: list[Chunk]) -> dict[str, set[str]]:
+    """What each index page lists, by page id: a discipline's first sheet may print a list of its own.
 
     The index page is the one whose text carries an index heading; every
     sheet-shaped token on that page with a discipline prefix counts. A cover
@@ -540,9 +546,8 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
     by_page: dict[str, list[Chunk]] = {}
     for chunk in chunks:
         by_page.setdefault(chunk.page_id, []).append(chunk)
-    listed: set[str] = set()
+    lists: dict[str, set[str]] = {}
     letters = _own_prefixes(pages)
-    found = False
     for page_id, page_chunks in by_page.items():
         if not any(_INDEX_HEADING.search(c.text.upper()) for c in page_chunks):
             continue
@@ -561,9 +566,23 @@ def sheet_index(pages: list[Page], chunks: list[Chunk]) -> set[str] | None:
                 if sig and sig[0] in letters:
                     tokens.add(ref)
         if len(tokens) >= MIN_INDEX_ENTRIES:
-            found = True
-            listed |= tokens
-    return listed if found else None
+            lists[page_id] = tokens
+    return lists
+
+
+def dropped_from_index(ref: str, lists: dict[str, set[str]], known: set[str]) -> tuple[str, str] | None:
+    """(page listing `ref`, page whose list leaves it out), when the second lists sheets of the same letters numbered
+    both below and above it and every one of them was uploaded: the set was issued without it. Sioux Falls' MH000 lists
+    MH401, the cover's index goes MH103, MH501, and the answer to bidder question 74 was "not part of the bid". Pure."""
+    prefix = signature(ref)[0]
+    number = lambda s: int(re.search(r"\d+", s).group())
+    listing = next((p for p, sheets in lists.items() if ref in sheets), None)
+    for page, sheets in lists.items():
+        own = {s for s in sheets if signature(s)[0] == prefix}
+        if listing and ref not in sheets and own <= known and \
+                any(number(s) < number(ref) for s in own) and any(number(s) > number(ref) for s in own):
+            return listing, page
+    return None
 
 
 # Parks S001: "LOADS (TAKEN FROM S301 ANGUS YOUNG DWGS DATED 7/19/2013)" — a sheet
@@ -834,7 +853,9 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         )
     if examples:
         notes.append(f"Sheet-reference check: {examples} sample callout(s) in a symbols legend were left out.")
-    index = sheet_index(pages, chunks)
+    lists = sheet_index_lists(pages, chunks)
+    index = set().union(*lists.values()) if lists else None
+    dropped = {ref: d for ref in hits if (d := dropped_from_index(ref, lists, known))}
     # One discipline's own index says nothing about the others: State Center's S001 lists S sheets only,
     # and P1.1 pointing at P5.2 is a sheet not uploaded.
     spoken = {s[0] for n in known if n in (index or ()) and (s := signature(n))}
@@ -848,7 +869,7 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
         )
         for ref in other_index:
             hits.pop(ref)
-    not_uploaded = sorted(ref for ref in hits if index is None or ref in index)
+    not_uploaded = sorted(ref for ref in hits if ref not in dropped and (index is None or ref in index))
     if not_uploaded:
         shown = ", ".join(raw_form[r] for r in not_uploaded[:12]) + ("…" if len(not_uploaded) > 12 else "")
         if index is None:
@@ -894,6 +915,14 @@ def dangling_references(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Fi
             f"sheet index of the drawing set issued for this project. Please issue sheet "
             f"{token} or confirm the correct sheet reference."
         )
+        if ref in dropped:
+            listing, leaving = (page_label(by_page[p]) for p in dropped[ref])
+            confidence = "medium"
+            question = (
+                f"{where} {'reference' if ' and ' in where else 'references'} sheet {token}. The sheet list on {listing} "
+                f"includes {token}, but the sheet index on {leaving} does not and it is not in the drawing set. "
+                f"Please issue sheet {token}, or confirm it was left out and where its information is shown."
+            )
         findings.append(
             Finding(
                 check_type="dangling_reference",
@@ -1121,6 +1150,9 @@ def length_symbols(texts) -> set[str]:
     return {s for t in texts for m in _LENGTH_SYMBOLS.finditer(t.upper()) for s in re.findall(r"[A-Z]\d", m.group(1))}
 
 
+_LONG_MODEL = re.compile(r"(?<![A-Z0-9-])[A-Z0-9]+(?:-[A-Z0-9]+){4,}(?![A-Z0-9-])")
+
+
 def catalogue_ids(texts) -> set[str]:
     """Every mark-shaped token (normalized) the project prints as a
     manufacturer's model or a material grade somewhere. Pure."""
@@ -1130,6 +1162,10 @@ def catalogue_ids(texts) -> set[str]:
         for m in _MARK_TOKEN.finditer(upper):
             if _MAKER_BEFORE.search(upper[max(0, m.start() - 30) : m.start()]) or _GRADE_AFTER.match(upper[m.end() : m.end() + 40]):
                 out.add(normalize(m.group(1)))
+        # A piece of a long hyphenated model: a heat exchanger's "SI-H-5-DW-SE150-D" (Sioux Falls PP601) is no mark SE150.
+        for m in _LONG_MODEL.finditer(upper):
+            parts = m.group().split("-")
+            out.update(parts, map("".join, zip(parts, parts[1:])))
     return out
 
 
@@ -1655,8 +1691,9 @@ _NO_REFERENCE = "reference never filled in"
 _VARIES = "different values, none printed"
 _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?D\.?(?![A-Z0-9]|\.[A-Z0-9])"), "high", "to be determined"),
-    (re.compile(r"\bTO BE DETERMINED\b"), "high", "to be determined"),
-    (re.compile(r"\bTO BE CONFIRMED\b"), "high", "to be confirmed"),
+    # \s: Sioux Falls SB101's canopy mat, "SIZE & REINF TO" over "BE CONFIRMED ONCE FINAL".
+    (re.compile(r"\bTO\s+BE\s+DETERMINED\b"), "high", "to be determined"),
+    (re.compile(r"\bTO\s+BE\s+CONFIRMED\b"), "high", "to be confirmed"),
     (re.compile(r"\bNOT YET (?:DETERMINED|DESIGNED|SELECTED|CONFIRMED|AVAILABLE)\b"), "high", "not yet determined"),
     (re.compile(r"\bINFORMATION (?:TO FOLLOW|PENDING|NOT AVAILABLE)\b"), "high", "information to follow"),
     # Never part of a longer dotted abbreviation: C-301's "TRAFFIC BEARING
@@ -1696,7 +1733,11 @@ _OTHER_PARTY = re.compile(
     # UT Law A1.02: "TO BE CONFIRMED AT LATER DATE BY FIELD TESTING IF FULL
     # ERRC SYSTEM IS REQUIRED" — settled by a test on site, not by a designer.
     # VA Lexington S005: "SPACING OF DIAGONALS TO BE DETERMINED BY TRUSS DESIGNER".
-    r"TRUSS\s+DESIGNER|"
+    # 8027 S002: "AGGREGATE PIER (AP) SIZE, QUANTITY, SPACING, AND DEPTH TO BE DETERMINED BY AP DESIGNER".
+    r"(?:TRUSS|PIERS?|AP|PILES?|HP|JOIST|STAIR|PRECAST|SHORING|SPRINKLER)\s+DESIGNER|"
+    # A chamber maker's standard sheets: "MANIFOLD SIZE TO BE DETERMINED BY SITE DESIGN ENGINEER" beside the layout that
+    # gives it, 15" (Sioux Falls CJ106).
+    r"SITE\s+DESIGN\s+ENGINEER|"
     # State Center S001: "ARE TO BE DETERMINED DURING SPECIAL INSPECTIONS".
     r"FIELD\s+TEST(?:S|ING)?|DURING\s+(?:SPECIAL\s+)?INSPECTIONS?)\b"
 )
@@ -1859,7 +1900,8 @@ def open_item_notes(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Findin
             if _OTHER_PARTY.search(_sentence(upper, start, end) + " " + (carried.group(1) if carried else "")):
                 handed_off += 1
                 continue
-            if _rule_follows(upper[end : end + 80]):
+            # "IF WIRED DIFFERENTLY THAN WHAT IS SHOWN, … REQUIREMENTS NEED TO BE CONFIRMED" (9610 E503): nothing is open as drawn.
+            if _rule_follows(upper[end : end + 80]) or re.match(r"[\W\d]*IF\b", _sentence(upper, start, end)):
                 ruled += 1
                 continue
             quote = _quote(chunk.text, start, end)

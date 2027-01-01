@@ -24,6 +24,7 @@ import rfi_checks
 _DETAIL_REF = re.compile(r"\b(\d+[A-Z]?)\s*/\s*([A-Z]{1,2}-?\d+(?:\.\d+)*[A-Z]?)\b", re.I)
 _SYMBOL_NUMBER = re.compile(r"\d{1,3}[A-Z]?")
 _INLINE_NUMBER = re.compile(r"^(\d{1,3}[A-Z]?)\s*/$")
+_WORDS = re.compile(r"[A-Z]{4,}|", re.I)  # or the dash of "14 - MECH", stripped to nothing
 _INLINE_WHOLE = re.compile(r"^(\d{1,3}[A-Z]?)/(.+)$")
 
 
@@ -55,8 +56,11 @@ def section_callouts(words: list[tuple], sheet: str) -> list[dict]:
         return []
     # "107 SF" over an elevation marker is the room's area, not a detail number.
     units = [w for w in words if w[4].strip(".,").upper() in ("SF", "S.F", "SQFT", "SQ")]
-    numbers = [w for w in words if _SYMBOL_NUMBER.fullmatch(w[4].strip())
-               and not any(0 <= u[0] - w[2] <= w[3] - w[1] and abs(u[1] - w[1]) <= (w[3] - w[1]) / 2 for u in units)]
+    close = lambda w, u, gap: 0 <= u[0] - w[2] <= gap * (w[3] - w[1]) and abs(u[1] - w[1]) <= (w[3] - w[1]) / 2
+    numbers = [w for w in words if _SYMBOL_NUMBER.fullmatch(w[4].strip()) and not any(close(w, u, 1) for u in units)]
+    # "10 MECHANICAL" over MH000, MH101 … heads a part of the drawing list: the number runs straight on into words (Sioux
+    # Falls GI102). A bubble's ring keeps a label beside its number further off.
+    numbers = [w for w in numbers if not any(_WORDS.fullmatch(u[4].strip(" -.,")) and close(w, u, 0.6) for u in words)]
     slashed = [w for w in words if _INLINE_NUMBER.match(w[4].strip())]
     out = []
     for s in words:

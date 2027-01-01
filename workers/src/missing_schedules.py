@@ -37,6 +37,8 @@ _NAMED = re.compile(rf"\b(?:SEE|PER|REFER\s+TO)\s+(?:THE\s+)?((?:[A-Z]+\s+){{0,2
 _BARE = re.compile(r"\(\s*(?:SEE|REFER\s+TO)\s+SCHEDULE\s*\)")
 _BARE_NEAR = 60
 _LEGEND_MARK = re.compile(r"\bMARKS?\b[^A-Z]*$")
+# VA Providence S1.1's note 11: "- INDICATES CMU LINTEL LOCATION, SEE LINTEL SCHEDULE" on every plan, and no lintel drawn.
+_LEGEND_NOTE = re.compile(r"\bINDICATES\b[^.;:]{0,60}\.?\s*$")
 _HEADING = re.compile(r"\bSCHED(?:ULE)?S?\b")
 _TITLE = re.compile(r"\s*SCHED(?:ULE)?S?\s*[-–:]")  # "SCHEDULE - SPREAD FOOTING", a heading whatever stands above it
 _POINTS = re.compile(r"\b(?:SEE|PER|REFER\s+TO|TO|IN|AND|FROM)\s+[^\n]*$")
@@ -74,7 +76,8 @@ def missing_schedules(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Find
             continue
         upper = _upper(c.text)
         for m in _NAMED.finditer(upper):
-            if _LEGEND_MARK.search(upper[max(0, m.start() - 12) : m.start()]):
+            if (_LEGEND_MARK.search(upper[max(0, m.start() - 12) : m.start()])
+                    or _LEGEND_NOTE.search(upper[max(0, m.start() - 80) : m.start()])):
                 continue
             last = m[1].split()[-1]
             element = next(e for e, (words, _) in _ELEMENTS.items() if re.fullmatch(words, last))

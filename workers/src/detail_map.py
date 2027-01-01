@@ -32,7 +32,7 @@ from collections import Counter
 
 log = logging.getLogger("worker.detail_map")
 
-MAP_VERSION = 5
+MAP_VERSION = 6
 # Fewer titles read than this and the sheet's titles are not known well enough
 # to say one is missing.
 MIN_TITLED = 3

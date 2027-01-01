@@ -48,3 +48,10 @@ def test_silent_when_the_schedule_may_be_elsewhere():
     assert found(BASE, index=(*SHEETS, "S-601")) == []   # a structural sheet not uploaded
     assert found(BASE, index=()) == []                   # no sheet index
     assert found(BASE, thin=True) == []                  # a sheet whose text was not read
+
+
+def test_a_legend_saying_what_a_symbol_indicates_is_no_call_for_a_schedule():
+    """VA Providence S1.1 note 11, with no lintel drawn on any plan."""
+    assert found("- INDICATES CMU LINTEL LOCATION, SEE LINTEL SCHEDULE.") == []
+    assert found("- INDICATES CMU LINTEL BEAM. SEE\nCMU LINTEL SCHEDULE. (PLAN VIEW)") == []
+    assert found("LINTEL OVER DOOR, SEE LINTEL SCHEDULE") == ["lintel"]

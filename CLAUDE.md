@@ -2662,6 +2662,9 @@ false one is a question someone has to answer:
     sections and an enlarged plan that are part of the set and were simply not in the upload.
     Notes that still use an earlier, shorter numbering ("SEE A/DS1", "SHEET S1 FOR FOOTING SCHEDULE" in a set of S101s: Madison
     9740) are ONE finding (`old_numbering`): three or more different numbers led by a pointer word. No other of 18 sets has more than two.
+    A sheet one discipline's own list names and the set's index leaves out between its neighbours is raised when every other sheet of its
+    letters was uploaded (`dropped_from_index`, Sioux Falls MH401, bidder question 74). A line out by one amount is one `grid_spacing` finding
+    whichever two disciplines show it (`geometry_checks._moved`).
   * `unscheduled_mark` — PC4 on a plan, and a PILE CAP SCHEDULE listing PC1..PC3. Marks come from
     `chunk_identifiers` (the one identifier definition), never a re-derived regex. A family needs
     two scheduled marks before it counts as a schedule; the SCHEDULE PAGE counts, not just the
@@ -2754,7 +2757,9 @@ false one is a question someone has to answer:
     Lake Myra, Blue Ridge, Rockford, VA Lexington: 5 real, 28 false, ten of those one building number stamped over every sheet number) make
     twenty-eight. Two complete new buildings (Solon, Weldon Spring: 0 concrete, 5 other trade, 4 false on 224 sheets) make thirty. A VA office's
     structural set and a school conversion (Gainesville, VIEW: 3 real, 1 other trade, 7 false on 86 sheets) make thirty-two.
-    Quote 29%, the thirty-two unseen sets together, for new drawings until another unseen set is run.
+    A VA clinic building and a hospital addition (Sioux Falls, Providence: 1 real, 12 other trade (nine of them one grid line), 8 false on 172
+    sheets) make thirty-four.
+    Quote 30%, the thirty-four unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2988,7 +2993,7 @@ false one is a question someone has to answer:
   * `schedule_missing` (`workers/src/missing_schedules.py`, text, `SHEET_CODE_CHECKS`) — a structural detail leaves a column, footing, pier, pile, beam,
     wall or lintel size to a schedule no sheet has: Madison 8981 S-541 "(SEE COLUMN SCHEDULE)" eleven times, S-501 "FOOTING REINFORCING (SEE SCHEDULE)"
     (added by Addendum 2). A mark legend's sample is skipped; silent without a sheet index, or when a structural sheet it lists is not uploaded or not read.
-    Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
+    A plan's symbol list ("INDICATES CMU LINTEL LOCATION, SEE LINTEL SCHEDULE") is skipped (VA Providence). Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
   * `base_plate_missing` (`workers/src/base_plates.py`, text, `SHEET_CODE_CHECKS`) — a steel column size on a FOUNDATION plan (never one that is also a framing
     plan) that a base plate schedule keyed by column size leaves out: Durham S1.2's HSS8x8 on CF9 against S5.1's HSS4x4 / 5x5 / 7x7 / W8. Outside size or nominal depth
     only. A schedule for one use (BRBF) is skipped; a size tagged BPn or printed beside BASE PLATE anywhere is answered. A COLUMN schedule is never read for
