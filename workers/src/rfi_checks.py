@@ -1111,6 +1111,8 @@ _CALLOUT_SHEET = r"[A-Z]{1,2}-?\d{1,2}\.\d{2,3}(?:\.\d{2})?(?:-[A-Z]{1,2})?"
 _DETAIL_ID = re.compile(
     rf"(?<![\w./-])([A-Z]\d{{1,2}})(?:\s*/\s*{_CALLOUT_SHEET}|\s+{_CALLOUT_SHEET}(?![\w.]))"
     rf"|(?<![\w./-]){_CALLOUT_SHEET}\s+([A-Z]\d{{1,2}})(?![\w./])"
+    # or a detail's own title, its scale line above it: '3/4" = 1'-0"' over "C8 SECTION" (VA Salem S402)
+    r"|=\s*1'\s*-\s*0\"\s*\n\s*([A-Z]\d{1,2})\s+(?:SECTION|DETAIL|ELEVATION)S?\b"
 )
 
 
@@ -1119,7 +1121,7 @@ def detail_ids(texts) -> set[str]:
     out: set[str] = set()
     for text in texts:
         for m in _DETAIL_ID.finditer(text.upper()):
-            out.add(m.group(1) or m.group(2))
+            out.add(m.group(1) or m.group(2) or m.group(3))
     return out
 
 
@@ -1701,9 +1703,10 @@ _OPEN_ITEM_PATTERNS: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"(?<![A-Z0-9.])T\.?B\.?C\.?(?![A-Z0-9]|\.[A-Z0-9])"), "medium", "to be confirmed"),
     (re.compile(r"\?{2,}"), "medium", "unresolved"),
     (re.compile(r"\bPENDING (?:APPROVAL|CONFIRMATION|DESIGN|REVIEW|INFORMATION)\b"), "medium", "pending"),
-    # A length left as X's: EP9-1's anchor "BAR x XX\"" (9361 S4001-1), "MAXIMUM OF X'-XX\" OC"
+    # A length left as X's: EP9-1's anchor "BAR x XX\"" (9361 S4001-1), "MAXIMUM OF X'-XX\" OC"; never X's in
+    # quote marks, which a note is defining ('JOISTS MARKED "XXKSP" (DEPTH = "XX" AS SHOWN ON PLAN)', VA Salem S001)
     # (9502 S800). Two X's in the inches at least: a legend's sample symbol is X'-X" (Ops S100, A001).
-    (re.compile(r"(?<![A-Z0-9'-])(?:X{1,3}'\s*-\s*)?XX+\"(?![A-Z0-9])"), "medium", "placeholder never filled in"),
+    (re.compile(r"(?<![A-Z0-9'\"-])(?:X{1,3}'\s*-\s*)?XX+\"(?![A-Z0-9])"), "medium", "placeholder never filled in"),
     # A pointer whose sheet was never typed in: "SEE X/SXXX FOR JOINT INFORMATION" (9358 S1.1A),
     # "SEE __/S___" (S0.02), "CAP PLATE. SEE ______" (S8.10). Only after a pointer word: a legend's
     # sample symbol prints X/SXXX alone. A pointer that names the sheet ("REFER TO X/S3000-1", 9361

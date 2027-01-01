@@ -149,7 +149,8 @@ _WHOLE_BOX = re.compile(
 
 # A letter pair SHEET_TOKEN lacks, in a box that itself says "DRAWING NO." (Gatesville's
 # SB-01, MF-05: 53 sheets read as nothing).
-_NUMBER_LABEL = re.compile(r"\b(?:DRAWING|SHEET|DWG)\.?\s*(?:NO\b|NUMBER\b|ID\b|#)")
+# The VA prints the number in its Drawing Title box ("Drawing Title AE101 ICU FLOOR PLANS", Salem: 33 of 44 sheets).
+_NUMBER_LABEL = re.compile(r"\b(?:DRAWING|SHEET|DWG)\.?\s*(?:NO\b|NUMBER\b|ID\b|TITLE\b|#)")
 _PAIR_NUMBER = re.compile(r"\b(?!NO)([A-Z]{2})[-. ]?\d{2,4}(?:[.-]\d{1,3}){0,2}[A-Z]{0,2}\b")
 # Or one written after its building's number: "90-AE-101" (VA Tucson, building 90; 23 sheets read as nothing).
 _BUILDING_PAIR = re.compile(r"\b\d{1,4}-(([A-Z]{2})-\d{3}[A-Z]{0,2})\b")

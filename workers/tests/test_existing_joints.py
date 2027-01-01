@@ -51,6 +51,7 @@ def test_ocr_text_may_raise_it_and_the_question_says_so():
     "NEW TO EXISTING\nFOUNDATION CONNECTION",                                              # 8981 S-501
     "SLAB ON GRADE\nIN NEW CURB, DRILL\nAND EPOXY INTO\nFACE OF EXISTING\nFOOTING",          # State Center S101
     "(E) FDN WALL - SEE PLAN\n#5 DOWELS @ 12\" OC x\n3'-6\"",                                # 9289 DS502
+    "JOINT\n4\" SEPERATION\nTOF=-2'-6\"",                                                 # Meridian S1.01, as spelled
     "1/2\" ISOLATION JOINT WITH\nEXISTING GRADE BEAM",                                     # 8238 S-511
 ])
 def test_a_joint_anywhere_in_the_structural_set_answers_it(note):

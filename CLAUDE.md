@@ -475,7 +475,7 @@ Fallbacks, in order: pattern match on the scraped string (`classify_by_rules`), 
 number (`classify_by_filename`), then neighbour inheritance (`fill_unresolved`) — so detection
 still works with no `ANTHROPIC_API_KEY` or `SHEET_EXTRACTION=rules`. The rules fallback stores the sheet number
 it took the discipline from (`_rules_match`), never the first token: 9361's "P2 FLR FRAMING PLAN … S1002-A-1" was
-stored as plumbing sheet P2. A pair the table lacks (Gatesville SB-01, MF-05) is also read in a box that says DRAWING NO. or SHEET NO. (`_labelled_pair`), or after its building's number ("90-AE-101", VA Tucson), and a dash printed before the number ("-SF-101", VA Gainesville) is ignored. Other letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
+stored as plumbing sheet P2. A pair the table lacks (Gatesville SB-01, MF-05) is also read in a box that says DRAWING NO., SHEET NO. or DRAWING TITLE (`_labelled_pair`), or after its building's number ("90-AE-101", VA Tucson), and a dash printed before the number ("-SF-101", VA Gainesville) is ignored. Other letters the table lacks are read by `classify.prefix_discipline`, only where the box is that number, alone or with title words after it ("EL102 SCHEDULE AND CUTS")
 (or a model reported it): DS501 / GS002 are structural (a trade's own detail and general sheets), D101 is demolition, AR000 / EL121N take their
 first letter. Madison 9289's foundation details had been filed as electrical, after the sheet before them. There is NO content-based
 classification. `workers/src/portions.py` is the LEGACY page-text path, kept only for projects with
@@ -2759,7 +2759,9 @@ false one is a question someone has to answer:
     structural set and a school conversion (Gainesville, VIEW: 3 real, 1 other trade, 7 false on 86 sheets) make thirty-two.
     A VA clinic building and a hospital addition (Sioux Falls, Providence: 1 real, 12 other trade (nine of them one grid line), 8 false on 172
     sheets) make thirty-four.
-    Quote 30%, the thirty-four unseen sets together, for new drawings until another unseen set is run.
+    A VA intensive care addition and a school cafeteria's addendum sheets (Salem, Meridian: 0 concrete, 1 other trade, 2 false on 59 sheets)
+    make thirty-six; by eye both hold a real concrete problem no check found (a stair wall 11" apart between S100 and AE901).
+    Quote 30%, the thirty-six unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,

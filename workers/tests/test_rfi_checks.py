@@ -1133,6 +1133,7 @@ def test_a_mark_the_project_uses_as_a_detail_number_is_not_a_mark():
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. SECTION D4/A3.11"))[0] == []
     assert unscheduled_marks(*project("D4 AT CORRIDOR 104. A2.87 D4 TYP"))[0] == []
     assert rfi_checks.detail_ids(["D6/A3.11", "A2.87 D6", "D6 A2.91 ____", "F6.0 AT S2.01"]) == {"D6"}
+    assert rfi_checks.detail_ids([" 3/4\" = 1'-0\"\nC8 SECTION\nW18", "C4 SECTION", "C4\nHSS6X6"]) == {"C8"}
     # Ops numbers its sheets without a dot: "E3" and "C1" stacked over "A503" are details of A503.
     pages, chunks = project("D4\nC1\nA-601\n3'-0\"")
     assert unscheduled_marks(pages, chunks)[0] == []
@@ -1500,6 +1501,7 @@ def test_samples_on_sheets_never_seen_before_are_not_open_items():
     assert not found("B/ FTG ELEV. NOTED THUS\n[±XX'-XX\"] ON PLAN")
     assert not found("5.\n[ x'-xx\" ]\nINDICATES BOTTOM OF FOOTING ELEVATION")
     assert not found('SUBSCRIPT (XX")\nPARTITION HEIGHT IN')
+    assert not found('JOISTS MARKED "XXKSP" (DEPTH = "XX" AS SHOWN ON PLAN) INDICATE STEEL')  # VA Salem S001
     assert not found('CLASS LEGEND\nEXIT\nXX"\nXX"\n6', "p2")
     # still open: a real blank dimension, and a bare one on a sheet with no legend
     assert found("MAXIMUM OF X'-XX\" OC")

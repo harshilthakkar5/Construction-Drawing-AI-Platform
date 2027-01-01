@@ -537,6 +537,37 @@ Rescanned with these: 6 findings, 1 real, 5 real other trade, none false. No fin
 | Solon | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1213/Solon_Csd/c33b4247-cc3f-4955-81a5-68b37aa191e5/Administration-Building-Drawings.pdf` | .96,.968,.036,.026 |
 | Weldon Spring | `https://imlive.s3.amazonaws.com/Federal%20Government/ID161322641101450995146043502936479201512/A02WISSCPlans_Part1.pdf` to `_Part8.pdf` | .925,.925,.055,.036 |
 
+## Unseen sets, sixteenth run (1 Jan 2027): a VA intensive care addition and a school cafeteria
+
+Same rules: scanned with the untouched code first, no AI, OCR off.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| VA Salem, Consolidate Intensive Care Unit (general, architectural, structural, site) | 44 | 2 | 0 | 1 | 0 | 1 |
+| Meridian Middle School cafeteria (the 15 sheets of Addendum 1 only) | 15 | 1 | 0 | 0 | 0 | 1 |
+| **All thirty-six unseen sets** | 3,256 | 299 | 38 | 54 | 6 | 201 |
+
+**1 of 3 real, and that one is a patient bed.** Over the thirty-six unseen sets: 31%, or 30% counting Sioux Falls' nine grid findings once. Neither set has public bidder questions (Salem's answers were an amendment that is no longer posted), so what was missed could only be judged by eye.
+
+**Missed, seen by eye, both real and concrete:**
+
+- Salem's new stair tower. S100's foundation plan puts the block wall's outside face 5'-9 1/2" from grid Q and 11'-11 3/8" from grid 14; AE901's basement stair plan puts the same face 6'-8 5/8" from Q and about 12'-10" from 14. About 11" apart both ways, so the footing is not under the architect's wall. The plans print different scales (1/8" and 1/4"), and no check compares a wall's printed distance from a grid line.
+- Meridian's exterior column piers. S1.01 prints TOCP = 1'-4" (above the floor) at the two exterior HSS8x8 columns, and the revised detail 4/S5.05 stops the pier under the paving: the addendum took the exposed bases off the detail and A2.10, not off the foundation plan.
+
+Changed afterwards:
+
+- Sheet numbers: a two-letter number in a box that says DRAWING TITLE is read ("Drawing Title AE901 STAIR PLANS"). Without an AI key 33 of Salem's 44 sheets had none, and were cited as "page 16". All stored title blocks of the other sets read as before.
+- `existing_foundation_joint`: a separation joint on any structural sheet, also as Meridian spells it ("4" SEPERATION JOINT"), keeps the two buildings apart.
+- `open_item_note`: X's in quote marks are being defined ('JOISTS MARKED "XXKSP" (DEPTH = "XX" AS SHOWN ON PLAN)').
+- `unscheduled_mark`: a detail's own title under its scale line ("3/4" = 1'-0"" over "C8 SECTION") is no column mark.
+
+Rescanned with these: Salem 1 finding (the bed), Meridian none. No text finding on the 41 older sets changed. All 43 local sets: 263 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
+
+| Set | Source | Box |
+|---|---|---|
+| Salem | `https://imlive.s3.amazonaws.com/Federal%20Government/ID82507407546829086423581074100501568723/`: `GENERAL.pdf`, `ARCHITECTURAL.pdf`, `STRUCTURAL.pdf`, `CIVIL.pdf` in that order | .712,.882,.05,.045 |
+| Meridian | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/2699/Wasd/ed33d1bc-0bf5-40ad-825e-f365a0aec9e4/133301_Addendum_1.pdf`, pages 5-19 | .925,.938,.055,.03 |
+
 ## Unseen sets, fifteenth run (1 Jan 2027): a new VA clinic building and a hospital addition
 
 Same rules: scanned with the untouched code first, no AI, OCR off.

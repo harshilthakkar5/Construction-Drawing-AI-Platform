@@ -74,6 +74,7 @@ def test_a_letter_pair_is_a_sheet_number_beside_its_label():
 
     assert confident_sheet_from_region("DRAWING NO.\nSB-01") == ("SB-01", "structural")
     assert classify_region_text("DRAWING NO. PROJECT NO. 2-01590 MF-05") == ("MF-05", "mechanical", "region_rules")
+    assert confident_sheet_from_region("Drawing Title U.L. DESIGN #U411 GI004") == ("GI004", "general")  # VA Salem
     assert confident_sheet_from_region("SB-01 SUMP") is None                       # nothing says it is the number
     assert confident_sheet_from_region("DRAWING NO. SB-01 SB-02") is None          # two of them
     assert confident_sheet_from_region("DRAWING NO 1234") is None

@@ -2510,6 +2510,13 @@
    "subject": "Open item on A1002-A, A1003-A, A3200-1, A1005-A and A1004-A: \"VERTICAL STEEL PIPE RAILING OR HORIZONTAL CABLE RAILING, …\"",
    "verdict": "real",
    "why": "the garage's edge railing is one of two types, \"TO BE DETERMINED\""
+  },
+  {
+   "set": "Salem-ICU",
+   "check": "open_item_note",
+   "subject": "Open item on AE401: \"TYPE TBD\"",
+   "verdict": "real-other-trade",
+   "why": "AE401's typical headwall elevation leaves the patient bed's type open (\"PATIENT BED TYPE TBD\"); nothing else names it. Equipment, not concrete."
   }
  ]
 }

@@ -37,6 +37,9 @@ _FOUNDATION_WORD = re.compile(r"\b" + _FOUNDATION)
 _OLD_CONCRETE = re.compile(_OLD + r"(?:CONC(?:RETE)?|WALLS?)\b")
 _JOIN = re.compile(r"\b(?:DOWEL\w*|DWLS?|DRILL\w*|EPOX\w*|ADHESIVE|HILTI|EMBED\w*|GROUT\s+INTO|KEYWAY|CONNECTION|"
                    r"(?:ISOLATION|EXPANSION|COLD)\s+JOINT|JOINT\s+FILLER|BOND\s?BREAK\w*)\b")
+# '4" SEPERATION JOINT' all round an addition (Meridian Middle School S1.01) keeps two buildings apart wherever it is
+# printed, in either order of its two lines.
+_APART = re.compile(r"\bSEP[AE]RATION\s+JOINT|\bJOINT\s+(?:[\d /]+\"\s*)?SEP[AE]RATION\b")
 _SLAB = re.compile(r"\bSLABS?\b|\bS\.?O\.?G\b")
 _INTO = re.compile(r"\b(?:DOWEL|DWL|DRILL|EPOX|EMBED|GROUT)[^.]{0,60}\bINTO\s+(?:\w+\s+){0,3}" + _OLD + _FOUNDATION)
 _DETAILED = re.compile(r"\bNEW\s+(?:[A-Z.]+\s+){0,3}(?:TO|AT)\s+" + _OLD + _FOUNDATION)
@@ -58,7 +61,7 @@ def meetings(text: str) -> list[tuple[int, int]]:
 def answered(text: str) -> bool:
     """Whether this text says how new foundation and existing are joined or kept apart. Pure."""
     upper = _upper(text)
-    if _INTO.search(upper) or _DETAILED.search(upper):
+    if _INTO.search(upper) or _DETAILED.search(upper) or _APART.search(upper):
         return True
     # In any order: a turned sheet's OCR lines come last line first ("EXISTING. / FOUNDATION WALL INTO THE /
     # FROM FOOTING AND / DRILLED AND EPOXY REBAR", Rockford's S101 once Addendum 3 had answered this).
