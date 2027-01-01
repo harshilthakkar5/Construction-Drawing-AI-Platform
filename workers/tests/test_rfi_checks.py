@@ -766,6 +766,9 @@ def test_run_all_runs_every_check():
     chunks.append(chunk("ej", "p10", "WALL EXP. JOINT DETAIL @ GRID 17"))
     # New footings matched to the existing building's, and no sheet joining them: existing_foundation_joint.
     chunks.append(chunk("xf", "p9", "BOTTOM OF NEW\nFOOTING TO MATCH\nBOTTOM OF EXIST.\nFOOTING, TYP."))
+    # An HSS8x8 column on the foundation plan and a base plate schedule without it: base_plate_missing.
+    chunks.append(chunk("bp1", "p9", "FOUNDATION PLAN - EAST\nHSS8X8X1/2"))
+    chunks.append(chunk("bp2", "p12", "COLUMN BASE PLATE SCHEDULE\nHSS4X4\nHSS5X5"))
     rows = {"1": 100.0, "2": 330.0, "3": 470.0, "4": 800.0}
     grids = [
         GridSystem(pages[0].id, "blue 27pt", {}, rows),

@@ -2989,6 +2989,10 @@ false one is a question someone has to answer:
     wall or lintel size to a schedule no sheet has: Madison 8981 S-541 "(SEE COLUMN SCHEDULE)" eleven times, S-501 "FOOTING REINFORCING (SEE SCHEDULE)"
     (added by Addendum 2). A mark legend's sample is skipped; silent without a sheet index, or when a structural sheet it lists is not uploaded or not read.
     Medium. Those two are its only findings over eleven sets, so its precision elsewhere is unmeasured.
+  * `base_plate_missing` (`workers/src/base_plates.py`, text, `SHEET_CODE_CHECKS`) — a steel column size on a FOUNDATION plan (never one that is also a framing
+    plan) that a base plate schedule keyed by column size leaves out: Durham S1.2's HSS8x8 on CF9 against S5.1's HSS4x4 / 5x5 / 7x7 / W8. Outside size or nominal depth
+    only. A schedule for one use (BRBF) is skipped; a size tagged BPn or printed beside BASE PLATE anywhere is answered. A COLUMN schedule is never read for
+    columns: it lists posts that start on a beam (Gainesville SJ-601). Medium. Its only finding over 44 local projects.
   * `existing_foundation_joint` (`workers/src/existing_joints.py`, text, `SHEET_CODE_CHECKS`) — a structural note matches the new footing's bottom, top or
     step to the existing one (or abuts it) and no structural sheet dowels, drills, isolates or details new foundation to existing. Rockford S101 / S102, which
     Addendum 3 answered with drilled rebar. A slab's dowels are no answer, an EXISTING FOOTING label alone no meeting; an answer counts in any word order (a turned

@@ -2454,6 +2454,13 @@
    "subject": "Open item on E002: \"LED SPECIALTY ARCHITECTURAL FLOOD LIGHT, TBD\"",
    "verdict": "real-other-trade",
    "why": "the flood light's distribution is not chosen"
+  },
+  {
+   "set": "Durham-C",
+   "check": "base_plate_missing",
+   "subject": "HSS8x8 column on S1.2 is not in the base plate schedule",
+   "verdict": "real",
+   "why": "S1.2 stands an HSS8x8x1/2 on footing CF9; S5.1's schedule lists HSS4x4, HSS5x5, HSS7x7 and W8, and detail A/S1.5 at the column gives no base"
   }
  ]
 }

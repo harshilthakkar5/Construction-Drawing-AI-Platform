@@ -31,7 +31,7 @@ TEXT_CHECKS = {"dangling_reference", "unscheduled_mark", "open_item_note", "tag_
                "schedule_not_used", "pit_depth_conflict", "stair_gap",
                "slab_thickness_conflict", "element_value_conflict", "level_elevation_conflict",
                "footing_top_at_slab", "mark_note_conflict", "concrete_item_no_detail", "datum_conflict", "roof_plan_missing",
-               "schedule_missing", "existing_foundation_joint", "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor"}
+               "schedule_missing", "base_plate_missing", "existing_foundation_joint", "design_delegated_drawn", "pit_base_missing", "expansion_joint_no_floor"}
 
 
 def score(findings: list[dict], verdicts: dict[tuple, str]) -> dict:

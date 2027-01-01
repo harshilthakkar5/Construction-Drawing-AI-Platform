@@ -564,12 +564,20 @@ Changed afterwards:
 
 Rescanned with these: 7 findings, 6 real, 1 real other trade, none false. No finding on the 37 older sets changed. All 39 local sets: 255 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
 
-Seen by eye and not built: Durham S1.2 stands an HSS8x8x1/2 column on footing CF9, and the base plate schedule on S5.1 lists only HSS4x4, HSS5x5, HSS7x7 and W8. Gainesville's typical pile cap detail 3/SJ-506 says "FIN FL EL. = 100'-0"" where the notes make the first floor 88'-2 3/4".
+Seen by eye: Durham S1.2 stands an HSS8x8x1/2 column on footing CF9, and the base plate schedule on S5.1 lists only HSS4x4, HSS5x5, HSS7x7 and W8 (**now found**, below). Not built: Gainesville's typical pile cap detail 3/SJ-506 says "FIN FL EL. = 100'-0"" where the notes make the first floor 88'-2 3/4".
 
 | Set | Source | Box |
 |---|---|---|
 | VA Gainesville | `https://imlive.s3.amazonaws.com/Federal%20Government/ID331832159935804054826006418601293656325/Attachment%2021%20-%20Supplemental%20Drawings%20-%20STR.pdf` | .878,.93,.05,.022 |
 | VIEW Academy | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4461/Support/3ea83320-9f83-4b79-885a-e6bf438b7ff3/LCPS_VIEW-TA_ADDENDUM-3_20261029.pdf`, pages 55-81 without 60, 64 and 79, then `.../3624d157-3df4-4906-85cf-94e4a46c6747/LCPS_VIEW-TA_ADDENDUM-5_20261111.pdf`, pages 103-137 | .905,.93,.07,.045 |
+
+## Columns the base plate schedule leaves out (1 Jan 2027)
+
+New check `base_plate_missing` (`workers/src/base_plates.py`, text, a sheet check, so every By element review runs it): a steel column size on a foundation plan that the base plate schedule does not list, so its plate, anchor rods and embedment are not given. Found on Durham: S1.2 stands an HSS8x8x1/2 column on footing CF9, and S5.1's schedule lists HSS4x4, HSS5x5, HSS7x7 and W8. Detail A/S1.5, called out at that column, shows only what hangs on it.
+
+- Of the 44 local projects, six have a base plate schedule keyed by column size on sheets this reads (Cooper, Durham, VA Gainesville, both Navy sets, 8027); that column is the only finding. One positive case, so its precision on other sets is unmeasured.
+- Two traps the other sets showed, each now a rule: VA Gainesville's COLUMN SCHEDULE lists HSS4x4 posts that start above the second floor and have no base on the foundation, so only foundation plans are read; 8027's HSS14x6 columns are tagged BP3, a plate detailed beside the schedule.
+- Sizes are compared by outside size or nominal depth only. A column with another wall thickness or weight than the schedule's is not raised, nor is a schedule written by plate mark with no column sizes (9358, 9610).
 
 ## New footings against an existing foundation (31 Dec 2026)
 

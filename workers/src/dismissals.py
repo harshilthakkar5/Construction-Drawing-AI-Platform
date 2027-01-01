@@ -37,6 +37,7 @@ ITEM_FACT = {
     "detail_location": "detail",
     "deferred_at_grid": "detail",
     "dangling_reference": "missingSheet",
+    "base_plate_missing": "size",
 }
 FAMILY_CHECKS = ("unscheduled_mark", "schedule_plan_loop")
 
