@@ -83,9 +83,15 @@ def is_about(item: str, element_name: str) -> bool:
     return item in ITEMS and bool(ITEMS[item][2].search(element_name))
 
 
+# The sheet a pole base is drawn on. Listed in the index, its detail may be a picture nobody's text holds (Jennie Dean ES-303).
+_POLE_SHEET = re.compile(r"\bSITE\s+LIGHTING\s+DETAILS?\b")
+
+
 def answers(item: str, text: str) -> bool:
     """Whether this text sizes the item, titles a detail of it or sends it to one. Pure."""
     upper = _upper(text)
+    if item == "light pole bases" and _POLE_SHEET.search(upper):
+        return True
     for m in ITEMS[item][1].finditer(upper):
         before, after = upper[max(0, m.start() - 60):m.start()], upper[m.end():m.end() + 60]
         if item == "equipment pads" and _SITE_PAD.search(before):

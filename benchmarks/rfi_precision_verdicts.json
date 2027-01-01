@@ -2524,6 +2524,41 @@
    "subject": "Wall 5'-9 1/2\" from grid Q on S100, 6'-8 5/8\" on AE901",
    "verdict": "real",
    "why": "S100's foundation plan at stair 6079 dimensions the outside of the 8\" block wall 5'-9 1/2\" from grid Q; AE901's basement stair plan dimensions the same face 6'-8 5/8\". Across the stair the two differ by the same 11\" (11'-11 3/8\" against 12'-10\" from grid 14)."
+  },
+  {
+   "set": "JennieDean-ES",
+   "check": "dangling_reference",
+   "subject": "Sheet S-521 referenced but not in the drawing set",
+   "verdict": "real",
+   "why": "S-321 sends the joist bridging details to S-521 twice; the set and its index stop at S-517 (the same title is on S-513)"
+  },
+  {
+   "set": "JennieDean-ES",
+   "check": "grid_mismatch",
+   "subject": "Grid lettered lines named differently in the architectural and structural drawings",
+   "verdict": "real",
+   "why": "lines 10 and 11 of the structural plans are E3 and E2 on A-107; D.8 is D8 on A-105"
+  },
+  {
+   "set": "JennieDean-ES",
+   "check": "open_item_note",
+   "subject": "Open item on C5.20: \"STA: ???\"",
+   "verdict": "real-other-trade",
+   "why": "the water main profile leaves the station of the fourth hydrant as ???"
+  },
+  {
+   "set": "JennieDean-ES",
+   "check": "undefined_tag",
+   "subject": "GL-4 on A-610 is not identified on the drawings",
+   "verdict": "real-other-trade",
+   "why": "one storefront is tagged GL-4; the glazing legend has GL-4FR only"
+  },
+  {
+   "set": "JennieDean-ES",
+   "check": "unscheduled_mark",
+   "subject": "D8 has no entry in the door schedule",
+   "verdict": "false",
+   "why": "a grid line (D.8) in a section; the scan leaves it out because it reads the grids, this benchmark's text pass does not"
   }
  ]
 }

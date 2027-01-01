@@ -428,6 +428,8 @@ _SERIES_NAME = re.compile(r"\b([A-Z]{1,2}-?\d{2,4})(?:\s+(?:SERIES|SHEETS)\b|['\
 _LIST_NEXT = re.compile(r"\s*(?:,|&|\bAND\b|\bOR\b)\s*(?:SHEETS?\s+)?" + _SHEET_TOKEN + r"(?![A-Z0-9/])")
 
 
+# The building code's frontage formula, "If = [F/P - 0.25] W/30", on a code sheet: never detail F on sheet P-0.25.
+_FRONTAGE = re.compile(r"F\s*/\s*P\s*-\s*0?\.25")
 _REFER_MEANT = re.compile(r"\bREFERENCE\s+OR\s+REFER\s+TO\s*$")
 
 
@@ -445,7 +447,7 @@ def sheet_references(text: str) -> list[tuple[str, int, int]]:
         for m in pattern.finditer(upper):
             token_start = m.start(2) if pattern is _DETAIL_CALLOUT else m.start(1)
             token = m.group(2) if pattern is _DETAIL_CALLOUT else m.group(1)
-            if token_start in seen:
+            if token_start in seen or _FRONTAGE.fullmatch(m.group(0)):
                 continue
             seen.add(token_start)
             # "REFER TO S0000 SERIES SHEETS": a run of sheets, not one sheet.
@@ -1438,6 +1440,16 @@ def _tagged_beside(family: str, marks: set[str], chunk: Chunk, table: Chunk | No
     return out
 
 
+def numbered_by_room(texts) -> bool:
+    """A door schedule whose doors take their room's number, wing letter first (A101 .. E119): a bare
+    D108 on a plan is then the corridor as much as its door (Jennie Dean). Pure."""
+    numbers: dict[str, set[str]] = {}
+    for text in texts:
+        for letter, number in re.findall(r"(?<![\w./-])([A-Z])(\d{3})[A-Z]?(?![\w./-])", text):
+            numbers.setdefault(letter, set()).add(number)
+    return sum(len(n) >= 5 for n in numbers.values()) >= 3
+
+
 def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_numbers, callout_ids) -> list[Finding]:
     """`unscheduled_marks` over one kind of schedule per family (`_by_kind`)."""
     schedule_pages, schedule_chunk, schedule_name, dotted, schedule_text, schedule_body = _merge_schedules(layer)
@@ -1525,6 +1537,8 @@ def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_n
         # marks says nothing about S501, which is a sheet number.
         shapes = {_mark_parts(m)[1:] for m in in_schedule}
         title = schedule_name.get(family) or f"{family} schedule"
+        by_room = "DOOR" in title.upper() and numbered_by_room(
+            c.text.upper() for c in chunks if c.page_id in schedule_pages[family])
         schedule_page = by_page[schedule_chunk[family].page_id]
         def shown(mark: str, texts: list[str]) -> str:
             """The mark as the drawings print it (F6.0), not as the index
@@ -1540,6 +1554,8 @@ def _marks_without_row(layer, index, by_page, chunks, marks_of, indexes, sheet_n
 
         for mark, places in sorted(on_plans[family].items()):
             if mark in in_schedule or _mark_parts(mark)[1:] not in shapes or mark in callout_ids[None]:
+                continue
+            if by_room and re.fullmatch(r"[A-Z]\d{3}", mark):
                 continue
             # C-15.E / C-15.S: the scheduled column C-15 with an eccentric step
             # or a slope within its height (UT Law's plan notes define both).
@@ -1765,6 +1781,8 @@ _RULE_GIVEN = re.compile(
     r"^\W{0,3}(?:ON\s+THE\s+BASIS\s+OF|BASED\s+(?:ON|UPON)|ACCORDING\s+TO|IN\s+ACCORDANCE\s+WITH|"
     # "FACTORS TO BE DETERMINED AT THE GREATER OF 2x DESIGN STORY DRIFT AND 2%" (VA San Diego SJ531)
     r"(?:AT|AS|FROM)\s+THE\s+(?:GREATER|LESSER|LARGER|SMALLER)\s+OF|"
+    # "FINAL … SPECIES SELECTION IS TO BE DETERMINED AT SITE PLAN SUBMISSION" (Jennie Dean L1.01)
+    r"(?:AT|WITH|DURING|UPON)\s+(?:[A-Z]+\s+){0,3}(?:SUBMISSION|SUBMITTAL)\b|"
     # A step the installer takes before the work: "TO BE CONFIRMED WITH THE ARCHITECT PRIOR TO ROUGH-IN" (Cooper ISD T001)
     r"WITH\b[^.]{0,80}?\bPRIOR\s+TO)\b"
 )
@@ -1840,6 +1858,9 @@ def legend_symbol(upper: str, start: int, end: int) -> bool:
     if upper[start:end].endswith('XX"') and (
         _SAMPLE_BEFORE.search(upper[max(0, start - 40) : start]) or _SAMPLE_AFTER.match(upper[end : end + 20])
     ):
+        return True
+    # The sample alone on its line beside the legend's own "=" ("(+XX'-XX\")" over "=" over its meaning, Jennie Dean S-100)
+    if re.fullmatch(r"[\s(<\[+-]*X+'\s*-\s*X+\"[\s)>\]]*", line) and re.match(r"\s*=\s*\n", upper[end:].lstrip(")>] ")):
         return True
     # or "T/F=XXX'-XX\"" beside "INDICATES TOP OF FOOTING ELEVATION" (VA Lexington S100)
     m = re.fullmatch(r"\s*([A-Z]{2,4}|[A-Z]/[A-Z])\s*=?\s*X{1,3}'\s*-\s*XX+\"\s*", line)

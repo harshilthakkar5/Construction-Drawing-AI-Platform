@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _quote, fingerprint, normalize, page_label, referenced
+from rfi_checks import Chunk, Finding, Page, _cap, _evidence, _quote, fingerprint, index_page_ids, normalize, page_label, referenced
 
 CHECK = "undefined_tag"
 # Named tags a family needs before a bare one means anything.
@@ -56,9 +56,10 @@ def undefined_tags(pages: list[Page], chunks: list[Chunk]) -> tuple[list[Finding
     scheduled: set[str] = set()
     in_rows: set[str] = set()
     bare: dict[tuple[str, str], list[tuple[Page, Chunk, int, int]]] = defaultdict(list)
+    indexes = index_page_ids(chunks)
     for chunk in chunks:
         page = by_page.get(chunk.page_id)
-        if page is None:
+        if page is None or chunk.page_id in indexes:  # a drawing list names sheets ("ES-301 SITE LIGHTING DETAILS")
             continue
         upper = chunk.text.upper()
         legend = bool(_LEGEND.search(upper))

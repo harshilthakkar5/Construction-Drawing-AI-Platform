@@ -115,3 +115,10 @@ def test_a_section_drawn_under_the_plan_and_the_frame_are_not_its_walls():
     assert section_cuts.off_plan(((107, 1566), (2412, 1566)), sheet, titles)
     assert not section_cuts.off_plan(((340, 230), (1830, 230)), sheet, titles)
     assert not section_cuts.off_plan(((340, 230), (1830, 230)), sheet, [("1", "FOUNDATION PLAN & SECTIONS", fitz.Rect(281, 865, 658, 885))])
+
+
+def test_a_plan_drawn_in_areas_over_several_sheets_says_nothing():
+    words = lambda text: [(0, 0, 1, 1, w) for w in text.split()]
+    assert section_cuts.in_parts(words("FOR CONTINUATION SEE SHEET S-113"))  # Jennie Dean S-112
+    assert section_cuts.in_parts(words("MATCH LINE - SEE S102"))
+    assert not section_cuts.in_parts(words("FOUNDATION PLAN SEE SHEET S-113 FOR CONTINUOUS FOOTINGS"))

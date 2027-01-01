@@ -214,3 +214,10 @@ def test_words_on_a_sheet_that_are_not_its_title_do_not_put_it_out_of_scope():
             ("d", 9, None, "SIGN LOCATION ELEVATIONS & DETAILS"),
             ("d", 10, None, "FURNITURE AND EQUIPMENT\nSCHEDULE")]  # VA Tucson AE-602: 54 models TBD, bought by the owner
     assert set(sheets_out_of_scope(rows, ["interiors"])) == {("d", 6), ("d", 7), ("d", 8), ("d", 9), ("d", 10)}
+
+
+def test_a_sheet_that_is_only_the_finish_legend_is_out_of_scope():
+    from rfi_review import sheets_out_of_scope
+    rows = [("d", 1, "FINISH LEGEND", ""), ("d", 2, "FINISH LEGEND CONT'D & FINISH SCHEDULE SECOND FLOOR", ""),
+            ("d", 3, "FLOOR PLAN", "FINISH LEGEND"), ("d", 4, None, "FINISH LEGEND\nDOOR TYPES")]  # a heading on other work
+    assert set(sheets_out_of_scope(rows, ["interiors"])) == {("d", 1)}

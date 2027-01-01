@@ -318,6 +318,13 @@ def mark_on(run: Seg, words: list[tuple], ppf: float) -> str | None:
     return min(near)[1][4] if near else None
 
 
+def in_parts(words: list[tuple]) -> bool:
+    """A floor drawn in areas over several sheets: a wall's section may be cut on the next one
+    ("FOR CONTINUATION SEE SHEET S-113", Jennie Dean S-112). Pure."""
+    text = " ".join(w[4].upper() for w in words)
+    return bool(re.search(r"\b(?:CONTINUATION\W+SEE|MATCH\s?LINE)\b", text))
+
+
 def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     """(uncut runs with their mark, how many long runs, note) for one plan."""
     import callouts
@@ -331,6 +338,8 @@ def on_page(page) -> tuple[list[tuple[Seg, str | None]], int, str | None]:
     words = callouts.display_words(page)
     symbols = [(c["x"], c["y"]) for c in callouts.any_callouts(words)]
     if len(symbols) < MIN_SYMBOLS:
+        return [], 0, None
+    if in_parts(words):
         return [], 0, None
     ends = existing_ends(words, leader_lines(page))
     titles = review_aids.detail_titles(review_aids._display_lines(page))

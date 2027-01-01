@@ -494,3 +494,14 @@ def test_a_box_of_a_size_no_matched_column_has_is_not_a_missing_column():
     either way round, is a column."""
     _, _, _, (findings, _) = compare(build(COLUMNS, COLUMNS + [(36, 20, 3.7, 1)]))
     assert findings == []
+
+
+def test_a_row_of_ruler_bars_along_the_foot_is_no_scale():
+    # Jennie Dean prints a ruler for each of 13 scales on every sheet: its 1/8" plans were read at 1/32".
+    bars = [(fitz.Rect(150 + 200 * i, 2111, 200 + 200 * i, 2120), f'{s}" = 1\'-0"')
+            for i, s in enumerate(("1/32", "1/16", "1/8", "1/4", "3/8", "1/2", "3/4", "1"))]
+    plan = (fitz.Rect(265, 1989, 314, 2000), '1/8" = 1\'-0"')
+    assert pm.scales_of([plan, *bars]) == [9.0]
+    # A row of details, each with its own scale, still counts.
+    details = [(fitz.Rect(300 * i, 700, 300 * i + 60, 710), f'{s}" = 1\'-0"') for i, s in enumerate(("3/4", "1", "1 1/2", "3"))]
+    assert len(pm.scales_of(details)) == 4

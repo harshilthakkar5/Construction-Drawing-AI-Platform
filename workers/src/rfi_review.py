@@ -1423,7 +1423,8 @@ def sheets_out_of_scope(rows, out_of_scope) -> dict[tuple[str, int], str]:
         # is the title: words printed elsewhere on it (a "SIGNAGE" note) do not override it.
         trusted = bool(title and _KNOWN_TITLE.search(title))
         printed = [] if trusted or (text and sheet_info_index(text)) else title_runs(text)
-        hit = next((t for t in topics if title and re.search(t["sheets"], title, re.I)), None) or next(
+        hit = next((t for t in topics if title and (re.search(t["sheets"], title, re.I) or (
+            t.get("titles") and re.search(t["titles"], title.strip(), re.I)))), None) or next(
             (t for t in topics for c, before in printed if _printed_title(c, t["sheets"], before)), None)
         if hit:
             out[(doc, page)] = hit["label"]

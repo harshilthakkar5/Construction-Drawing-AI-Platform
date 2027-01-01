@@ -1686,3 +1686,24 @@ def test_a_sheet_one_list_has_and_the_sets_own_index_leaves_out_is_raised():
     # The cover lists a sheet that was not uploaded: this upload is not the whole set.
     partial = [p for p in pages if p.id != "p4"]
     assert dangling_references(partial, [chunk("c1", "p5", "SEE 5/S-103"), cover, own])[0] == []
+
+
+def test_jennie_dean_notes_that_are_not_open_items_or_sheets():
+    for text in ("FRAMING PLAN LEGEND :\n+XX'-XX\"\n=\nJOIST BEARING ELEVATION (J.B.E.) OR",
+                 "(+XX'-XX\")\n=\nTOP OF STEEL (T.O.S.) ELEVATION - MEASURED",
+                 "FINAL LANDSCAPE LOCATION AND SPECIES SELECTION IS\nTO BE DETERMINED AT SITE PLAN SUBMISSION."):
+        assert open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", text)])[0] == [], text
+    assert len(open_item_notes([page("p1", "S-100")], [chunk("c1", "p1", "WF3.0\n(XX'-XX\")\nSTEP FOOTING")])[0]) == 1
+    # The building code's frontage formula is no callout.
+    assert rfi_checks.sheet_references("IF = [F/P-0.25] W/30") == []
+    assert [r[0] for r in rfi_checks.sheet_references("SEE F/P-025")] == ["P-025"]
+
+
+def test_a_door_schedule_numbered_by_room_says_nothing_about_a_room_tag():
+    def found(letters):
+        marks = [f"{a}{n}" for a in letters for n in range(101, 108)]
+        plan = chunk("c1", "p1", "CORRIDOR\nD108", ("D108",))
+        return unscheduled_marks([page("p1", "A-101"), page("p5", "A-601")],
+                                 [chunk("s", "p5", "DOOR SCHEDULE\n" + "\n".join(marks), tuple(marks)), plan])[0]
+    assert found("ABCD") == []
+    assert [f.facts["mark"] for f in found("D")] == ["D108"]

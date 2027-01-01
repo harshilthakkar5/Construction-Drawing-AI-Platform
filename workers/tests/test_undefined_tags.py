@@ -77,3 +77,8 @@ def test_insulation_values_are_not_a_tag_family():
     """VA San Diego GI006: "INSULATED TO A MINIMUM INSTALLED LEVEL OF R-8"."""
     named = "R-13: BATT INSULATION\nR-19: BATT INSULATION\nR-21: BATT INSULATION"
     assert run(named, "DUCTS SHALL BE INSULATED TO AN INSTALLED LEVEL OF R-8, UNLESS IN CONDITIONED SPACE") == []
+
+
+def test_the_drawing_list_names_sheets_not_tags():
+    listed = "SHEET INDEX\nS-100 LEGEND\nS-101 PLAN\nS-102 PLAN\nS-103 PLAN\nS-104 PLAN\nES-301 SITE LIGHTING DETAILS\nES-302 SITE LIGHTING DETAILS\nES-303 SITE LIGHTING DETAILS"
+    assert run(listed, "VDOT ES-1 END SECTION") == []  # Jennie Dean C3.20: a highway department standard

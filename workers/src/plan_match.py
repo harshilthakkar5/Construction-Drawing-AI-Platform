@@ -115,18 +115,26 @@ def scales_in(text: str) -> list[float]:
     return sorted(out)
 
 
-def page_scales(page: fitz.Page) -> list[float]:
+# This many different scales side by side are ruler bars for reading a printed sheet, never the sheet's own.
+MIN_RULER_SCALES = 6
+
+
+def page_scales(page: fitz.Page, words=None) -> list[float]:
     """Read LINE BY LINE: joined into one string, "2026.02.27" on the line
     before made "27 1/4\"" a mixed number and the scale 27 1/4\" = 1'-0\"."""
-    out: set[float] = set()
-    for line in _lines(page):
-        out.update(scales_in(line))
-    return sorted(out)
+    return scales_of(text_lines(page, words))
 
 
-def _lines(page: fitz.Page):
-    for _, text in text_lines(page):
-        yield text
+def scales_of(lines: list[tuple[fitz.Rect, str]]) -> list[float]:
+    """The scales of (display rect, text) lines, without a row of ruler bars: Jennie Dean prints one
+    for each of 13 scales along the foot of every sheet, and its 1/8" plans were read at 1/32". Pure."""
+    found = [(rect, s) for rect, text in lines if (s := scales_in(text))]
+    rulers = set()
+    for rect, _ in found:
+        row = [k for k, (r, _) in enumerate(found) if abs(r.y1 - rect.y1) <= 2]
+        if len({s for k in row for s in found[k][1]}) >= MIN_RULER_SCALES:
+            rulers.update(row)
+    return sorted({s for k, (_, scales) in enumerate(found) if k not in rulers for s in scales})
 
 
 def text_lines(page: fitz.Page, words=None) -> list[tuple[fitz.Rect, str]]:
@@ -455,7 +463,7 @@ class SheetGeometry:
     def read(cls, page: fitz.Page) -> "SheetGeometry":
         page = grid.without_markup(page)
         words = page.get_text("words")
-        scales = sorted({v for _, text in text_lines(page, words) for v in scales_in(text)})
+        scales = page_scales(page, words)
         # No printed scale, no sizes in feet: nothing to compare, and the
         # drawing list — 90,000 paths on a structural sheet — is not read.
         elements = page_elements(page, scales, words) if scales else []

@@ -2761,7 +2761,9 @@ false one is a question someone has to answer:
     sheets) make thirty-four.
     A VA intensive care addition and a school cafeteria's addendum sheets (Salem, Meridian: 0 concrete, 1 other trade, 2 false on 59 sheets)
     make thirty-six; by eye both hold a real concrete problem no check found (Salem's, a stair wall 11" apart between S100 and AE901, is now `wall_place_conflict`).
-    Quote 30%, the thirty-six unseen sets together, for new drawings until another unseen set is run.
+    A new two-story school (Jennie Dean: 2 real, 6 other trade, 17 false on 283 sheets) makes thirty-seven. Every sheet of it prints a ruler bar for
+    each of 13 scales: `plan_match.scales_of` leaves a row of 6+ scales out, or a 1/8" plan is measured at 1/32".
+    Quote 30%, the thirty-seven unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
     detail its sheet does not have: Leland S4.10 prints "T.O.C. SEE 24/S4.02" and S4.02 titles 6,
@@ -2913,6 +2915,7 @@ false one is a question someone has to answer:
     EXISTING label beside it, or at the end of that label's leader line, is skipped. Low confidence. Over every local
     set it fires only on S200: Q35, Q36 and two more uncut runs (the W24 wall at the top, a short W30 return). Linked
     to F02. Not read: 9782's foundation plans, whose titles are not in the text layer.
+    Silent on a plan drawn in areas over several sheets ("FOR CONTINUATION SEE SHEET …", a match line: Jennie Dean).
     A section marked TYP also speaks for the next piece of the same straight wall across an opening (8238 S-101), never across a wall that meets it.
   * `wall_material_conflict` (`workers/src/wall_materials.py`, PDF) — a foundation plan cuts a CMU-wall section and a
     concrete-wall section through walls it draws ALIKE. Warner Park (9502) bidder Q26/Q27: S200 cuts 7/S800 "TYP REINF'D

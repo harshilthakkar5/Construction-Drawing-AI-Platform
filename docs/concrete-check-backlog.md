@@ -537,6 +537,43 @@ Rescanned with these: 6 findings, 1 real, 5 real other trade, none false. No fin
 | Solon | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/1213/Solon_Csd/c33b4247-cc3f-4955-81a5-68b37aa191e5/Administration-Building-Drawings.pdf` | .96,.968,.036,.026 |
 | Weldon Spring | `https://imlive.s3.amazonaws.com/Federal%20Government/ID161322641101450995146043502936479201512/A02WISSCPlans_Part1.pdf` to `_Part8.pdf` | .925,.925,.055,.036 |
 
+## Unseen sets, seventeenth run (1 Jan 2027): a new two-story school
+
+Same rules: scanned with the untouched code first, no AI, OCR off. Plumbing, mechanical, electrical and technology sheets were left out.
+
+| Set | Sheets | Findings | Real | Real, other trade | Unclear | False |
+|---|---|---|---|---|---|---|
+| Jennie Dean Elementary School, Manassas, Virginia (all of Volume 1, and Volume 2's general and architectural sheets) | 283 | 25 | 2 | 6 | 0 | 17 |
+| **All thirty-seven unseen sets** | 3,539 | 324 | 40 | 60 | 6 | 218 |
+
+**8 of 25 real.** Over the thirty-seven unseen sets: 31%, or 30% counting Sioux Falls' nine grid findings once.
+
+Real: S-321 sends the joist bridging details to S-521, which does not exist (they are on S-513); structural grid lines 10 and 11 are E3 and E2 on the architect's plan. No bidder asked either.
+
+**Missed:**
+
+- Bidder question 3.22 (and 4.79): C2/A-511, the 1'-4" screen wall, points to B5/A-511, the 1'-0" dumpster wall. C4/A-511 was meant.
+- Bidder question 4.66: the mechanical yard is gravel on A-511 and C2.06, concrete on C2.01. The concrete is only a hatch.
+- Bidder question 3.8: the yard's fence is 6' on C2.01 and 8' on A-511 (not a building element, so not in the question list).
+- By eye: S-312, S-313, S-322, S-324, S-326 and S-327 send the reader to the 'MASONRY REINFORCING PLAN' ON SHEET S-106. It is on S-107, as S-301, S-302 and S-311 say. Comparing where the notes send one quoted title would find it; only three of the 44 sets quote titles this way, so it is not built.
+- By eye: the transformer pad is 10' x 10' on A-511 and 7' x 7' on C5.03 (a utility's pad, left out by rule).
+
+Changed afterwards:
+
+- Drawing scale (`plan_match.scales_of`): a row of six or more different scales side by side is a set of ruler bars, not the sheet's scale. This set prints 13 along the foot of every sheet, and its 1/8" plans were measured at 1/32": piers and a missing wall that are not there, and most comparisons of two sheets skipped. Facts and grids are read again once (`FACTS_VERSION` 13, `GRID_CACHE_VERSION` 14).
+- `unscheduled_mark`: where doors take their room's number (A101 to E119), a bare D108 on a plan is the room.
+- `wall_without_section`: silent on a plan drawn in areas over several sheets (CONTINUATION SEE, MATCH LINE); a wall may be cut on the next sheet.
+- `open_item_note`: X's alone beside a legend's "=" are its sample; "TO BE DETERMINED AT SITE PLAN SUBMISSION" says when.
+- `dangling_reference`: the building code's [F/P - 0.25] is no sheet. `undefined_tag`: the drawing list names sheets, not tags.
+- `concrete_item_no_detail`: silent on light pole bases when the set has a SITE LIGHTING DETAILS sheet (here a picture).
+- Project scope: a sheet titled only FINISH LEGEND is interior finishes.
+
+Rescanned with these: 4 findings (the 2 real ones, a water main station left as ??? and a glass type missing from its legend), none false. No text finding on the 43 older sets changed, and no older sheet prints ruler bars. All 44 local sets: 269 findings, 89% of the judged ones real; 39 of 48 findable bidder questions (two new ones, both missed).
+
+| Set | Source | Box |
+|---|---|---|
+| Jennie Dean | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4530/Mcps/`: `1d3ca0b7-ee77-4b54-9af4-01bc99b43601/JDES_BID_SET_-_Drawings_VOL1_2024_09_19.pdf`, then pages 1-131 of `f86c0d3b-31e4-4dde-9aa8-e8d3fc7e4009/JDES_BID_SET_-_Drawings_VOL2_2024_09_19.pdf`; addenda on `https://www.mcpsva.org` (ITB 22FY25) | .934,.94,.051,.047 |
+
 ## Unseen sets, sixteenth run (1 Jan 2027): a VA intensive care addition and a school cafeteria
 
 Same rules: scanned with the untouched code first, no AI, OCR off.

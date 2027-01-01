@@ -59,7 +59,7 @@ def centre(rect: fitz.Rect) -> tuple[float, float]:
 
 # Bump with rfi_scan.GRID_CACHE_VERSION (a test holds them equal): a review
 # shares styled_systems readings through Redis under this version.
-STYLED_VERSION = 13
+STYLED_VERSION = 14
 
 
 def bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:

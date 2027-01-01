@@ -2115,6 +2115,9 @@ export interface RfiScopeTopic {
   /** Sheets that are wholly this work, by TITLE (pages.sheetTitle): a code finding touching one, or an AI
    * problem citing only such sheets, is not raised. "" for none. */
   sheets: string;
+  /** The same by the STORED title alone: words that are also a heading on sheets of other work
+   * ("FINISH LEGEND" on a door schedule or a floor plan), so never looked for in what a sheet prints. */
+  titles?: string;
 }
 export const RFI_SCOPE_TOPICS: RfiScopeTopic[] = [
   {
@@ -2144,6 +2147,7 @@ export const RFI_SCOPE_TOPICS: RfiScopeTopic[] = [
       "|SIGN (?:MESSAGE SCHEDULES?|LOCATION (?:PLANS?|ELEVATIONS?))" +
       "|(?:CASEWORK|MILLWORK|SIGNAGE)(?:\\s*-)?\\s+(?:PLANS?|ELEVATIONS?|DETAILS?|SCHEDULES?)" +
       "|(?:DETAILS?|ELEVATIONS?|PLANS?)(?:\\s*-)?\\s+(?:CASEWORK|MILLWORK|SIGNAGE))\\b",
+    titles: "^FINISH LEGENDS?$",
   },
 ];
 
