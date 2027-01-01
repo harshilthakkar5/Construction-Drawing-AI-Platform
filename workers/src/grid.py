@@ -660,9 +660,21 @@ def _styled_systems(page: fitz.Page) -> list[dict]:
     words = page.get_text("words")
     if sum(1 for w in words if STYLED_LABEL.fullmatch(w[4])) < MIN_GRID_WORDS:
         return []
+    drawings = page.get_cdrawings()
+    to_display = ~page.derotation_matrix
+    by_colour = _bubbles_by_colour(page, words, drawings)
+    if any(by_colour.values()):
+        for label, rect, colour in _building_line_boxes(words, drawings):
+            shown = rect * to_display
+            by_colour.setdefault(colour, []).append((label, *centre(shown), shown, rect.width))
+
+    return _systems_from(page, by_colour)
+
+
+def _bubbles_by_colour(page: fitz.Page, words, drawings) -> dict[str, list[tuple[str, float, float, fitz.Rect, float]]]:
+    """Every labelled bubble on the page, curve, ring or diamond, lined up with another or not."""
     to_display = ~page.derotation_matrix
     by_colour: dict[str, list[tuple[str, float, float, fitz.Rect, float]]] = {}
-    drawings = page.get_cdrawings()
     for drawing in drawings:
         rect = fitz.Rect(drawing["rect"])
         if rect.width <= 0 or rect.height <= 0:
@@ -691,12 +703,17 @@ def _styled_systems(page: fitz.Page) -> list[dict]:
     for label, rect, colour in _diamond_bubbles(page, words, drawings, to_display):
         shown = rect * to_display
         by_colour.setdefault(f"{colour} diamond", []).append((label, *centre(shown), shown, rect.width))
-    if any(by_colour.values()):
-        for label, rect, colour in _building_line_boxes(words, drawings):
-            shown = rect * to_display
-            by_colour.setdefault(colour, []).append((label, *centre(shown), shown, rect.width))
+    return by_colour
 
-    return _systems_from(page, by_colour)
+
+def single_bubbles(page: fitz.Page) -> list[tuple[str, float, float]]:
+    """(label, display x, display y) of every bubble, a lone one of a small view included,
+    where its leader lands when it is pushed off its line."""
+    found = [b for rows in _bubbles_by_colour(page, page.get_text("words"), page.get_cdrawings()).values() for b in rows]
+    segments = _segments(page, ~page.derotation_matrix) if found else []
+    ends = _ends_index(segments)
+    lines = ((label, *_on_line(shown, x, y, segments, ends)) for label, x, y, shown, _ in found)
+    return sorted({(label, round(x, 1), round(y, 1)) for label, x, y in lines})
 
 
 # A building line ("BL-1", "BL-A") bubbled in a ROUNDED BOX at the end of a grid

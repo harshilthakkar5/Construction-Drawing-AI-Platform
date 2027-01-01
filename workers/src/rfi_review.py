@@ -923,7 +923,7 @@ PDF_CODE_CHECKS = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
                    "wall_without_section", "wall_material_conflict",
-                   "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
+                   "slab_opening_conflict", "wall_layout_conflict", "wall_place_conflict", "wall_thickness_conflict",
                    "footing_without_piles",
                    "footing_removal_narrow",
                    "slab_recess_not_structural",
@@ -982,6 +982,7 @@ CODE_CHECK_WORDS = {
     "footing_removal_narrow": "slab shown removed on the demolition plan narrower than the new footing on the same centre line",
     "footing_without_piles": "a loaded column footing drawn with no pile on a plan that puts piles in the others",
     "wall_thickness_conflict": "a wall the plan draws one thickness and the section cut through it dimensions another",
+    "wall_place_conflict": "a wall the structural and architectural plans dimension from one grid line at two distances",
     "wall_layout_conflict": "a wall with an opening the structural plan draws where the architectural plan draws none",
     "slab_opening_conflict": "a slab opening the architectural plan dimensions that the structural plan of that floor leaves out or draws another size",
     "wall_material_conflict": "a CMU-wall section cut through walls the plan draws like the walls a concrete-wall section cuts",
@@ -1189,6 +1190,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
     import wall_materials
     import slab_openings
     import wall_layout
+    import wall_places
     import section_thickness
     import footing_piles
     import footing_removal
@@ -1213,6 +1215,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                                ("wall_without_section", section_cuts),
                                ("wall_material_conflict", wall_materials), ("slab_opening_conflict", slab_openings),
                                ("wall_layout_conflict", wall_layout),
+                               ("wall_place_conflict", wall_places),
                                ("wall_thickness_conflict", section_thickness),
                                ("footing_without_piles", footing_piles),
                                ("footing_removal_narrow", footing_removal),
@@ -1229,7 +1232,7 @@ def library_code_findings(project_id: str, scope: dict, check_types: set[str], o
                 # These read the sheets a symbol points to, which need not be reviewed.
                 extra = {"every": pages} if module in (cap_tags, detail_map, schedule_loops, pilaster_width,
                                                            detail_location, deferred_at_grid, footing_sizes,
-                                                           wall_materials, slab_openings, wall_layout, section_thickness, footing_removal, slab_recess,
+                                                           wall_materials, slab_openings, wall_layout, wall_places, section_thickness, footing_removal, slab_recess,
                                                            toppings, trench_drains, existing_walls, floor_finishes, parapets, section_extents, wall_tops,
                                                            wide_openings) else {}
                 t = time.monotonic()

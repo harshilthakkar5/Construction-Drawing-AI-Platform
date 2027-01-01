@@ -551,7 +551,7 @@ Same rules: scanned with the untouched code first, no AI, OCR off.
 
 **Missed, seen by eye, both real and concrete:**
 
-- Salem's new stair tower. S100's foundation plan puts the block wall's outside face 5'-9 1/2" from grid Q and 11'-11 3/8" from grid 14; AE901's basement stair plan puts the same face 6'-8 5/8" from Q and about 12'-10" from 14. About 11" apart both ways, so the footing is not under the architect's wall. The plans print different scales (1/8" and 1/4"), and no check compares a wall's printed distance from a grid line.
+- Salem's new stair tower. S100's foundation plan puts the block wall's outside face 5'-9 1/2" from grid Q and 11'-11 3/8" from grid 14; AE901's basement stair plan puts the same face 6'-8 5/8" from Q and about 12'-10" from 14. About 11" apart both ways, so the footing is not under the architect's wall. The plans print different scales (1/8" and 1/4"), and no check compared a wall's printed distance from a grid line (**now found**, `wall_place_conflict` below).
 - Meridian's exterior column piers. S1.01 prints TOCP = 1'-4" (above the floor) at the two exterior HSS8x8 columns, and the revised detail 4/S5.05 stops the pier under the paving: the addendum took the exposed bases off the detail and A2.10, not off the foundation plan.
 
 Changed afterwards:
@@ -633,6 +633,17 @@ Seen by eye: Durham S1.2 stands an HSS8x8x1/2 column on footing CF9, and the bas
 |---|---|---|
 | VA Gainesville | `https://imlive.s3.amazonaws.com/Federal%20Government/ID331832159935804054826006418601293656325/Attachment%2021%20-%20Supplemental%20Drawings%20-%20STR.pdf` | .878,.93,.05,.022 |
 | VIEW Academy | `https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4461/Support/3ea83320-9f83-4b79-885a-e6bf438b7ff3/LCPS_VIEW-TA_ADDENDUM-3_20261029.pdf`, pages 55-81 without 60, 64 and 79, then `.../3624d157-3df4-4906-85cf-94e4a46c6747/LCPS_VIEW-TA_ADDENDUM-5_20261111.pdf`, pages 103-137 | .905,.93,.07,.045 |
+
+## One wall, two places (1 Jan 2027)
+
+New check `wall_place_conflict` (`workers/src/wall_places.py`, off the PDF): a structural and an architectural plan dimension one wall from the same grid line at two distances. Found on VA Salem: S100 puts the new stair's 8" block wall 5'-9 1/2" from grid Q, AE901 puts it 6'-8 5/8" from Q, so the foundation is 11" off the wall.
+
+- A wall counts only where its own sheet prints the distance and draws it true, so the sheets need no common scale and no lining up. Same wall: same thickness (an architect's brick and cavity are other layers), same side of the grid line, same stretch along it. 3" to 24" apart.
+- Silent when another plan of either discipline draws the wall where the other one has it, and on framing plans (a beam beside its deck edge is drawn like a wall: 9610 S101, Navy S-132).
+- Measured on all 43 local sets: that wall is the only finding. One positive case, so its precision on other sets is unmeasured.
+- Tried and left out: comparing with walls the architect draws but does not dimension from that grid line. It gave 52 findings on 12 sets; the two looked at closely were a roof panel (Grand Island A205) and a bay to a grid line whose bubble is pushed aside (8027 S101), and most of the rest pair walls at unlikely places. That is why the same stair's distance from grid 14 (11'-11 3/8" against 12'-10") is not raised too: AE901 gives it only as a string of four dimensions.
+- Salem rescanned: 2 findings (this one and the patient bed). All 43 local sets: 264 findings, 89% of the judged ones real; still 39 of 46 findable bidder questions.
+- Blind where the walls are pictures or dashed, where the text of a dimension was moved off its middle, and where the two sheets name the grid line differently.
 
 ## Columns the base plate schedule leaves out (1 Jan 2027)
 

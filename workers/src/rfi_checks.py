@@ -116,6 +116,8 @@ CHECK_TYPES = ("dangling_reference", "unscheduled_mark", "open_item_note", "grid
                "slab_opening_conflict",
                # wall_layout.py: a wall with a doorway on the structural plan, blank on the architect's
                "wall_layout_conflict",
+               # wall_places.py: one wall dimensioned from the same grid line at two distances
+               "wall_place_conflict",
                # section_thickness.py: a wall drawn one thickness, its section dimensioned another
                "wall_thickness_conflict",
                # footing_piles.py: a column footing with a load and no pile, on a plan that puts piles in the others
@@ -166,7 +168,7 @@ PDF_CHECK_TYPES = ("unmarked_element", "unsized_column", "twin_column_cap", "unt
                    "schedule_plan_loop", "tag_missing_length", "pier_off_grid", "pier_above_grade_beam",
                    "pilaster_width", "detail_location", "deferred_at_grid", "footing_size_conflict",
                    "wall_without_section", "wall_material_conflict",
-                   "slab_opening_conflict", "wall_layout_conflict", "wall_thickness_conflict",
+                   "slab_opening_conflict", "wall_layout_conflict", "wall_place_conflict", "wall_thickness_conflict",
                    "footing_without_piles",
                    "footing_removal_narrow",
                    "slab_recess_not_structural",

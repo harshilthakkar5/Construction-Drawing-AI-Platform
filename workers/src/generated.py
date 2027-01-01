@@ -285,6 +285,7 @@ RFI_CHECK_LABELS = {
     "expansion_joint_no_floor": "Expansion joint in the walls, not shown in the floor",
     "empty_tag": "Tag on a plan with nothing written in it",
     "wall_layout_conflict": "Wall on the structural plan missing from the architectural plan",
+    "wall_place_conflict": "Wall dimensioned from one grid line at two distances",
     "pier_off_grid": "Pier drawn off its grid line with no dimension",
     "pier_above_grade_beam": "Pier top above the bottom of its grade beam",
     "pilaster_width": "Pilaster drawn a different width from its detail",
@@ -940,6 +941,7 @@ RFI_QUESTION_CODE_CHECKS = {
     ],
     "C02": [
         "wall_layout_conflict",
+        "wall_place_conflict",
         "wall_thickness_conflict",
     ],
     "B01": [
@@ -1053,6 +1055,7 @@ RFI_PROJECT_CHECK_TYPES = [
     "wall_material_conflict",
     "slab_opening_conflict",
     "wall_layout_conflict",
+    "wall_place_conflict",
     "wall_thickness_conflict",
     "footing_without_piles",
     "footing_removal_narrow",

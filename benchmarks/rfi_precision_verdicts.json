@@ -2517,6 +2517,13 @@
    "subject": "Open item on AE401: \"TYPE TBD\"",
    "verdict": "real-other-trade",
    "why": "AE401's typical headwall elevation leaves the patient bed's type open (\"PATIENT BED TYPE TBD\"); nothing else names it. Equipment, not concrete."
+  },
+  {
+   "set": "Salem-ICU",
+   "check": "wall_place_conflict",
+   "subject": "Wall 5'-9 1/2\" from grid Q on S100, 6'-8 5/8\" on AE901",
+   "verdict": "real",
+   "why": "S100's foundation plan at stair 6079 dimensions the outside of the 8\" block wall 5'-9 1/2\" from grid Q; AE901's basement stair plan dimensions the same face 6'-8 5/8\". Across the stair the two differ by the same 11\" (11'-11 3/8\" against 12'-10\" from grid 14)."
   }
  ]
 }

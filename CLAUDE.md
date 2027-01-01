@@ -2760,7 +2760,7 @@ false one is a question someone has to answer:
     A VA clinic building and a hospital addition (Sioux Falls, Providence: 1 real, 12 other trade (nine of them one grid line), 8 false on 172
     sheets) make thirty-four.
     A VA intensive care addition and a school cafeteria's addendum sheets (Salem, Meridian: 0 concrete, 1 other trade, 2 false on 59 sheets)
-    make thirty-six; by eye both hold a real concrete problem no check found (a stair wall 11" apart between S100 and AE901).
+    make thirty-six; by eye both hold a real concrete problem no check found (Salem's, a stair wall 11" apart between S100 and AE901, is now `wall_place_conflict`).
     Quote 30%, the thirty-six unseen sets together, for new drawings until another unseen set is run.
     An index listing ONE discipline's sheets speaks for that discipline only (State Center S001).
   * `missing_detail` (`workers/src/detail_map.py`, the PROJECT MAP) — a symbol or note pointing at a
@@ -2940,6 +2940,11 @@ false one is a question someone has to answer:
     pilaster and a foundation wall runs on under doors, so neither counts. Sheets are lined up by their WALLS (Parks numbers its grids one
     step apart): walls of one length and thickness vote, 3x the next shift, and 60% of structure's wall length must land. Any architectural
     plan that draws the wall silences it. Medium. Fires once over the six bid sets. Linked to C02, CE-04-08, CE-07-03/06/11; `every=`.
+  * `wall_place_conflict` (`workers/src/wall_places.py`, PDF) — one wall dimensioned from the same grid line at two distances, on a structural and an
+    architectural plan (VA Salem: S100 5'-9 1/2" from Q, AE901 6'-8 5/8"). Each sheet must PRINT its distance: the length's half either side of its text
+    lands on the grid bubble and on the wall's face at the printed scale, so scales may differ and nothing is lined up. Same thickness, side and stretch,
+    3"-24" apart; silent when any other plan of either discipline has the wall where the other one puts it, and on framing plans (beam beside deck edge).
+    Comparing with walls the other sheet draws but does not dimension gave 52 findings, mostly noise. Bubbles pushed aside are read where their leader lands (`grid.single_bubbles`). Medium. Its only finding over 43 sets. C02 and the wall elements; `every=`.
   * `wall_thickness_conflict` (`workers/src/section_thickness.py`, PDF) — a structural plan draws a wall one thickness and the section cut
     through it dimensions another (≥ 3"). Madison 9502 bidder Q32: 2/S800's stoop wall is 8", S200 draws both stoops 12"; and 4/S802's gym
     wall is 2'-0" on a plan drawing and printing 1'-8". The section's length must sit on a level dimension line whose ticks measure it true

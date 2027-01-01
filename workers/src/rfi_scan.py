@@ -1264,6 +1264,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
         import wall_materials
         import slab_openings
         import wall_layout
+        import wall_places
         import section_thickness
         import footing_piles
         import footing_removal
@@ -1297,6 +1298,7 @@ def _run(project_id: str, scan_id: str, full_scan_id: str | None = None) -> dict
             ("wall_material_conflict", wall_materials, "CMU and concrete wall sections cut through walls drawn alike"),
             ("slab_opening_conflict", slab_openings, "slab openings the structural plan leaves out or sizes differently"),
             ("wall_layout_conflict", wall_layout, "walls the structural plan draws that the architectural plan does not"),
+            ("wall_place_conflict", wall_places, "walls dimensioned at two places by structure and architect"),
             ("wall_thickness_conflict", section_thickness, "walls drawn one thickness and dimensioned another in their section"),
             ("footing_without_piles", footing_piles, "loaded footings drawn with no pile"),
             ("footing_removal_narrow", footing_removal, "slab removal narrower than new footings"),

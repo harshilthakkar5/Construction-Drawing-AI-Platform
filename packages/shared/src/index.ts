@@ -1430,6 +1430,8 @@ export const RFI_CHECK_LABELS = {
   empty_tag: "Tag on a plan with nothing written in it",
   // workers/src/wall_layout.py
   wall_layout_conflict: "Wall on the structural plan missing from the architectural plan",
+  // workers/src/wall_places.py
+  wall_place_conflict: "Wall dimensioned from one grid line at two distances",
   // workers/src/pier_geometry.py: a round pier a few inches off its grid line, no dimension.
   pier_off_grid: "Pier drawn off its grid line with no dimension",
   // workers/src/pier_geometry.py: a pier tagged with a top above its grade beam's B/GB note.
@@ -3233,7 +3235,7 @@ export const RFI_QUESTION_CODE_CHECKS: Partial<Record<RfiReviewCheckId, readonly
   F04: ["unmarked_element", "twin_column_cap", "untagged_pile_cap", "schedule_plan_loop", "tag_missing_length",
     "pier_off_grid", "pier_above_grade_beam", "footing_without_piles"],
   C01: ["column_mismatch", "unsized_column", "schedule_plan_loop", "pilaster_width", "detail_location", "deferred_at_grid"],
-  C02: ["wall_layout_conflict", "wall_thickness_conflict"],
+  C02: ["wall_layout_conflict", "wall_place_conflict", "wall_thickness_conflict"],
   B01: ["schedule_plan_loop"],
   B03: ["pier_above_grade_beam"],
   C03: ["column_mismatch", "pier_off_grid"],
@@ -3275,6 +3277,7 @@ export const RFI_PROJECT_CHECK_TYPES: readonly RfiCheckType[] = [
   "wall_material_conflict",
   "slab_opening_conflict",
   "wall_layout_conflict",
+  "wall_place_conflict",
   "wall_thickness_conflict",
   "footing_without_piles",
   "footing_removal_narrow",
